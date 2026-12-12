@@ -1,0 +1,40 @@
+# Database
+
+PostgreSQL 17 with PostGIS. Thirteen tables, created by the initial Alembic migration.
+
+| Table | Purpose | Key constraints |
+| --- | --- | --- |
+| `users` | Accounts and profile | `email` unique |
+| `sports` | Sport master with default roster size | `code` unique |
+| `user_sports` | Skill level per user and sport | PK (`user_id`, `sport_id`) |
+| `venues` | Venue master (seeded from CSV) | `name` unique, GiST index on location |
+| `games` | A game posted by a host | `current_count <= capacity`, venue or pinned location required |
+| `participations` | A user's place in a game | (`game_id`, `user_id`) unique |
+| `seat_offers` | Freed seat offered to the waitlist, with a deadline | |
+| `attendance_confirmations` | Peer confirmation that someone attended | (`game_id`, `confirmer_id`, `target_id`) unique |
+| `friendships` | Friend requests and friends | PK (`user_id`, `friend_id`), not self |
+| `blocks` | One-directional blocks | PK (`blocker_id`, `blocked_id`), not self |
+| `conversations` | DM or game chat room | `game_id` required for GAME, unique |
+| `conversation_members` | DM members (game chat members come from participations) | PK (`conversation_id`, `user_id`) |
+| `messages` | Chat messages | index (`conversation_id`, `created_at`) |
+
+## Roster integrity
+
+The roster limit is enforced by the database regardless of how a seat is reserved:
+`games.current_count` can never exceed `games.capacity` (CHECK constraint), and a user
+can hold only one participation per game (unique constraint). Seat reservation itself
+sits behind the `CapacityGuard` interface (`app/domain/capacity.py`), so strategies
+(row lock, conditional `UPDATE`, Redis counter) can be swapped by configuration and
+compared under load.
+
+## Location
+
+`venues.lat/lng` and `games.location_lat/lng` are plain WGS84 decimals. Expression
+GiST indexes on `geography(ST_MakePoint(lng, lat))` support distance queries such as
+check-in radius and nearby games:
+
+```sql
+SELECT name FROM venues
+WHERE ST_DWithin(ST_MakePoint(lng, lat)::geography,
+                 ST_MakePoint(127.6809, 26.2124)::geography, 3000);
+```

@@ -1,0 +1,88 @@
+# SportMate (スポーツメイト)
+
+Find people to play with in Okinawa, across sports: soccer, futsal, basketball,
+volleyball, badminton, tennis and more. A host posts a game, players join, and the
+game is confirmed the moment the roster fills. When someone drops out, the next
+person on the waitlist is offered the seat.
+
+SportMate is a PWA: it installs to the home screen and works like an app without an
+app store.
+
+## Stack
+
+| Area | Choice |
+| --- | --- |
+| API | Python 3.12, FastAPI, Pydantic v2 |
+| Database | PostgreSQL 17 + PostGIS, SQLAlchemy 2.0 (async), Alembic |
+| Cache / locks | Redis 7 |
+| Web | React, TypeScript, Vite, TanStack Query, vite-plugin-pwa |
+| Local env | Docker Compose |
+| CI | GitHub Actions |
+
+## Repository layout
+
+```
+backend/            FastAPI service
+  app/
+    api/            HTTP layer: routers and dependency wiring (thin)
+    schemas/        Pydantic request/response models
+    services/       Use cases and business rules
+    domain/         Value types and interfaces (enums, CapacityGuard)
+    repositories/   Database access
+    models/         SQLAlchemy ORM tables
+    core/           Settings, DB engine, Redis client
+  alembic/          Migrations
+  scripts/seed.py   Reference data (sports, venues)
+  data/             Seed CSVs
+  tests/
+frontend/           React PWA
+  src/api/          HTTP calls (no fetch in components)
+  src/hooks/        Screen state and actions
+  src/pages/        Screen components
+docs/               Design notes
+```
+
+## Getting started
+
+Requirements: Docker Desktop, Node.js 22.12 or later (`frontend/.nvmrc`).
+
+```bash
+cp .env.example .env          # then set POSTGRES_PASSWORD and JWT_SECRET
+docker compose up -d --build  # db, redis, api (runs migrations on start)
+docker compose exec api python -m scripts.seed
+```
+
+- API docs: http://localhost:8000/docs
+- Health check: http://localhost:8000/api/v1/health
+
+Web app:
+
+```bash
+cd frontend
+npm install
+npm run dev                   # http://localhost:5173, proxies /api to :8000
+```
+
+## Common tasks
+
+```bash
+# Tests (inside the api container, against the compose database)
+docker compose exec api pytest
+
+# Lint and format
+docker compose exec api ruff check .
+docker compose exec api ruff format .
+
+# New migration after changing app/models
+docker compose exec api alembic revision --autogenerate -m "describe change"
+docker compose exec api alembic upgrade head
+```
+
+## Data
+
+`backend/data/okinawa_venues_seed.csv` lists 41 venues on Okinawa Island, collected
+from public facility listings. Entries are stored with `verified = false` until
+checked on site; coordinates are filled in as venues are confirmed. The seed script
+upserts by venue name, so it is safe to run again after editing the file.
+
+See [docs/database.md](docs/database.md) for the schema.

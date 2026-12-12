@@ -1,0 +1,23 @@
+:root {
+  --blue: #1d6fe0;
+  --text: #1a1a1a;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  color: var(--text);
+  background: #fff;
+}
+body { margin: 0; }
+.page { max-width: 640px; margin: 0 auto; padding: 16px; }
+.header { display: flex; align-items: center; justify-content: space-between; }
+.header h1 { color: var(--blue); font-size: 1.4rem; margin: 0; }
+.status { font-size: 0.8rem; padding: 2px 8px; border-radius: 999px; }
+.status.ok { background: #e7f0fd; color: var(--blue); }
+.status.ng { background: #fdeaea; color: #b42318; }
+.chips { display: flex; gap: 8px; overflow-x: auto; margin: 16px 0; }
+.chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; white-space: nowrap; cursor: pointer; }
+.chip.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+h2 { font-size: 1rem; }
+.venues { list-style: none; padding: 0; margin: 0; }
+.venues li { display: flex; flex-direction: column; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.venues span { color: var(--muted); font-size: 0.85rem; }
