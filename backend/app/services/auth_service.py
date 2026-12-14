@@ -1,0 +1,73 @@
+from datetime import date
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.security import create_access_token, hash_password, verify_password
+from app.models import User
+from app.repositories.user_repository import UserRepository
+from app.schemas.auth import SignupRequest
+
+MIN_AGE = 13
+
+
+class EmailAlreadyRegisteredError(Exception):
+    pass
+
+
+class InvalidCredentialsError(Exception):
+    """Wrong email or wrong password. Deliberately does not say which."""
+
+
+class AgeRequirementError(Exception):
+    pass
+
+
+def age_on(birth_date: date, today: date) -> int:
+    had_birthday = (today.month, today.day) >= (birth_date.month, birth_date.day)
+    return today.year - birth_date.year - (0 if had_birthday else 1)
+
+
+def normalize_email(email: str) -> str:
+    # Emails are compared case-insensitively, so store one canonical form.
+    return email.strip().lower()
+
+
+class AuthService:
+    def __init__(self, session: AsyncSession, users: UserRepository) -> None:
+        self._session = session
+        self._users = users
+
+    async def signup(self, data: SignupRequest, *, today: date | None = None) -> User:
+        if age_on(data.birth_date, today or date.today()) < MIN_AGE:
+            raise AgeRequirementError(MIN_AGE)
+
+        user = User(
+            email=normalize_email(data.email),
+            password_hash=hash_password(data.password),
+            nickname=data.nickname.strip(),
+            birth_date=data.birth_date,
+            student_type=data.student_type,
+            home_area=data.home_area,
+            sports=[],
+        )
+        self._users.add(user)
+        try:
+            # No "does this email exist?" pre-check: two signups racing with the same
+            # email would both pass it. The unique constraint is the single source of truth.
+            await self._session.commit()
+        except IntegrityError:
+            await self._session.rollback()
+            raise EmailAlreadyRegisteredError from None
+        return user
+
+    async def authenticate(self, email: str, password: str) -> User:
+        user = await self._users.get_by_email(normalize_email(email))
+        password_ok = verify_password(password, user.password_hash if user else None)
+        if user is None or not password_ok:
+            raise InvalidCredentialsError
+        return user
+
+    @staticmethod
+    def issue_token(user: User) -> tuple[str, int]:
+        return create_access_token(user.id)

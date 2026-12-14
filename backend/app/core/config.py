@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Annotated
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     # Comma-separated in the environment: "http://a,http://b"
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
     jwt_secret: str = "change-me"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 60 * 24
 
     @field_validator("cors_origins", mode="before")
     @classmethod
@@ -28,6 +30,18 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
+
+    @model_validator(mode="after")
+    def _require_real_secret_outside_local(self) -> "Settings":
+        # The placeholder secret would let anyone forge tokens; refuse to start with it
+        # anywhere except a developer machine or CI.
+        if self.app_env not in {"local", "test"} and (
+            self.jwt_secret == "change-me" or len(self.jwt_secret) < 32
+        ):
+            raise ValueError(
+                "JWT_SECRET must be set to at least 32 characters when APP_ENV is not local or test"
+            )
+        return self
 
 
 @lru_cache

@@ -1,0 +1,75 @@
+from collections.abc import Sequence
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models import Sport, User, UserSport
+from app.repositories.sport_repository import SportRepository
+from app.repositories.user_repository import UserRepository
+from app.schemas.user import ProfileUpdate, UserSportItem
+
+
+class UserNotFoundError(Exception):
+    pass
+
+
+class UnknownSportError(Exception):
+    def __init__(self, codes: list[str]) -> None:
+        super().__init__(codes)
+        self.codes = codes
+
+
+class UserService:
+    def __init__(
+        self, session: AsyncSession, users: UserRepository, sports: SportRepository
+    ) -> None:
+        self._session = session
+        self._users = users
+        self._sports = sports
+
+    async def get(self, user_id: int) -> User:
+        user = await self._users.get(user_id)
+        if user is None:
+            raise UserNotFoundError(user_id)
+        return user
+
+    async def list_sports(self) -> Sequence[Sport]:
+        return await self._sports.list()
+
+    async def update_profile(self, user: User, changes: ProfileUpdate) -> User:
+        fields = changes.model_dump(exclude_unset=True)
+        # nickname and student_type are NOT NULL; null for them means "leave as is".
+        for required in ("nickname", "student_type"):
+            if fields.get(required) is None:
+                fields.pop(required, None)
+        if "nickname" in fields:
+            fields["nickname"] = fields["nickname"].strip()
+        for name, value in fields.items():
+            setattr(user, name, value)
+        await self._session.commit()
+        return user
+
+    async def replace_sports(self, user: User, items: list[UserSportItem]) -> User:
+        """Set the user's sports to exactly this list (PUT semantics)."""
+        codes = {item.sport for item in items}
+        known = await self._sports.get_by_codes(codes)
+        unknown = sorted(codes - known.keys())
+        if unknown:
+            raise UnknownSportError(unknown)
+
+        current = {row.sport_id: row for row in user.sports}
+        wanted = {known[item.sport].id: item for item in items}
+        # Update in place where possible so unchanged rows are not deleted and re-inserted.
+        user.sports = [
+            _upsert(current.get(sport_id), user, known[item.sport], item)
+            for sport_id, item in wanted.items()
+        ]
+        await self._session.commit()
+        await self._session.refresh(user, ["sports"])
+        return user
+
+
+def _upsert(row: UserSport | None, user: User, sport: Sport, item: UserSportItem) -> UserSport:
+    if row is None:
+        return UserSport(user=user, sport=sport, skill_level=item.skill_level)
+    row.skill_level = item.skill_level
+    return row

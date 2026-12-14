@@ -37,6 +37,8 @@ backend/            FastAPI service
   tests/
 frontend/           React PWA
   src/api/          HTTP calls (no fetch in components)
+  src/auth/         Signed-in state and token storage
+  src/components/   Layout and route guards
   src/hooks/        Screen state and actions
   src/pages/        Screen components
 docs/               Design notes
@@ -85,4 +87,5 @@ from public facility listings. Entries are stored with `verified = false` until
 checked on site; coordinates are filled in as venues are confirmed. The seed script
 upserts by venue name, so it is safe to run again after editing the file.
 
-See [docs/database.md](docs/database.md) for the schema.
+See [docs/database.md](docs/database.md) for the schema and
+[docs/auth.md](docs/auth.md) for sign-up, login and profiles.
