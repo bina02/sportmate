@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 from sqlalchemy import Select, and_, delete, or_, select
 from sqlalchemy.dialects.postgresql import insert
@@ -40,6 +40,20 @@ class BlockRepository:
             )
         )
         return (await self._session.execute(stmt.limit(1))).first() is not None
+
+    async def blockers_of(self, user_id: int, among: Collection[int]) -> set[int]:
+        """Which of `among` have blocked `user_id`."""
+        stmt = select(Block.blocker_id).where(
+            Block.blocked_id == user_id, Block.blocker_id.in_(among)
+        )
+        return set((await self._session.scalars(stmt)).all())
+
+    async def blocked_among(self, user_id: int, among: Collection[int]) -> set[int]:
+        """Which of `among` this user has blocked."""
+        stmt = select(Block.blocked_id).where(
+            Block.blocker_id == user_id, Block.blocked_id.in_(among)
+        )
+        return set((await self._session.scalars(stmt)).all())
 
     async def list_blocked(self, user_id: int) -> Sequence[User]:
         stmt = (

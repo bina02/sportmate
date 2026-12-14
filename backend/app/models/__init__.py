@@ -2,7 +2,7 @@
 
 from app.models.base import Base
 from app.models.game import Game, HostTransfer
-from app.models.messaging import Conversation, ConversationMember, Message
+from app.models.messaging import Conversation, ConversationMember, ConversationRead, Message
 from app.models.notification import NotificationOutbox
 from app.models.participation import AttendanceConfirmation, Participation, SeatOffer
 from app.models.social import Block, Friendship
@@ -16,6 +16,7 @@ __all__ = [
     "Block",
     "Conversation",
     "ConversationMember",
+    "ConversationRead",
     "Friendship",
     "Game",
     "HostTransfer",

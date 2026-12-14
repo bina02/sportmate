@@ -235,10 +235,10 @@ async def test_search_filters(client, host, venue):
         "date_to": okinawa_time(32, 0).date().isoformat(),
     }
     # Soonest first.
-    assert only_mine(await _ids(client)) == [basket_chatan["id"], futsal_naha["id"]]
-    assert only_mine(await _ids(client, sport="futsal")) == [futsal_naha["id"]]
-    assert only_mine(await _ids(client, area="北谷町")) == [basket_chatan["id"]]
-    assert only_mine(await _ids(client, area="那覇市", sport="basketball")) == []
+    assert only_mine(await _ids(client, **window)) == [basket_chatan["id"], futsal_naha["id"]]
+    assert only_mine(await _ids(client, sport="futsal", **window)) == [futsal_naha["id"]]
+    assert only_mine(await _ids(client, area="北谷町", **window)) == [basket_chatan["id"]]
+    assert only_mine(await _ids(client, area="那覇市", sport="basketball", **window)) == []
 
     day31 = okinawa_time(31, 0).date().isoformat()
     assert only_mine(await _ids(client, date_from=day31, date_to=day31)) == [futsal_naha["id"]]

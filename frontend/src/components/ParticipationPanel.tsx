@@ -96,6 +96,11 @@ export function ParticipationPanel({ game }: { game: GameDetail }) {
         <p className="muted">この試合は受付を終了しました。</p>
       )}
 
+      {me?.status === "JOINED" && (
+        <p>
+          <Link to={`/games/${game.id}/chat`}>参加者チャットを開く</Link>
+        </p>
+      )}
       <HostTransferPanel game={game} joined={roster.joined} open={open} />
       <CheckInPanel game={game} seated={me?.status === "JOINED"} />
 

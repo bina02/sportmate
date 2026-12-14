@@ -5,7 +5,8 @@ game title, end time, area, fee and notes columns, `0003` the waitlist sequence,
 `games.cancel_reason` and `games.min_players_checked_at` for the minimum-players check, and
 `0005` the `notification_outbox` table and the one-open-offer index on `seat_offers`, and
 `0006` `attendance_confirmations.attended` and `participations.late_cancel_waived`, and
-`0007` the `host_transfers` table.
+`0007` the `host_transfers` table, and
+`0008` `conversations.dm_key`, the `conversation_reads` table and a chat for every existing game.
 
 | Table | Purpose | Key constraints |
 | --- | --- | --- |
@@ -21,9 +22,10 @@ game title, end time, area, fee and notes columns, `0003` the waitlist sequence,
 | `attendance_confirmations` | What a checked-in player says about one who did not check in (`attended` true or false) | (`game_id`, `confirmer_id`, `target_id`) unique |
 | `friendships` | Friend requests and friends | PK (`user_id`, `friend_id`), not self |
 | `blocks` | One-directional blocks | PK (`blocker_id`, `blocked_id`), not self |
-| `conversations` | DM or game chat room | `game_id` required for GAME, unique |
+| `conversations` | DM or game chat room | `game_id` required for GAME, unique; `dm_key` required for DM, unique |
 | `conversation_members` | DM members (game chat members come from participations) | PK (`conversation_id`, `user_id`) |
-| `messages` | Chat messages | index (`conversation_id`, `created_at`) |
+| `messages` | Chat messages | index (`conversation_id`, `id`) |
+| `conversation_reads` | How far a user has read a conversation | PK (`conversation_id`, `user_id`) |
 
 ## Roster integrity
 

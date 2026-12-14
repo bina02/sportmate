@@ -97,3 +97,12 @@ button.secondary:disabled { opacity: 0.6; cursor: default; }
 .requests li > span:first-child { display: flex; flex-direction: column; }
 .qr { margin: 8px 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .requests small { color: var(--muted); }
+.unread { background: #c4320a; color: #fff; border-radius: 999px; padding: 0 6px; font-size: 0.75rem; font-weight: 700; margin-left: 4px; }
+.messages { list-style: none; padding: 0; margin: 12px 0; display: flex; flex-direction: column; gap: 8px; }
+.messages li { display: flex; flex-direction: column; align-items: flex-start; max-width: 80%; }
+.messages li.mine { align-self: flex-end; align-items: flex-end; }
+.messages p { margin: 0; padding: 8px 12px; border-radius: 12px; background: #f2f4f7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.messages li.mine p { background: var(--blue); color: #fff; }
+.messages small { color: var(--muted); font-size: 0.75rem; }
+.composer { display: flex; gap: 8px; position: sticky; bottom: 0; background: #fff; padding: 8px 0; }
+.composer input { flex: 1; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }

@@ -3,11 +3,13 @@ from fastapi import APIRouter
 from app.api.v1.routes import (
     attendance,
     auth,
+    chat,
     friends,
     games,
     health,
     host_transfers,
     participations,
+    realtime,
     reference,
     users,
     venues,
@@ -24,3 +26,5 @@ api_router.include_router(games.router)
 api_router.include_router(participations.router)
 api_router.include_router(attendance.router)
 api_router.include_router(host_transfers.router)
+api_router.include_router(chat.router)
+api_router.include_router(realtime.router)
