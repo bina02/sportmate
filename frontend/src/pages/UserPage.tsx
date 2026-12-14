@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
+import { openDm } from "../api/chat";
 import { useAuth } from "../hooks/useAuth";
 import { useUserProfile } from "../hooks/useFriends";
 import { SKILL_LEVEL_LABELS, STUDENT_TYPE_LABELS } from "../labels";
@@ -9,6 +10,7 @@ export function UserPage() {
   const id = Number(useParams().id);
   const { user: me } = useAuth();
   const u = useUserProfile(id);
+  const navigate = useNavigate();
   const [confirmingBlock, setConfirmingBlock] = useState(false);
   const profile = u.profile.data;
 
@@ -44,6 +46,12 @@ export function UserPage() {
           {profile.friendship === "FRIENDS" && (
             <p className="actions">
               <span className="badge joined">フレンド</span>
+              <button
+                className="primary"
+                onClick={async () => navigate(`/messages/${(await openDm(id)).id}`)}
+              >
+                メッセージ
+              </button>
               <button className="secondary" disabled={u.busy} onClick={() => u.unfriend(id)}>
                 フレンド解除
               </button>

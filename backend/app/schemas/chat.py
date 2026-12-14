@@ -1,0 +1,102 @@
+from datetime import datetime
+from typing import Annotated, Self
+
+from pydantic import BaseModel, Field, StringConstraints
+
+from app.domain.chat import MAX_MESSAGE_LENGTH
+from app.domain.enums import ConversationType, StudentType
+from app.schemas.participation import Member
+from app.services.chat_service import ConversationView, MessageView
+
+MessageBody = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_MESSAGE_LENGTH)
+]
+
+
+class DmCreate(BaseModel):
+    user_id: int
+
+
+class MessageCreate(BaseModel):
+    body: MessageBody
+
+
+class ReadMarker(BaseModel):
+    message_id: int | None = Field(
+        default=None, description="Read up to this message; omit for everything so far"
+    )
+
+
+class MessageRead(BaseModel):
+    id: int
+    sender: Member
+    body: str
+    created_at: datetime
+    sender_blocked: bool = Field(
+        description="You have blocked the sender; the app shows the message folded"
+    )
+
+    @classmethod
+    def build(cls, view: MessageView) -> Self:
+        message = view.message
+        return cls(
+            id=message.id,
+            sender=Member.from_user(message.sender),
+            body=message.body,
+            created_at=message.created_at,
+            sender_blocked=view.sender_blocked,
+        )
+
+
+class DmPartner(Member):
+    # Shown at the top of the conversation when the other person is a school student.
+    student_type: StudentType
+
+
+class LastMessage(BaseModel):
+    id: int
+    sender_id: int
+    body: str
+    created_at: datetime
+
+
+class ConversationRead(BaseModel):
+    id: int
+    type: ConversationType
+    title: str = Field(description="The other person's nickname, or the game's title")
+    other: DmPartner | None = Field(description="DM only")
+    game_id: int | None = Field(description="Game chat only")
+    last_message: LastMessage | None
+    unread_count: int
+    can_send: bool = Field(
+        description="False once you are no longer friends, or the game chat is read-only"
+    )
+
+    @classmethod
+    def build(cls, view: ConversationView) -> Self:
+        other, game, last = view.other, view.game, view.last_message
+        return cls(
+            id=view.conversation.id,
+            type=view.conversation.type,
+            title=other.nickname if other else game.title,
+            other=None
+            if other is None
+            else DmPartner(
+                id=other.id,
+                nickname=other.nickname,
+                avatar_url=other.avatar_url,
+                student_type=other.student_type,
+            ),
+            game_id=view.conversation.game_id,
+            last_message=None
+            if last is None
+            else LastMessage(
+                id=last.id, sender_id=last.sender_id, body=last.body, created_at=last.created_at
+            ),
+            unread_count=view.unread_count,
+            can_send=view.can_send,
+        )
+
+
+class UnreadCount(BaseModel):
+    unread_count: int

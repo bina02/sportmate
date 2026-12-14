@@ -14,7 +14,7 @@ app store.
 | --- | --- |
 | API | Python 3.12, FastAPI, Pydantic v2 |
 | Database | PostgreSQL 17 + PostGIS, SQLAlchemy 2.0 (async), Alembic |
-| Cache / locks | Redis 7 |
+| Cache / locks / live events | Redis 7 (counters, Pub/Sub behind the WebSocket) |
 | Web | React, TypeScript, Vite, TanStack Query, vite-plugin-pwa |
 | Local env | Docker Compose |
 | CI | GitHub Actions |
@@ -31,6 +31,7 @@ backend/            FastAPI service
     repositories/   Database access
     models/         SQLAlchemy ORM tables
     core/           Settings, DB engine, Redis client
+    realtime/       WebSocket connections and the Redis Pub/Sub that feeds them
     worker.py       Background jobs that run on the clock
   alembic/          Migrations
   scripts/seed.py   Reference data (sports, venues)
@@ -97,4 +98,5 @@ See [docs/database.md](docs/database.md) for the schema and
 [docs/waitlist.md](docs/waitlist.md) for how a freed seat reaches the waitlist, and
 [docs/social.md](docs/social.md) for friend requests and blocks, and
 [docs/attendance.md](docs/attendance.md) for check-in and how attendance is decided, and
-[docs/host-transfer.md](docs/host-transfer.md) for handing a game to another player.
+[docs/host-transfer.md](docs/host-transfer.md) for handing a game to another player, and
+[docs/chat.md](docs/chat.md) for direct messages, game chats and live delivery.

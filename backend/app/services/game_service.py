@@ -3,10 +3,10 @@ from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.enums import ParticipationStatus
+from app.domain.enums import ConversationType, ParticipationStatus
 from app.domain.schedule import MIN_PLAYERS_CHECK_BEFORE
 from app.domain.time import start_of_day
-from app.models import Game, Participation, User
+from app.models import Conversation, Game, Participation, User
 from app.repositories.block_repository import BlockRepository
 from app.repositories.game_repository import GameFilters, GameRepository
 from app.repositories.schedule_repository import ScheduleRepository
@@ -100,6 +100,8 @@ class GameService:
         self._session.add(
             Participation(game_id=game.id, user_id=host.id, status=ParticipationStatus.JOINED)
         )
+        # Every game comes with its chat.
+        self._session.add(Conversation(type=ConversationType.GAME, game_id=game.id))
         await self._session.commit()
         return await self.get(game.id)
 

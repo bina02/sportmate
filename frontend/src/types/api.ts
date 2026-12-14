@@ -145,6 +145,32 @@ export type AttendanceSheet = {
   players: PlayerAttendance[];
 };
 
+export type Message = {
+  id: number;
+  sender: Member;
+  body: string;
+  created_at: string;
+  /** The viewer has blocked the sender; shown folded */
+  sender_blocked: boolean;
+};
+
+export type Conversation = {
+  id: number;
+  type: "DM" | "GAME";
+  /** The other person's nickname, or the game's title */
+  title: string;
+  other: (Member & { student_type: StudentType }) | null;
+  game_id: number | null;
+  last_message: { id: number; sender_id: number; body: string; created_at: string } | null;
+  unread_count: number;
+  can_send: boolean;
+};
+
+/** What the server pushes over the WebSocket. */
+export type LiveEvent =
+  | { type: "ready" }
+  | { type: "message"; conversation_id: number; conversation_type: "DM" | "GAME"; game_id: number | null; message: Message };
+
 export type HostTransfer = { from_user_id: number; to_user: Member; created_at: string };
 
 export type FriendRequests = { incoming: Member[]; outgoing: Member[] };
