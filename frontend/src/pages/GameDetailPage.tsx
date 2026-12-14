@@ -2,6 +2,7 @@ import { useState } from "react";
 import { participationErrorMessage } from "../api/errors";
 import { Link, Navigate, useLocation, useParams } from "react-router";
 import { GameTags, seatSummary } from "../components/GameCard";
+import { GameTabs } from "../components/game/GameTabs";
 import { HostRequests } from "../components/game/HostRequests";
 import { JoinSheet } from "../components/game/JoinSheet";
 import { MyStatus } from "../components/game/MyStatus";
@@ -66,13 +67,6 @@ function GameDetailView({ game }: { game: GameDetail }) {
         ログインして参加する
       </Link>
     );
-  } else if (seated && (game.status === "OPEN" || game.status === "CONFIRMED")) {
-    footer = (
-      <Link to={`/games/${game.id}/chat`} className="btn2 block">
-        <Icon name="chat" size={18} />
-        参加者チャットを開く
-      </Link>
-    );
   } else if (user && !me && open && roster) {
     footer = (
       <button className="btn" onClick={() => setJoining(true)}>
@@ -82,10 +76,16 @@ function GameDetailView({ game }: { game: GameDetail }) {
   }
 
   return (
-    <Screen title="試合詳細" back footer={footer}>
+    <Screen
+      title="試合詳細"
+      back
+      footer={footer}
+      below={seated && game.status !== "CANCELLED" ? <GameTabs gameId={game.id} active="info" /> : undefined}
+    >
       {created && (
         <p className="alert success">
-          試合を作成しました。{game.current_count > 1 && `一緒に行く${game.current_count - 1}人も参加が確定しています。`}
+          試合を作成しました。
+          {game.current_count > 1 && `一緒に行く${game.current_count - 1}人も参加が確定しています。`}
         </p>
       )}
       {game.status === "CANCELLED" && game.cancel_reason && (
@@ -125,7 +125,14 @@ function GameDetailView({ game }: { game: GameDetail }) {
 
       {me?.status === "JOINED" && game.status !== "CANCELLED" && <CheckInEntry game={game} />}
       {me && user && !isHost && (
-        <MyStatus me={me} group={roster?.my_group ?? []} open={open} busy={p.busy} onLeave={() => p.leave()} onAccept={p.acceptOffer} />
+        <MyStatus
+          me={me}
+          group={roster?.my_group ?? []}
+          open={open}
+          busy={p.busy}
+          onLeave={() => p.leave()}
+          onAccept={p.acceptOffer}
+        />
       )}
       {isHost && <p className="alert info">あなたはこの試合のホストです。</p>}
       {!joining && p.error && <p className="alert error">{participationErrorMessage(p.error)}</p>}

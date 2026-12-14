@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { useAuth } from "./useAuth";
 import { searchGames, type GameQuery } from "../api/games";
 import { periodRange, type Period } from "../time";
@@ -8,7 +9,15 @@ export type GameFilters = { sport: string; area: string; period: Period; hasSeat
 
 export function useGameSearch() {
   const { user } = useAuth();
-  const [filters, setFilters] = useState<GameFilters>({ sport: "", area: "", period: "", hasSeats: false, friends: false });
+  // `/?friends=1` opens the list on friends' games (linked from the friends screen).
+  const [params] = useSearchParams();
+  const [filters, setFilters] = useState<GameFilters>(() => ({
+    sport: "",
+    area: "",
+    period: "",
+    hasSeats: false,
+    friends: params.get("friends") === "1",
+  }));
   const range = periodRange(filters.period);
   const query: GameQuery = {
     sport: filters.sport || undefined,
