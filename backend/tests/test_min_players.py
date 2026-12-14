@@ -7,9 +7,10 @@ import pytest
 from sqlalchemy import select, update
 
 from app.core.database import SessionLocal
-from app.domain.enums import CancelReason, ParticipationStatus
-from app.models import Game, Participation
+from app.domain.enums import CancelReason, NotificationKind, ParticipationStatus
+from app.models import Game, NotificationOutbox, Participation
 from app.repositories.game_repository import GameRepository
+from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
 from app.services.game_lifecycle_service import GameLifecycleService
 from tests.conftest import bearer
@@ -17,23 +18,29 @@ from tests.test_games import GAMES, game_body
 from tests.test_participations import create_game, join, joined_ok, leave
 
 
-class RecordingNotifier:
-    def __init__(self) -> None:
-        self.cancelled: dict[int, tuple[CancelReason, list[int]]] = {}
-
-    async def game_cancelled(self, game_id, reason, user_ids) -> None:
-        self.cancelled[game_id] = (reason, list(user_ids))
-
-
-async def run_check(notifier: RecordingNotifier | None = None) -> list[int]:
+async def run_check() -> list[int]:
     async with SessionLocal() as session:
         service = GameLifecycleService(
             session,
             GameRepository(session),
             ParticipationRepository(session),
-            notifier or RecordingNotifier(),
+            NotificationRepository(session),
         )
         return await service.cancel_underfilled_games()
+
+
+async def told_of_cancellation(game: dict) -> list[tuple[int, dict]]:
+    """(user id, data) of the cancellation notices queued for the game."""
+    async with SessionLocal() as session:
+        stmt = (
+            select(NotificationOutbox.user_id, NotificationOutbox.data)
+            .where(
+                NotificationOutbox.game_id == game["id"],
+                NotificationOutbox.kind == NotificationKind.GAME_CANCELLED,
+            )
+            .order_by(NotificationOutbox.id)
+        )
+        return [(user_id, data) for user_id, data in await session.execute(stmt)]
 
 
 async def move_start(game: dict, *, hours_ahead: float) -> None:
@@ -71,16 +78,16 @@ async def test_underfilled_game_is_cancelled_at_24_hours(client, host, players):
     await joined_ok(client, game, joined)
     await move_start(game, hours_ahead=23.5)
 
-    notifier = RecordingNotifier()
-    assert game["id"] in await run_check(notifier)
+    assert game["id"] in await run_check()
 
     body = await fetch(client, game)
     assert body["status"] == "CANCELLED"
     assert body["cancel_reason"] == "NOT_ENOUGH_PLAYERS"
-    assert notifier.cancelled[game["id"]] == (
-        CancelReason.NOT_ENOUGH_PLAYERS,
-        [host["user"]["id"], joined["user"]["id"]],
-    )
+    reason = {"reason": CancelReason.NOT_ENOUGH_PLAYERS}
+    assert await told_of_cancellation(game) == [
+        (host["user"]["id"], reason),
+        (joined["user"]["id"], reason),
+    ]
 
     # Nobody is penalised: rows stay as they were, with no attendance verdict.
     async with SessionLocal() as session:
@@ -103,9 +110,9 @@ async def test_pending_and_waiting_players_are_told_too(client, host, players):
     await joined_ok(client, game, applicant)  # PENDING: no seat, does not count
     await move_start(game, hours_ahead=23)
 
-    notifier = RecordingNotifier()
-    assert game["id"] in await run_check(notifier)
-    assert notifier.cancelled[game["id"]][1] == [host["user"]["id"], applicant["user"]["id"]]
+    assert game["id"] in await run_check()
+    told = [user_id for user_id, _ in await told_of_cancellation(game)]
+    assert told == [host["user"]["id"], applicant["user"]["id"]]
 
 
 async def test_game_with_enough_players_goes_ahead(client, host, players):
@@ -172,10 +179,9 @@ async def test_parallel_workers_cancel_once(client, host):
     game = await create_game(client, host, capacity=4, min_players=4)
     await move_start(game, hours_ahead=23)
 
-    notifiers = [RecordingNotifier() for _ in range(4)]
-    results = await asyncio.gather(*(run_check(n) for n in notifiers))
+    results = await asyncio.gather(*(run_check() for _ in range(4)))
     assert sum(game["id"] in r for r in results) == 1
-    assert sum(game["id"] in n.cancelled for n in notifiers) == 1
+    assert [user_id for user_id, _ in await told_of_cancellation(game)] == [host["user"]["id"]]
 
 
 async def test_join_racing_with_the_check_never_seats_into_a_cancelled_game(client, host, players):

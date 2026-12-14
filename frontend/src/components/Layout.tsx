@@ -2,11 +2,13 @@ import { Link, NavLink, Outlet } from "react-router";
 import { useAuth } from "../hooks/useAuth";
 import { useUnreadCount } from "../hooks/useChat";
 import { useLiveEvents } from "../hooks/useLiveEvents";
+import { useUnreadNotificationCount } from "../hooks/useNotifications";
 
 export function Layout() {
   const { user, logout } = useAuth();
   useLiveEvents();
   const unread = useUnreadCount();
+  const unreadNotifications = useUnreadNotificationCount();
   return (
     <main className="page">
       <header className="header">
@@ -16,6 +18,9 @@ export function Layout() {
         <nav className="account">
           {user ? (
             <>
+              <Link to="/notifications" aria-label="お知らせ">
+                お知らせ{unreadNotifications > 0 && <span className="unread">{unreadNotifications}</span>}
+              </Link>
               <Link to="/profile">{user.nickname}</Link>
               <button className="link" onClick={logout}>
                 ログアウト

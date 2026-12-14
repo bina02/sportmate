@@ -6,7 +6,8 @@ game title, end time, area, fee and notes columns, `0003` the waitlist sequence,
 `0005` the `notification_outbox` table and the one-open-offer index on `seat_offers`, and
 `0006` `attendance_confirmations.attended` and `participations.late_cancel_waived`, and
 `0007` the `host_transfers` table, and
-`0008` `conversations.dm_key`, the `conversation_reads` table and a chat for every existing game.
+`0008` `conversations.dm_key`, the `conversation_reads` table and a chat for every existing game, and
+`0009` `notification_outbox.read_at` and the inbox index on (`user_id`, `id`).
 
 | Table | Purpose | Key constraints |
 | --- | --- | --- |
@@ -18,7 +19,7 @@ game title, end time, area, fee and notes columns, `0003` the waitlist sequence,
 | `participations` | A user's place in a game | (`game_id`, `user_id`) unique |
 | `seat_offers` | Freed seat held for a waiting player, with a deadline | One `OFFERED` row per participation (partial unique index) |
 | `host_transfers` | A host asking a seated player to take the game over | One `PENDING` row per game (partial unique index) |
-| `notification_outbox` | Notifications queued with the change they report | `dedupe_key` unique |
+| `notification_outbox` | Notifications queued with the change they report; also each user's inbox (`read_at`) | `dedupe_key` unique |
 | `attendance_confirmations` | What a checked-in player says about one who did not check in (`attended` true or false) | (`game_id`, `confirmer_id`, `target_id`) unique |
 | `friendships` | Friend requests and friends | PK (`user_id`, `friend_id`), not self |
 | `blocks` | One-directional blocks | PK (`blocker_id`, `blocked_id`), not self |

@@ -9,6 +9,7 @@ import { GameDetailPage } from "./pages/GameDetailPage";
 import { GameList } from "./pages/GameList";
 import { LoginPage } from "./pages/LoginPage";
 import { MessagesPage } from "./pages/MessagesPage";
+import { NotificationsPage } from "./pages/NotificationsPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { SignupPage } from "./pages/SignupPage";
 import { UserPage } from "./pages/UserPage";
@@ -62,6 +63,14 @@ export function App() {
               element={
                 <RequireAuth>
                   <ChatPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="notifications"
+              element={
+                <RequireAuth>
+                  <NotificationsPage />
                 </RequireAuth>
               }
             />

@@ -1,21 +1,20 @@
-"""Outgoing notifications.
+"""Notifications.
 
-Two steps keep a notification tied to the change it reports and sent once:
+Three steps keep a notification tied to the change it reports and sent once:
 
 1. The service that makes the change queues a `Notification` in the same transaction
    (`notification_outbox`). Every notification names its event in `dedupe_key`, and
    queueing the same event again does nothing.
-2. The worker hands queued notifications to a `Notifier` and marks them sent.
-
-Until push and in-app notifications exist, `LogNotifier` (app/services/notifications.py)
-only writes a log line.
+2. The row is the user's copy: the notifications API lists it from then on.
+3. The worker hands queued notifications to a `Notifier`, which pushes them to the
+   user's devices, and marks them sent.
 """
 
-from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Protocol
 
-from app.domain.enums import CancelReason, NotificationKind
+from app.domain.enums import NotificationKind
 
 
 @dataclass(frozen=True)
@@ -27,15 +26,12 @@ class Notification:
     # The game the notification is about; None for ones between two users.
     game_id: int | None = None
     data: dict[str, Any] = field(default_factory=dict)
+    # Set once stored; a notification being queued has neither yet.
+    id: int | None = None
+    created_at: datetime | None = None
 
 
 class Notifier(Protocol):
     async def send(self, notification: Notification) -> None:
         """Deliver one queued notification. Raising leaves it queued for the next run."""
-        ...
-
-    async def game_cancelled(
-        self, game_id: int, reason: CancelReason, user_ids: Sequence[int]
-    ) -> None:
-        """Tell everyone who was in the game (joined, waiting or pending) it is off."""
         ...

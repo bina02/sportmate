@@ -99,6 +99,17 @@ class NotificationKind(StrEnum):
     SEAT_OFFER_EXPIRED = "SEAT_OFFER_EXPIRED"
     # To the host of an approval game: a seat is free and people are waiting.
     WAITLIST_SEAT_FREE = "WAITLIST_SEAT_FREE"
+    # The game was called off; `data.reason` is a CancelReason.
+    GAME_CANCELLED = "GAME_CANCELLED"
+    # To the host of an approval game: someone asks to join.
+    JOIN_REQUESTED = "JOIN_REQUESTED"
+    # To the applicant: the host's answer, or REJECTED because the game filled up.
+    REQUEST_APPROVED = "REQUEST_APPROVED"
+    REQUEST_REJECTED = "REQUEST_REJECTED"
+    # To a friend who was included in someone else's application.
+    ADDED_BY_FRIEND = "ADDED_BY_FRIEND"
+    # Check-in has opened (30 minutes before the start).
+    CHECK_IN_OPEN = "CHECK_IN_OPEN"
     FRIEND_REQUEST = "FRIEND_REQUEST"
     FRIEND_ACCEPTED = "FRIEND_ACCEPTED"
     # To a player already in the game: someone they blocked has just been seated.

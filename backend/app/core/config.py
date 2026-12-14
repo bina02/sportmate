@@ -36,6 +36,9 @@ class Settings(BaseSettings):
 
     # How often the background worker looks for due jobs (app/worker.py).
     worker_interval_seconds: float = 60
+    # How often the worker pushes queued notifications out. Short, because a seat
+    # offer close to the start is only open for a few minutes.
+    notification_interval_seconds: float = 2
 
     @field_validator("cors_origins", mode="before")
     @classmethod

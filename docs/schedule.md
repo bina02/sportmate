@@ -92,10 +92,9 @@ RETURNING id, status;
 
 ### Notifications
 
-`cancel_underfilled_games` reports each cancelled game with the ids of everyone who was
-joined, waiting or pending to a `Notifier` (`app/domain/notifications.py`) after the
-transaction commits. The current implementation, `LogNotifier`, writes a log line;
-delivery to users plugs in behind the same interface.
+`cancel_underfilled_games` queues a `GAME_CANCELLED` notification for everyone who was
+joined, waiting or pending, in the same transaction as the cancellation. Delivery is
+described in [notifications.md](notifications.md).
 
 ## Not yet covered
 

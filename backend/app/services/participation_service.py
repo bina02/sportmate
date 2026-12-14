@@ -12,9 +12,11 @@ from app.domain.enums import (
     Attendance,
     GameStatus,
     JoinPolicy,
+    NotificationKind,
     ParticipationStatus,
     SeatOfferStatus,
 )
+from app.domain.notifications import Notification
 from app.models import Game, Participation, User
 from app.repositories.attendance_repository import AttendanceRepository
 from app.repositories.friendship_repository import FriendshipRepository
@@ -216,6 +218,7 @@ class ParticipationService:
         # Read the answer before committing: the request keeps its one database
         # connection from start to finish instead of queueing for a second one.
         await self._session.flush()
+        await self._notify_application(game, user, rows, waitlist_no)
         entries = await self._entries(game, [row.id for row in rows])
         await self._session.commit()
         return entries
@@ -288,12 +291,14 @@ class ParticipationService:
             await self._open_game(game_id)  # cancelled meanwhile -> GameClosedError
             raise GameFullError(game_id)
         self._set_status(members, ParticipationStatus.JOINED)
+        await self._notify_answer(NotificationKind.REQUEST_APPROVED, game_id, members)
         await self._after_seats_taken(game_id, [row.user_id for row in members])
         await self._session.commit()
 
     async def reject(self, game_id: int, participation_id: int, host: User) -> None:
         _, members = await self._pending_request(game_id, participation_id, host)
         self._set_status(members, ParticipationStatus.REJECTED)
+        await self._notify_answer(NotificationKind.REQUEST_REJECTED, game_id, members)
         await self._session.commit()
 
     async def roster(self, game_id: int) -> Roster:
@@ -356,6 +361,53 @@ class ParticipationService:
         members = await self._participations.lock_group(game_id, row.group_id, row.status)
         return game, members
 
+    async def _notify_application(
+        self, game: Game, applicant: User, rows: Sequence[Participation], request_no: int
+    ) -> None:
+        """Tell the friends who were brought along, and the host when they must answer.
+
+        `request_no` is the number the request drew on arrival; no other request has
+        it, which makes it the event's name.
+        """
+        sender = {"user_id": applicant.id, "nickname": applicant.nickname}
+        events = [
+            Notification(
+                user_id=row.user_id,
+                kind=NotificationKind.ADDED_BY_FRIEND,
+                game_id=game.id,
+                dedupe_key=f"added-by-friend:{request_no}:{row.user_id}",
+                data=sender | {"status": row.status.value},
+            )
+            for row in rows
+            if row.user_id != applicant.id
+        ]
+        if rows[0].status == ParticipationStatus.PENDING:
+            events.append(
+                Notification(
+                    user_id=game.host_id,
+                    kind=NotificationKind.JOIN_REQUESTED,
+                    game_id=game.id,
+                    dedupe_key=f"join-requested:{request_no}",
+                    data=sender | {"people": len(rows)},
+                )
+            )
+        await self._notifications.enqueue(events)
+
+    async def _notify_answer(
+        self, kind: NotificationKind, game_id: int, members: Sequence[Participation]
+    ) -> None:
+        await self._notifications.enqueue(
+            Notification(
+                user_id=row.user_id,
+                kind=kind,
+                game_id=game_id,
+                # `joined_at` is reset on every application, so applying again after
+                # an answer is a new event.
+                dedupe_key=f"{kind.value.lower()}:{row.id}:{int(row.joined_at.timestamp())}",
+            )
+            for row in members
+        )
+
     async def _record_late_cancel(self, game: Game, row: Participation) -> None:
         now = datetime.now(UTC)
         if game.starts_at - now > LATE_CANCEL_WITHIN:
@@ -375,7 +427,17 @@ class ParticipationService:
         await warn_blockers(self._participations, self._notifications, game_id, seated_user_ids)
         if await self._games.confirm_if_full(game_id):
             # No seat left to approve them into.
-            await self._participations.reject_pending(game_id)
+            turned_down = await self._participations.reject_pending(game_id)
+            await self._notifications.enqueue(
+                Notification(
+                    user_id=user_id,
+                    kind=NotificationKind.REQUEST_REJECTED,
+                    game_id=game_id,
+                    dedupe_key=f"request-rejected:{participation_id}:full",
+                    data={"reason": "GAME_FULL"},
+                )
+                for participation_id, user_id in turned_down
+            )
             await self._notifications.enqueue(
                 game_confirmed(
                     game_id,

@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import InvalidTokenError, create_check_in_token, decode_check_in_token
 from app.domain.attendance import (
+    CHECK_IN_OPENS_BEFORE,
     DEFAULT_RADIUS_M,
     PEER_RELIEF_PERIOD,
     QR_TOKEN_LIFETIME,
@@ -263,6 +264,27 @@ class AttendanceService:
             for row in rows
         ]
         return AttendanceSheet(game=game, me=me, players=players)
+
+    async def remind_check_in(self, now: datetime | None = None) -> None:
+        """Tell seated players that check-in has opened. Run by the worker.
+
+        Safe to run on every tick: the notification is named after the seat, so each
+        player is told once per game.
+        """
+        now = now or datetime.now(UTC)
+        seats = await self._participations.joined_in_games_starting(
+            now, now + CHECK_IN_OPENS_BEFORE
+        )
+        await self._notifications.enqueue(
+            Notification(
+                user_id=user_id,
+                kind=NotificationKind.CHECK_IN_OPEN,
+                game_id=game_id,
+                dedupe_key=f"check-in-open:{participation_id}",
+            )
+            for participation_id, user_id, game_id in seats
+        )
+        await self._session.commit()
 
     async def finalize_due_games(self, now: datetime | None = None) -> list[int]:
         """Make attendance final for games whose review period is over. Run by the worker.
