@@ -52,14 +52,14 @@ def get_game_service(session: SessionDep) -> GameService:
     )
 
 
-def get_participation_service(session: SessionDep) -> ParticipationService:
+def get_participation_service(session: SessionDep, redis: RedisDep) -> ParticipationService:
     return ParticipationService(
         session,
         GameRepository(session),
         ParticipationRepository(session),
         FriendshipRepository(session),
         ScheduleRepository(session),
-        build_capacity_guard(get_settings().capacity_guard, session),
+        build_capacity_guard(get_settings().capacity_guard, session, redis),
     )
 
 

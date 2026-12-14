@@ -41,6 +41,16 @@ class GameRepository:
         stmt = _with_relations(select(Game).where(Game.id == game_id))
         return await self._session.scalar(stmt.execution_options(populate_existing=True))
 
+    async def lock(self, game_id: int) -> None:
+        """Hold the game row until the transaction ends, so changes to one game queue up.
+
+        `FOR NO KEY UPDATE`: the lock a plain UPDATE takes. It does not conflict with
+        the `FOR KEY SHARE` locks that inserting a participation takes on its game.
+        """
+        await self._session.execute(
+            select(Game.id).where(Game.id == game_id).with_for_update(key_share=True)
+        )
+
     async def search(self, filters: GameFilters, *, limit: int, offset: int) -> Sequence[Game]:
         stmt = select(Game).where(
             Game.starts_at >= filters.starts_from, Game.status.in_(filters.statuses)
