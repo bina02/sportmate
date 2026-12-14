@@ -4,13 +4,12 @@ export function VenueList() {
   const { sport, setSport, health, venues } = useVenueSearch();
 
   return (
-    <main className="page">
-      <header className="header">
-        <h1>スポーツメイト</h1>
+    <>
+      <div className="toolbar">
         <span className={`status ${health.data?.status === "ok" ? "ok" : "ng"}`}>
           {health.isPending ? "接続中…" : health.data?.status === "ok" ? "サーバー接続OK" : "サーバー未接続"}
         </span>
-      </header>
+      </div>
 
       <nav className="chips" aria-label="種目">
         {SPORTS.map((s) => (
@@ -33,6 +32,6 @@ export function VenueList() {
           </li>
         ))}
       </ul>
-    </main>
+    </>
   );
 }

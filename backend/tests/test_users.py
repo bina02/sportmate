@@ -1,0 +1,127 @@
+from tests.conftest import bearer
+
+
+async def test_update_profile_changes_only_sent_fields(client, signup):
+    account = await signup(home_area="那覇市")
+    headers = bearer(account["access_token"])
+
+    response = await client.patch(
+        "/api/v1/users/me",
+        headers=headers,
+        json={"bio": "週末フットサル派", "student_type": "UNIVERSITY"},
+    )
+    assert response.status_code == 200
+    me = response.json()
+    assert me["bio"] == "週末フットサル派"
+    assert me["student_type"] == "UNIVERSITY"
+    assert me["home_area"] == "那覇市"  # untouched
+    assert me["nickname"] == account["user"]["nickname"]
+
+    # null clears an optional field but is ignored for a required one
+    response = await client.patch(
+        "/api/v1/users/me", headers=headers, json={"home_area": None, "nickname": None}
+    )
+    assert response.json()["home_area"] is None
+    assert response.json()["nickname"] == account["user"]["nickname"]
+
+
+async def test_update_profile_validates_area_and_avatar(client, signup):
+    headers = bearer((await signup())["access_token"])
+    for body in [{"home_area": "大阪市"}, {"avatar_url": "javascript:alert(1)"}]:
+        response = await client.patch("/api/v1/users/me", headers=headers, json=body)
+        assert response.status_code == 422, body
+
+
+async def test_replace_sports(client, signup, sports):
+    headers = bearer((await signup())["access_token"])
+
+    response = await client.put(
+        "/api/v1/users/me/sports",
+        headers=headers,
+        json={
+            "sports": [
+                {"sport": "futsal", "skill_level": "INTERMEDIATE"},
+                {"sport": "soccer", "skill_level": "BEGINNER"},
+            ]
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert {s["sport"]: s["skill_level"] for s in response.json()["sports"]} == {
+        "futsal": "INTERMEDIATE",
+        "soccer": "BEGINNER",
+    }
+
+    # Replacing drops soccer, keeps futsal with a new level, adds tennis.
+    response = await client.put(
+        "/api/v1/users/me/sports",
+        headers=headers,
+        json={
+            "sports": [
+                {"sport": "futsal", "skill_level": "ADVANCED"},
+                {"sport": "tennis", "skill_level": "BEGINNER"},
+            ]
+        },
+    )
+    assert {s["sport"]: s["skill_level"] for s in response.json()["sports"]} == {
+        "futsal": "ADVANCED",
+        "tennis": "BEGINNER",
+    }
+
+    me = await client.get("/api/v1/users/me", headers=headers)
+    assert len(me.json()["sports"]) == 2
+
+    response = await client.put("/api/v1/users/me/sports", headers=headers, json={"sports": []})
+    assert response.json()["sports"] == []
+
+
+async def test_replace_sports_rejects_unknown_or_repeated_codes(client, signup, sports):
+    headers = bearer((await signup())["access_token"])
+    unknown = await client.put(
+        "/api/v1/users/me/sports",
+        headers=headers,
+        json={"sports": [{"sport": "curling", "skill_level": "BEGINNER"}]},
+    )
+    assert unknown.status_code == 422
+    assert "curling" in unknown.json()["detail"]
+
+    repeated = await client.put(
+        "/api/v1/users/me/sports",
+        headers=headers,
+        json={
+            "sports": [
+                {"sport": "futsal", "skill_level": "BEGINNER"},
+                {"sport": "futsal", "skill_level": "ADVANCED"},
+            ]
+        },
+    )
+    assert repeated.status_code == 422
+
+
+async def test_public_profile_hides_private_fields(client, signup, sports):
+    viewer = await signup()
+    target = await signup(home_area="沖縄市")
+    await client.put(
+        "/api/v1/users/me/sports",
+        headers=bearer(target["access_token"]),
+        json={"sports": [{"sport": "basketball", "skill_level": "ADVANCED"}]},
+    )
+
+    path = f"/api/v1/users/{target['user']['id']}"
+    assert (await client.get(path)).status_code == 401
+
+    response = await client.get(path, headers=bearer(viewer["access_token"]))
+    assert response.status_code == 200
+    profile = response.json()
+    assert profile["home_area"] == "沖縄市"
+    assert profile["sports"] == [{"sport": "basketball", "skill_level": "ADVANCED"}]
+    assert "email" not in profile and "birth_date" not in profile
+
+    missing = await client.get("/api/v1/users/999999999", headers=bearer(viewer["access_token"]))
+    assert missing.status_code == 404
+
+
+async def test_reference_lists(client, sports):
+    sports_list = (await client.get("/api/v1/sports")).json()
+    assert {s["code"] for s in sports_list} >= {"soccer", "futsal", "tennis"}
+    areas = (await client.get("/api/v1/areas")).json()
+    assert len(areas) == 41 and "那覇市" in areas

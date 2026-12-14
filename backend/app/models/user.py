@@ -1,11 +1,12 @@
 from datetime import date
 
 from sqlalchemy import BigInteger, Date, ForeignKey, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.domain.enums import SkillLevel, StudentType
 from app.models._types import pg_enum
 from app.models.base import Base, TimestampMixin
+from app.models.sport import Sport
 
 
 class User(TimestampMixin, Base):
@@ -23,6 +24,14 @@ class User(TimestampMixin, Base):
         pg_enum(StudentType, "student_type"), default=StudentType.NONE
     )
 
+    # Loaded with the user (one extra SELECT) because every profile response shows them.
+    sports: Mapped[list["UserSport"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        order_by="UserSport.sport_id",
+    )
+
 
 class UserSport(Base):
     """Skill level per sport. One row per (user, sport)."""
@@ -34,3 +43,6 @@ class UserSport(Base):
     )
     sport_id: Mapped[int] = mapped_column(ForeignKey("sports.id"), primary_key=True)
     skill_level: Mapped[SkillLevel] = mapped_column(pg_enum(SkillLevel, "skill_level"))
+
+    user: Mapped[User] = relationship(back_populates="sports")
+    sport: Mapped[Sport] = relationship(lazy="joined")
