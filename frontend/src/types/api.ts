@@ -118,6 +118,8 @@ export type Participation = {
   group_id: string | null;
   /** 1 = next in line; a group shares one position */
   waitlist_position: number | null;
+  /** Set while a freed seat is being held for this waiting player */
+  offer_expires_at: string | null;
   joined_at: string;
 };
 

@@ -1,8 +1,9 @@
 # Database
 
-PostgreSQL 17 with PostGIS. Thirteen tables, created by the initial Alembic migration. Migration `0002` adds the
-game title, end time, area, fee and notes columns, `0003` the waitlist sequence, and `0004`
-`games.cancel_reason` and `games.min_players_checked_at` for the minimum-players check.
+PostgreSQL 17 with PostGIS. Thirteen tables are created by the initial Alembic migration. Migration `0002` adds the
+game title, end time, area, fee and notes columns, `0003` the waitlist sequence, `0004`
+`games.cancel_reason` and `games.min_players_checked_at` for the minimum-players check, and
+`0005` the `notification_outbox` table and the one-open-offer index on `seat_offers`.
 
 | Table | Purpose | Key constraints |
 | --- | --- | --- |
@@ -12,7 +13,8 @@ game title, end time, area, fee and notes columns, `0003` the waitlist sequence,
 | `venues` | Venue master (seeded from CSV) | `name` unique, GiST index on location |
 | `games` | A game posted by a host | `current_count <= capacity`, `ends_at > starts_at`, venue or pinned location required |
 | `participations` | A user's place in a game | (`game_id`, `user_id`) unique |
-| `seat_offers` | Freed seat offered to the waitlist, with a deadline | |
+| `seat_offers` | Freed seat held for a waiting player, with a deadline | One `OFFERED` row per participation (partial unique index) |
+| `notification_outbox` | Notifications queued with the change they report | `dedupe_key` unique |
 | `attendance_confirmations` | Peer confirmation that someone attended | (`game_id`, `confirmer_id`, `target_id`) unique |
 | `friendships` | Friend requests and friends | PK (`user_id`, `friend_id`), not self |
 | `blocks` | One-directional blocks | PK (`blocker_id`, `blocked_id`), not self |
@@ -27,7 +29,9 @@ The roster limit is enforced by the database regardless of how a seat is reserve
 can hold only one participation per game (unique constraint). Seat reservation itself
 sits behind the `CapacityGuard` interface (`app/domain/capacity.py`), so strategies
 (row lock, conditional `UPDATE`, Redis counter) can be swapped by configuration and
-compared under load.
+compared under load; see [concurrency.md](concurrency.md). `current_count` is the
+number of joined players plus the seats held for waiting players
+([waitlist.md](waitlist.md)).
 
 ## Location
 

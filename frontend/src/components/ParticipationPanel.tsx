@@ -4,6 +4,7 @@ import { participationErrorMessage } from "../api/errors";
 import { useAuth } from "../hooks/useAuth";
 import { MAX_COMPANIONS, useParticipation } from "../hooks/useParticipation";
 import { PARTICIPATION_STATUS_LABELS } from "../labels";
+import { formatTime } from "../time";
 import type { GameDetail, Participation } from "../types/api";
 
 /** Join / leave controls, the roster, and the host's request inbox for one game. */
@@ -47,7 +48,14 @@ export function ParticipationPanel({ game }: { game: GameDetail }) {
       ) : isHost ? (
         <p className="notice">あなたはこの試合のホストです。</p>
       ) : me ? (
-        <MyStatus me={me} group={roster.my_group} open={open} busy={p.busy} onLeave={p.leave} />
+        <MyStatus
+          me={me}
+          group={roster.my_group}
+          open={open}
+          busy={p.busy}
+          onLeave={p.leave}
+          onAccept={p.acceptOffer}
+        />
       ) : open ? (
         <div className="join">
           {friends.length > 0 && (
@@ -121,7 +129,16 @@ export function ParticipationPanel({ game }: { game: GameDetail }) {
           <h3>キャンセル待ち</h3>
           <ol className="members">
             {groupRequests(roster.waitlist).map((members) => (
-              <li key={members[0].id}>{members.map((m) => m.user.nickname).join("、")}</li>
+              <li key={members[0].id}>
+                {members.map((m) => m.user.nickname).join("、")}
+                {members.some((m) => m.offer_expires_at) && <span className="badge">枠を案内中</span>}
+                {/* Approval games have no automatic order: the host picks who gets a free seat. */}
+                {game.join_policy === "APPROVAL" && open && game.remaining >= members.length && (
+                  <button className="secondary" disabled={p.busy} onClick={() => p.approve(members[0].id)}>
+                    承認
+                  </button>
+                )}
+              </li>
             ))}
           </ol>
         </>
@@ -130,8 +147,15 @@ export function ParticipationPanel({ game }: { game: GameDetail }) {
   );
 }
 
-function MyStatus(props: { me: Participation; group: Participation[]; open: boolean; busy: boolean; onLeave: () => void }) {
-  const { me, group, open, busy, onLeave } = props;
+function MyStatus(props: {
+  me: Participation;
+  group: Participation[];
+  open: boolean;
+  busy: boolean;
+  onLeave: () => void;
+  onAccept: () => void;
+}) {
+  const { me, group, open, busy, onLeave, onAccept } = props;
   const [confirming, setConfirming] = useState(false);
   const others = group.filter((m) => m.id !== me.id);
 
@@ -142,6 +166,17 @@ function MyStatus(props: { me: Participation; group: Participation[]; open: bool
         {me.status === "WAITLISTED" && me.waitlist_position && ` ${me.waitlist_position}番目`}
         {me.status === "PENDING" && " ホストの承認をお待ちください。"}
       </p>
+      {me.offer_expires_at && (
+        <div className="notice offer" role="status">
+          <p>
+            <strong>空きが出ました。</strong>
+            {formatTime(me.offer_expires_at)}までに参加を確定してください。時間を過ぎると次の方に案内されます。
+          </p>
+          <button className="primary" disabled={busy} onClick={onAccept}>
+            参加を確定する
+          </button>
+        </div>
+      )}
       {others.length > 0 && (
         <p className="muted">一緒に申し込み: {others.map((m) => m.user.nickname).join("、")}</p>
       )}
@@ -158,7 +193,7 @@ function MyStatus(props: { me: Participation; group: Participation[]; open: bool
           </p>
         ) : (
           <button className="secondary" onClick={() => setConfirming(true)}>
-            {me.status === "JOINED" ? "参加をキャンセル" : "申し込みを取り消す"}
+            {me.status === "JOINED" ? "参加をキャンセル" : me.offer_expires_at ? "今回は見送る" : "申し込みを取り消す"}
           </button>
         ))}
       {others.length > 0 && <small className="muted">キャンセルしても、一緒に申し込んだフレンドの参加はそのままです。</small>}

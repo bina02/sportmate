@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { scheduleConflictIds } from "../api/errors";
-import { approveRequest, getRoster, joinGame, leaveGame, rejectRequest } from "../api/participations";
+import { acceptSeatOffer, approveRequest, getRoster, joinGame, leaveGame, rejectRequest } from "../api/participations";
 import { listMyFriends } from "../api/users";
 import { gameKey } from "./useGameDetail";
 import { useAuth } from "./useAuth";
@@ -22,6 +22,9 @@ export function useParticipation(gameId: number) {
     queryKey: rosterKey(gameId, user?.id),
     queryFn: () => getRoster(gameId),
     enabled: Number.isInteger(gameId),
+    // A seat held for a waiting player has a deadline of a few minutes, and the roster
+    // changes without the viewer doing anything, so keep it fresh while it is on screen.
+    refetchInterval: 30_000,
   });
   const friends = useQuery({ queryKey: ["friends"], queryFn: listMyFriends, enabled: !!user });
 
@@ -39,6 +42,8 @@ export function useParticipation(gameId: number) {
     },
   });
   const leave = useMutation({ mutationFn: () => leaveGame(gameId), onSuccess: refresh });
+  // On failure too: the offer has run out and the roster no longer shows it.
+  const accept = useMutation({ mutationFn: () => acceptSeatOffer(gameId), onSettled: refresh });
   const answer = useMutation({
     mutationFn: ({ participationId, approve }: { participationId: number; approve: boolean }) =>
       approve ? approveRequest(gameId, participationId) : rejectRequest(gameId, participationId),
@@ -72,9 +77,10 @@ export function useParticipation(gameId: number) {
     busyFriends: selfBusy ? [] : busyFriends,
     joinWithoutBusyFriends,
     leave: () => leave.mutate(),
+    acceptOffer: () => accept.mutate(),
     approve: (participationId: number) => answer.mutate({ participationId, approve: true }),
     reject: (participationId: number) => answer.mutate({ participationId, approve: false }),
-    busy: join.isPending || leave.isPending || answer.isPending,
-    error: join.error ?? leave.error ?? answer.error,
+    busy: join.isPending || leave.isPending || answer.isPending || accept.isPending,
+    error: join.error ?? leave.error ?? answer.error ?? accept.error,
   };
 }

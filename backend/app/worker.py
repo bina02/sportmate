@@ -9,22 +9,49 @@ import logging
 
 from app.core.config import get_settings
 from app.core.database import SessionLocal
+from app.core.redis import redis_client
+from app.repositories.capacity_guard import build_capacity_guard
 from app.repositories.game_repository import GameRepository
+from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
+from app.repositories.seat_offer_repository import SeatOfferRepository
 from app.services.game_lifecycle_service import GameLifecycleService
-from app.services.notifications import LogNotifier
+from app.services.notifications import LogNotifier, NotificationDispatcher
+from app.services.waitlist_service import SeatHandover, WaitlistService
 
 logger = logging.getLogger(__name__)
 
 
 async def run_once() -> None:
+    notifier = LogNotifier()
     async with SessionLocal() as session:
-        service = GameLifecycleService(
-            session, GameRepository(session), ParticipationRepository(session), LogNotifier()
+        games = GameRepository(session)
+        participations = ParticipationRepository(session)
+        offers = SeatOfferRepository(session)
+        outbox = NotificationRepository(session)
+        guard = build_capacity_guard(get_settings().capacity_guard, session, redis_client)
+
+        lifecycle = GameLifecycleService(session, games, participations, notifier)
+        cancelled = await lifecycle.cancel_underfilled_games()
+        if cancelled:
+            logger.info("cancelled %d game(s) below their minimum: %s", len(cancelled), cancelled)
+
+        waitlist = WaitlistService(
+            session,
+            games,
+            participations,
+            offers,
+            outbox,
+            SeatHandover(games, participations, offers, outbox, guard),
         )
-        cancelled = await service.cancel_underfilled_games()
-    if cancelled:
-        logger.info("cancelled %d game(s) below their minimum: %s", len(cancelled), cancelled)
+        expired = await waitlist.expire_offers()
+        if expired:
+            logger.info("expired %d seat offer(s)", expired)
+        await waitlist.fill_free_seats()
+
+        dispatcher = NotificationDispatcher(session, outbox, notifier)
+        while await dispatcher.deliver_pending() == NotificationDispatcher.BATCH_SIZE:
+            pass
 
 
 async def run_forever(interval_seconds: float) -> None:

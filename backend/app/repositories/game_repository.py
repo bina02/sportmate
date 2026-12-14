@@ -2,13 +2,16 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Select, case, literal, select, update
+from sqlalchemy import Row, Select, case, func, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from app.domain.enums import CancelReason, GameStatus
-from app.models import Game, Sport, User
+from app.domain.enums import CancelReason, GameStatus, JoinPolicy, ParticipationStatus
+from app.models import Game, Participation, Sport, User
 from app.models.game import LIVE_GAME_STATUSES
+
+# First key of the advisory lock that guards a game's seats; the second is the game id.
+_SEAT_LOCK_CLASS = 1
 
 
 @dataclass(frozen=True)
@@ -50,6 +53,53 @@ class GameRepository:
         await self._session.execute(
             select(Game.id).where(Game.id == game_id).with_for_update(key_share=True)
         )
+
+    async def lock_seats(self, game_id: int, *, exclusive: bool) -> None:
+        """Take the game's seat lock until the transaction ends.
+
+        A reader-writer lock per game (a PostgreSQL advisory lock, so it does not get
+        in the way of row locks). Requests that take seats share it and do not wait
+        for each other. Whatever frees a seat takes it exclusively, which means that
+        while a freed seat is being handed to the waitlist no application is half-way
+        through deciding between "seated" and "waitlisted". See docs/waitlist.md.
+        """
+        lock = func.pg_advisory_xact_lock if exclusive else func.pg_advisory_xact_lock_shared
+        await self._session.execute(select(lock(_SEAT_LOCK_CLASS, game_id % 2**31)))
+
+    async def seat_state(self, game_id: int) -> Row | None:
+        """Current seat numbers and status, read fresh from the database."""
+        stmt = select(
+            Game.capacity,
+            Game.current_count,
+            Game.status,
+            Game.starts_at,
+            Game.join_policy,
+            Game.host_id,
+        ).where(Game.id == game_id)
+        return (await self._session.execute(stmt)).one_or_none()
+
+    async def with_free_seats_and_waiters(self, now: datetime) -> list[int]:
+        """Upcoming free-join games that have both a free seat and someone waiting."""
+        waiting = (
+            select(Participation.id)
+            .where(
+                Participation.game_id == Game.id,
+                Participation.status == ParticipationStatus.WAITLISTED,
+            )
+            .exists()
+        )
+        stmt = (
+            select(Game.id)
+            .where(
+                Game.status.in_(LIVE_GAME_STATUSES),
+                Game.join_policy == JoinPolicy.FREE,
+                Game.starts_at > now,
+                Game.current_count < Game.capacity,
+                waiting,
+            )
+            .order_by(Game.id)
+        )
+        return list((await self._session.scalars(stmt)).all())
 
     async def search(self, filters: GameFilters, *, limit: int, offset: int) -> Sequence[Game]:
         stmt = select(Game).where(

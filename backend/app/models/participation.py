@@ -5,10 +5,12 @@ from sqlalchemy import (
     BigInteger,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Sequence,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -68,6 +70,15 @@ class SeatOffer(TimestampMixin, Base):
     """A freed seat offered to a waitlisted participation, valid until `expires_at`."""
 
     __tablename__ = "seat_offers"
+    __table_args__ = (
+        # A waiting player holds at most one seat at a time.
+        Index(
+            "uq_seat_offers_open_participation",
+            "participation_id",
+            unique=True,
+            postgresql_where=text("status = 'OFFERED'"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     participation_id: Mapped[int] = mapped_column(

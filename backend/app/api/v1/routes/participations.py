@@ -9,12 +9,14 @@ from app.services.participation_service import (
     GameFullError,
     HostCannotLeaveError,
     InvalidCompanionsError,
+    NoSeatOfferError,
     NotFriendsError,
     NotHostError,
     NotParticipatingError,
     NotPendingError,
     ParticipationError,
     RequestNotFoundError,
+    SeatOfferExpiredError,
 )
 
 router = APIRouter(prefix="/games/{game_id}/participations", tags=["participations"])
@@ -32,6 +34,10 @@ def _http_error(exc: _Failure) -> HTTPException:
             return HTTPException(404, "Request not found")
         case NotParticipatingError():
             return HTTPException(404, "You are not in this game")
+        case NoSeatOfferError():
+            return HTTPException(404, "No seat is being held for you")
+        case SeatOfferExpiredError():
+            return HTTPException(409, "The time to accept this seat has passed")
         case NotHostError():
             return HTTPException(403, "Only the host can answer requests")
         case GameClosedError():
@@ -75,12 +81,10 @@ async def join_game(
     at an overlapping time; the app offers to apply again without those friends.
     """
     try:
-        ids = await service.join(game_id, user, body.companion_ids)
-        roster = await service.roster(game_id)
+        roster = await service.join(game_id, user, body.companion_ids)
     except (ParticipationError, GameNotFoundError, ScheduleConflictError) as exc:
         raise _http_error(exc) from None
-    rows = {p.id: p for p in roster.participations}
-    return [ParticipationRead.build(rows[pid], roster) for pid in ids]
+    return [ParticipationRead.build(row, roster) for row in roster.participations]
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
@@ -90,6 +94,22 @@ async def leave_game(
     """Cancel your own place, waitlist spot or request. Friends you applied with stay in."""
     try:
         await service.cancel(game_id, user)
+    except (ParticipationError, GameNotFoundError) as exc:
+        raise _http_error(exc) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/me/offer/accept", status_code=status.HTTP_204_NO_CONTENT)
+async def accept_seat_offer(
+    game_id: int, user: CurrentUserDep, service: ParticipationServiceDep
+) -> Response:
+    """Take the seat being held for you (`offer_expires_at` in your roster entry).
+
+    404 when no seat is held, 409 once the time to accept has passed. To turn the
+    seat down, leave the waitlist with `DELETE .../me`; it moves on to the next player.
+    """
+    try:
+        await service.accept_offer(game_id, user)
     except (ParticipationError, GameNotFoundError) as exc:
         raise _http_error(exc) from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)

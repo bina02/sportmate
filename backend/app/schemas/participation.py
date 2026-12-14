@@ -40,6 +40,9 @@ class ParticipationRead(BaseModel):
     status: ParticipationStatus
     group_id: UUID | None = Field(description="Shared by people who applied together")
     waitlist_position: int | None = Field(description="1 = next in line. Groups count once")
+    offer_expires_at: datetime | None = Field(
+        description="Set while a freed seat is being held for this waiting player"
+    )
     joined_at: datetime
 
     @classmethod
@@ -50,6 +53,7 @@ class ParticipationRead(BaseModel):
             status=row.status,
             group_id=row.group_id,
             waitlist_position=roster.waitlist_positions.get(row.id),
+            offer_expires_at=roster.offers.get(row.id),
             joined_at=row.joined_at,
         )
 

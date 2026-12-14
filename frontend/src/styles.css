@@ -82,6 +82,7 @@ h3 { font-size: 0.95rem; }
 .join { display: flex; flex-direction: column; gap: 10px; }
 .my-status { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .my-status p { margin: 0; }
+.notice.offer { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .badge.joined { background: #e6f4ea; color: #067647; }
 .badge.waitlisted, .badge.pending { background: #fff4e5; color: #b54708; }
 button.secondary { background: #fff; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font: inherit; cursor: pointer; }
