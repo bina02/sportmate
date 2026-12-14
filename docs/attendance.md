@@ -24,7 +24,7 @@ outside that time).
 | Way | Rule |
 | --- | --- |
 | Position | The reported position must be within the venue's radius: `venues.check_in_radius` (100 m by default, wider for large parks), or 100 m around the pin of a game at a pinned location. The radius is widened by the accuracy the device reports, up to 300 m at most. The position is compared once and not stored |
-| Code | A player who has checked in shows a QR code. It contains a token signed by the server for that player and game, valid for 45 seconds; the app replaces it every 30. Any checked-in player's code works, so no host is needed. The QR code is a link to the game page, so a phone's own camera can scan it |
+| Code | A player who has checked in shows a QR code. It contains a token signed by the server for that player and game, valid for 45 seconds; the app replaces it every 30. Any checked-in player's code works, so no host is needed. The QR code is a link to the check-in screen (`/games/{id}/check-in?code=…`), so a phone's own camera can scan it |
 
 Checking in twice returns the first check-in. A venue without coordinates on record
 cannot be checked in to by position (422).
@@ -79,3 +79,11 @@ A player who was seated first and then sees someone they blocked get a seat
 ([social.md](social.md)) may leave within the three hours without a late cancellation
 being recorded (`participations.late_cancel_waived`). This is allowed twice in 90
 days; after that it is a late cancellation like any other.
+
+## Web app
+
+`/games/:id/check-in` is the check-in screen for seated players: the window's times,
+the position check, the QR code to show once checked in, who has checked in so far,
+leaving during the game, and after the start the players without a check-in to answer
+for. The game page links to it from the day before the game. The `CHECK_IN_OPEN`
+notification opens it directly.

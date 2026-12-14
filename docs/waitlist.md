@@ -129,6 +129,12 @@ per seat-reservation strategy:
 - Three workers expire the same offer: the seat moves one place down the line.
 - The host approves from the waitlist while players leave.
 
+## Web app
+
+A held seat opens `/games/:id/offer`: a countdown to the deadline, 承諾して参加確定 and
+今回は見送る. The `SEAT_OFFERED` notification and the banner on マイ試合 lead there; the
+game page shows the same choice in the player's status card.
+
 ## Not yet covered
 
 - Delivering notifications to devices.

@@ -5,6 +5,7 @@ import { AppShell, TabLayout } from "./components/layout/AppShell";
 import { LegacyScreen } from "./components/layout/LegacyScreen";
 import { RequireAuth } from "./components/RequireAuth";
 import { ChatPage } from "./pages/ChatPage";
+import { CheckInPage } from "./pages/CheckInPage";
 import { FriendsPage } from "./pages/FriendsPage";
 import { GameCreatePage } from "./pages/GameCreatePage";
 import { GameDetailPage } from "./pages/GameDetailPage";
@@ -14,9 +15,9 @@ import { MessagesPage } from "./pages/MessagesPage";
 import { MyGamesPage } from "./pages/MyGamesPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { ProfilePage } from "./pages/ProfilePage";
+import { SeatOfferPage } from "./pages/SeatOfferPage";
 import { SignupPage } from "./pages/SignupPage";
 import { UserPage } from "./pages/UserPage";
-import { VenueList } from "./pages/VenueList";
 
 const signedIn = (page: ReactNode) => <RequireAuth>{page}</RequireAuth>;
 
@@ -51,14 +52,9 @@ export function App() {
             <Route path="login" element={<LoginPage />} />
             <Route path="signup" element={<SignupPage />} />
             <Route path="games/:id" element={<GameDetailPage />} />
-            <Route
-              path="games/new"
-              element={signedIn(
-                <LegacyScreen title="試合作成">
-                  <GameCreatePage />
-                </LegacyScreen>,
-              )}
-            />
+            <Route path="games/new" element={signedIn(<GameCreatePage />)} />
+            <Route path="games/:id/check-in" element={signedIn(<CheckInPage />)} />
+            <Route path="games/:id/offer" element={signedIn(<SeatOfferPage />)} />
             <Route
               path="games/:gameId/chat"
               element={signedIn(
@@ -98,14 +94,6 @@ export function App() {
                   <UserPage />
                 </LegacyScreen>,
               )}
-            />
-            <Route
-              path="venues"
-              element={
-                <LegacyScreen title="施設一覧">
-                  <VenueList />
-                </LegacyScreen>
-              }
             />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

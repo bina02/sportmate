@@ -45,6 +45,14 @@ instead of `venue_id`:
 "location": { "lat": 26.316, "lng": 127.757, "note": "北谷公園 北側コート", "area": "北谷町" }
 ```
 
+Friends who are already coming with the host go in `member_ids`. They are seated when
+the game is posted, without applying, and each gets an `ADDED_BY_FRIEND` notification
+with `data.by_host = true`:
+
+```json
+"member_ids": [12, 31]
+```
+
 ## Rules checked on creation
 
 | Rule | Response |
@@ -56,6 +64,9 @@ instead of `venue_id`:
 | Pinned spot lies inside Okinawa Prefecture and names a municipality from `/areas` | 422 |
 | Sport code and venue exist | 422 with the unknown value in `detail` |
 | The host has no other game (hosted, joined, waiting or pending) at an overlapping time | 409 |
+| Everyone in `member_ids` is a friend of the host | 422 `Not your friends: <ids>` |
+| Nobody in `member_ids` has another game at an overlapping time | 409 `Schedule conflict: <ids>` |
+| The host and `member_ids` leave at least one seat open | 422 |
 
 ## Design decisions
 
@@ -100,8 +111,7 @@ are exposed. Posting needs a signed-in user.
 | --- | --- |
 | `/` | Game list with sport, area, date and "空きあり" filters |
 | `/games/:id` | Game detail |
-| `/games/new` | Create a game (signed-in users) |
-| `/venues` | Venue list |
+| `/games/new` | Create a game in two steps: the game, then friends already coming (signed-in users) |
 
 Times are shown and entered in Japan time whatever the device's time zone is. An
 end time at or before the start time is read as running past midnight.

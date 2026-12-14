@@ -296,3 +296,76 @@ async def test_search_hides_started_games(client, host, venue):
 async def test_search_rejects_reversed_dates(client):
     response = await client.get(GAMES, params={"date_from": "2027-01-10", "date_to": "2027-01-09"})
     assert response.status_code == 422
+
+
+# --- Friends already coming with the host -------------------------------------------
+
+PARK = {"lat": 26.316, "lng": 127.757, "note": "北谷公園 北側コート", "area": "北谷町"}
+
+
+async def befriend(a: dict, *others: dict) -> None:
+    from tests.test_participations import befriend as _befriend
+
+    await _befriend(a, *others)
+
+
+async def test_friends_brought_by_the_host_are_seated_at_once(client, host, signup):
+    yui, kento = await signup(nickname="ユイ"), await signup(nickname="ケント")
+    await befriend(host, yui, kento)
+    game = await create_game(
+        client,
+        host,
+        location=PARK,
+        capacity=10,
+        member_ids=[yui["user"]["id"], kento["user"]["id"]],
+    )
+    assert game["current_count"] == 3
+    assert game["remaining"] == 7
+
+    roster = (await client.get(f"{GAMES}/{game['id']}/participations")).json()
+    assert {p["user"]["nickname"] for p in roster["joined"]} == {"ホスト", "ユイ", "ケント"}
+
+    inbox = await client.get("/api/v1/notifications", headers=bearer(yui["access_token"]))
+    added = [n for n in inbox.json() if n["game_id"] == game["id"]]
+    assert [(n["kind"], n["data"]["by_host"]) for n in added] == [("ADDED_BY_FRIEND", True)]
+
+
+async def test_only_friends_can_be_brought(client, host, signup):
+    stranger = await signup(nickname="知らない人")
+    response = await client.post(
+        GAMES,
+        headers=bearer(host["access_token"]),
+        json=game_body(location=PARK, member_ids=[stranger["user"]["id"]]),
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == f"Not your friends: {stranger['user']['id']}"
+
+
+async def test_brought_friends_must_be_free_and_leave_a_seat_open(client, host, signup):
+    yui = await signup(nickname="ユイ")
+    await befriend(host, yui)
+    other_host = await signup(nickname="別のホスト")
+    await befriend(other_host, yui)
+    await create_game(client, other_host, location=PARK, member_ids=[yui["user"]["id"]])
+
+    clash = await client.post(
+        GAMES,
+        headers=bearer(host["access_token"]),
+        json=game_body(location=PARK, member_ids=[yui["user"]["id"]]),
+    )
+    assert clash.status_code == 409
+    assert clash.json()["detail"] == f"Schedule conflict: {yui['user']['id']}"
+
+    no_seat_left = await client.post(
+        GAMES,
+        headers=bearer(host["access_token"]),
+        json=game_body(
+            location=PARK,
+            capacity=2,
+            starts_at=okinawa_time(8, 19).isoformat(),
+            ends_at=okinawa_time(8, 21).isoformat(),
+            member_ids=[yui["user"]["id"]],
+        ),
+    )
+    assert no_seat_left.status_code == 422
+    assert "at least one seat open" in no_seat_left.text

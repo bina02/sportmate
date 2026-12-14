@@ -1,5 +1,4 @@
 // Hand-written for now; to be generated from the API's OpenAPI schema.
-export type Health = { status: "ok" | "degraded"; database: boolean; redis: boolean };
 
 export type Venue = {
   id: number;
@@ -115,6 +114,8 @@ export type GameCreate = {
   court_no?: string;
   fee_note?: string;
   notes?: string;
+  /** Friends already coming with the host; seated at once */
+  member_ids?: number[];
 };
 
 export type ParticipationStatus = "PENDING" | "JOINED" | "WAITLISTED" | "REJECTED" | "CANCELLED";
