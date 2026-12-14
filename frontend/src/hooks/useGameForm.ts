@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { createGame } from "../api/games";
+import { listMyFriends } from "../api/users";
 import { searchVenues } from "../api/venues";
 import { toGameTimes } from "../time";
 import type { BookingStatus, GameCreate, JoinPolicy, SkillLevel, Sport } from "../types/api";
@@ -27,6 +28,8 @@ export type GameDraft = {
   courtNo: string;
   feeNote: string;
   notes: string;
+  /** Friends already coming with the host, seated when the game is posted. */
+  memberIds: number[];
 };
 
 const EMPTY: GameDraft = {
@@ -46,6 +49,7 @@ const EMPTY: GameDraft = {
   courtNo: "",
   feeNote: "",
   notes: "",
+  memberIds: [],
 };
 
 function toRequest(d: GameDraft): GameCreate {
@@ -65,6 +69,7 @@ function toRequest(d: GameDraft): GameCreate {
     court_no: optional(d.courtNo),
     fee_note: optional(d.feeNote),
     notes: optional(d.notes),
+    member_ids: d.memberIds,
   };
 }
 
@@ -79,6 +84,8 @@ export function useGameForm(sports: Sport[]) {
     queryFn: () => searchVenues({ sport: draft.sport }),
     enabled: draft.sport !== "",
   });
+
+  const friends = useQuery({ queryKey: ["friends"], queryFn: listMyFriends });
 
   const save = useMutation({
     mutationFn: (d: GameDraft) => createGame(toRequest(d)),
@@ -103,12 +110,43 @@ export function useGameForm(sports: Sport[]) {
 
   const sportMinimum = sports.find((s) => s.code === draft.sport)?.min_players;
 
+  // The host and their friends leave at least one seat open.
+  const maxMembers = Math.max(0, (Number(draft.capacity) || 0) - 2);
+  const toggleMember = (id: number) =>
+    update({
+      memberIds: draft.memberIds.includes(id)
+        ? draft.memberIds.filter((x) => x !== id)
+        : draft.memberIds.length < maxMembers
+          ? [...draft.memberIds, id]
+          : draft.memberIds,
+    });
+
+  // Pin the spot where the host is standing; typing coordinates is the fallback.
+  const [locating, setLocating] = useState(false);
+  const pinCurrentPosition = () => {
+    if (!navigator.geolocation) return;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setLocating(false);
+        update({ pin: { ...draft.pin, lat: coords.latitude.toFixed(6), lng: coords.longitude.toFixed(6) } });
+      },
+      () => setLocating(false),
+      { enableHighAccuracy: true, timeout: 15_000 },
+    );
+  };
+
   return {
     draft,
     update,
     setSport,
     venues: venues.data ?? [],
     sportMinimum,
+    friends: friends.data ?? [],
+    maxMembers,
+    toggleMember,
+    pinCurrentPosition,
+    locating,
     submit: () => save.mutate(draft),
     saving: save,
   };

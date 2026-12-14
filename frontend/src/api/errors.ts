@@ -19,6 +19,9 @@ export function errorMessage(error: unknown, fallback = "エラーが発生し�
 /** Messages for posting a game. */
 export function gameFormErrorMessage(error: unknown): string {
   if (error instanceof ApiError && error.status === 409) {
+    if (error.detail?.startsWith(SCHEDULE_CONFLICT)) {
+      return "選んだ友達の中に、同じ時間帯に別の試合の予定がある人がいます。";
+    }
     return "同じ時間帯にすでに参加予定の試合があります。日時を確認してください。";
   }
   return errorMessage(error);

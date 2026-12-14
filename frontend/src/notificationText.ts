@@ -20,7 +20,7 @@ export function describeNotification(n: AppNotification): { text: string; to: st
       return { text: `${game}に空きが出て、参加が確定しました。`, to: gamePage };
     case "SEAT_OFFERED": {
       const until = typeof n.data.expires_at === "string" ? `${formatTime(n.data.expires_at)}までに` : "";
-      return { text: `${game}に空きが出ました。${until}参加を確定してください。`, to: gamePage };
+      return { text: `${game}に空きが出ました。${until}参加を確定してください。`, to: n.game_id ? `/games/${n.game_id}/offer` : null };
     }
     case "SEAT_OFFER_EXPIRED":
       return { text: `${game}の空き枠は受付時間を過ぎたため、次の方に案内されました。`, to: gamePage };
@@ -39,9 +39,13 @@ export function describeNotification(n: AppNotification): { text: string; to: st
         to: gamePage,
       };
     case "ADDED_BY_FRIEND":
+      if (n.data.by_host) return { text: `${who}が${game}のメンバーにあなたを追加しました。`, to: gamePage };
       return { text: `${who}があなたと一緒に${game}へ申し込みました。`, to: gamePage };
     case "CHECK_IN_OPEN":
-      return { text: `${game}のチェックインが始まりました。会場に着いたらチェックインしてください。`, to: gamePage };
+      return {
+        text: `${game}のチェックインが始まりました。会場に着いたらチェックインしてください。`,
+        to: n.game_id ? `/games/${n.game_id}/check-in` : null,
+      };
     case "NO_SHOW_RECORDED":
       return { text: `${game}はチェックインの記録がなく、無断欠席として記録されました。`, to: gamePage };
     case "BLOCKED_USER_JOINED":

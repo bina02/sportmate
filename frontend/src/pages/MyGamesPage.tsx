@@ -37,7 +37,7 @@ export function MyGamesPage() {
 
       {tab !== "past" &&
         offers.map((g) => (
-          <Link key={g.game.id} to={`/games/${g.game.id}`} className="card warn">
+          <Link key={g.game.id} to={`/games/${g.game.id}/offer`} className="card warn">
             <div className="card-title">空きが出ました・{formatTime(g.offer_expires_at!)}までに承諾</div>
             <div className="muted">
               {g.game.title}・待ち{g.waitlist_position ?? 1}番
@@ -70,7 +70,7 @@ function MyGameCard({ entry, past }: { entry: MyGame; past: boolean }) {
   return (
     <GameCard game={game} tags={tags}>
       <div className="row">
-        <Link to={`/games/${game.id}#check-in`} className="btn2 small">
+        <Link to={`/games/${game.id}/check-in`} className="btn2 small">
           チェックイン
         </Link>
         <Link to={`/games/${game.id}/chat`} className="btn2 small">

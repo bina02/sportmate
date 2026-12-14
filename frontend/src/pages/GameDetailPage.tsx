@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { participationErrorMessage } from "../api/errors";
-import { Link, useLocation, useParams } from "react-router";
-import { CheckInPanel } from "../components/CheckInPanel";
+import { Link, Navigate, useLocation, useParams } from "react-router";
 import { GameTags, seatSummary } from "../components/GameCard";
 import { HostRequests } from "../components/game/HostRequests";
 import { JoinSheet } from "../components/game/JoinSheet";
@@ -14,12 +13,15 @@ import { useAuth } from "../hooks/useAuth";
 import { useGameDetail } from "../hooks/useGameDetail";
 import { useParticipation } from "../hooks/useParticipation";
 import { BOOKING_STATUS_LABELS, CANCEL_REASON_MESSAGES, JOIN_POLICY_LABELS, SKILL_LEVEL_LABELS } from "../labels";
-import { formatGameTime } from "../time";
+import { formatGameTime, formatTime } from "../time";
 import type { GameDetail } from "../types/api";
 
 export function GameDetailPage() {
   const id = Number(useParams().id);
   const { data: game, isPending, isError } = useGameDetail(id);
+  // Check-in codes used to link here; they belong to the check-in screen now.
+  const code = new URLSearchParams(useLocation().search).get("code");
+  if (code) return <Navigate to={`/games/${id}/check-in?code=${encodeURIComponent(code)}`} replace />;
 
   if (isError) {
     return (
@@ -81,7 +83,11 @@ function GameDetailView({ game }: { game: GameDetail }) {
 
   return (
     <Screen title="試合詳細" back footer={footer}>
-      {created && <p className="alert success">試合を作成しました。あなたは参加者1人目です。</p>}
+      {created && (
+        <p className="alert success">
+          試合を作成しました。{game.current_count > 1 && `一緒に行く${game.current_count - 1}人も参加が確定しています。`}
+        </p>
+      )}
       {game.status === "CANCELLED" && game.cancel_reason && (
         <div className="card danger">
           <div className="card-title">この試合は中止になりました</div>
@@ -117,8 +123,9 @@ function GameDetailView({ game }: { game: GameDetail }) {
         </a>
       )}
 
+      {me?.status === "JOINED" && game.status !== "CANCELLED" && <CheckInEntry game={game} />}
       {me && user && !isHost && (
-        <MyStatus me={me} group={roster?.my_group ?? []} open={open} busy={p.busy} onLeave={p.leave} onAccept={p.acceptOffer} />
+        <MyStatus me={me} group={roster?.my_group ?? []} open={open} busy={p.busy} onLeave={() => p.leave()} onAccept={p.acceptOffer} />
       )}
       {isHost && <p className="alert info">あなたはこの試合のホストです。</p>}
       {!joining && p.error && <p className="alert error">{participationErrorMessage(p.error)}</p>}
@@ -227,11 +234,38 @@ function GameDetailView({ game }: { game: GameDetail }) {
 
       {isHost && <HostRequests game={game} p={p} open={open} />}
       {roster && <HostTransferPanel game={game} joined={roster.joined} open={open} />}
-      <div className="legacy">
-        <CheckInPanel game={game} seated={me?.status === "JOINED"} />
-      </div>
 
       {joining && <JoinSheet game={game} p={p} friends={friends} onClose={() => setJoining(false)} />}
     </Screen>
   );
 }
+
+/** Where check-in stands for a seated player, with the way to the check-in screen. */
+function CheckInEntry({ game }: { game: GameDetail }) {
+  const now = Date.now();
+  const opens = new Date(game.starts_at).getTime() - CHECK_IN_WINDOW_MS;
+  const closes = new Date(game.starts_at).getTime() + CHECK_IN_WINDOW_MS;
+  // After the window, the same screen collects answers about who was there.
+  const reviewUntil = new Date(game.ends_at).getTime() + 24 * 3_600_000;
+  // Shown from the day before; until then the game's time on the card is enough.
+  if (game.status === "FINISHED" || now > reviewUntil || now < opens - 24 * 3_600_000) return null;
+  const open = now >= opens && now <= closes;
+  return (
+    <Link to={`/games/${game.id}/check-in`} className={open ? "card accent" : "card"}>
+      <div className="row between">
+        <div>
+          <div className="card-title">{now > closes ? "出席の確認" : "チェックイン"}</div>
+          <div className="muted">
+            {now > closes
+              ? "チェックインしていない参加者が来ていたか回答できます"
+              : `${formatTime(new Date(opens).toISOString())}〜${formatTime(new Date(closes).toISOString())}に会場で`}
+          </div>
+        </div>
+        <span className={open ? "btn2 small primary" : "btn2 small"}>{open ? "チェックイン" : "開く"}</span>
+      </div>
+    </Link>
+  );
+}
+
+// Check-in opens 30 minutes before the start and closes 30 minutes after it.
+const CHECK_IN_WINDOW_MS = 30 * 60_000;

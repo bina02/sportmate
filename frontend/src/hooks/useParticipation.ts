@@ -80,7 +80,7 @@ export function useParticipation(gameId: number) {
     busyFriends: selfBusy ? [] : busyFriends,
     resetJoin: () => join.reset(),
     joinWithoutBusyFriends,
-    leave: () => leave.mutate(),
+    leave: (onDone?: () => void) => leave.mutate(undefined, { onSuccess: onDone }),
     acceptOffer: () => accept.mutate(),
     approve: (participationId: number) => answer.mutate({ participationId, approve: true }),
     reject: (participationId: number) => answer.mutate({ participationId, approve: false }),
