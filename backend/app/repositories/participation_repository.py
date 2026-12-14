@@ -1,4 +1,5 @@
 from collections.abc import Collection, Sequence
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import func, select, update
@@ -6,7 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.domain.enums import ParticipationStatus, SeatOfferStatus
-from app.models import Block, Participation, SeatOffer, User
+from app.models import Block, Game, Participation, SeatOffer, User
+from app.models.game import LIVE_GAME_STATUSES
 from app.models.participation import ACTIVE_STATUSES, WAITLIST_NO_SEQ
 
 
@@ -164,17 +166,39 @@ class ParticipationRepository:
     async def next_waitlist_no(self) -> int:
         return await self._session.scalar(WAITLIST_NO_SEQ.next_value())
 
-    async def reject_pending(self, game_id: int) -> None:
-        """Turn down every request still waiting for the host (the game is full)."""
-        await self._session.execute(
+    async def reject_pending(self, game_id: int) -> list[tuple[int, int]]:
+        """Turn down every request still waiting for the host (the game is full).
+
+        Returns (participation id, user id) of the requests turned down.
+        """
+        result = await self._session.execute(
             update(Participation)
             .where(
                 Participation.game_id == game_id,
                 Participation.status == ParticipationStatus.PENDING,
             )
             .values(status=ParticipationStatus.REJECTED)
+            .returning(Participation.id, Participation.user_id)
             .execution_options(synchronize_session=False)
         )
+        return [(pid, user_id) for pid, user_id in result]
+
+    async def joined_in_games_starting(
+        self, after: datetime, until: datetime
+    ) -> list[tuple[int, int, int]]:
+        """(participation id, user id, game id) of seats in live games starting in the window."""
+        stmt = (
+            select(Participation.id, Participation.user_id, Participation.game_id)
+            .join(Game, Game.id == Participation.game_id)
+            .where(
+                Participation.status == ParticipationStatus.JOINED,
+                Participation.checked_in_at.is_(None),
+                Game.status.in_(LIVE_GAME_STATUSES),
+                Game.starts_at > after,
+                Game.starts_at <= until,
+            )
+        )
+        return [tuple(row) for row in await self._session.execute(stmt)]
 
     async def active_user_ids(self, game_ids: Collection[int]) -> dict[int, list[int]]:
         """Users joined, waiting or pending in each game, keyed by game id."""

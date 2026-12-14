@@ -99,4 +99,5 @@ See [docs/database.md](docs/database.md) for the schema and
 [docs/social.md](docs/social.md) for friend requests and blocks, and
 [docs/attendance.md](docs/attendance.md) for check-in and how attendance is decided, and
 [docs/host-transfer.md](docs/host-transfer.md) for handing a game to another player, and
-[docs/chat.md](docs/chat.md) for direct messages, game chats and live delivery.
+[docs/chat.md](docs/chat.md) for direct messages, game chats and live delivery, and
+[docs/notifications.md](docs/notifications.md) for the notification inbox and how notifications are delivered.

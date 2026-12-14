@@ -166,9 +166,41 @@ export type Conversation = {
   can_send: boolean;
 };
 
+export type NotificationKind =
+  | "GAME_CONFIRMED"
+  | "GAME_CANCELLED"
+  | "SEAT_CONFIRMED"
+  | "SEAT_OFFERED"
+  | "SEAT_OFFER_EXPIRED"
+  | "WAITLIST_SEAT_FREE"
+  | "JOIN_REQUESTED"
+  | "REQUEST_APPROVED"
+  | "REQUEST_REJECTED"
+  | "ADDED_BY_FRIEND"
+  | "CHECK_IN_OPEN"
+  | "NO_SHOW_RECORDED"
+  | "BLOCKED_USER_JOINED"
+  | "HOST_TRANSFER_REQUESTED"
+  | "HOST_TRANSFER_ACCEPTED"
+  | "HOST_TRANSFER_DECLINED"
+  | "FRIEND_REQUEST"
+  | "FRIEND_ACCEPTED";
+
+export type AppNotification = {
+  id: number;
+  kind: NotificationKind;
+  game_id: number | null;
+  game_title: string | null;
+  /** Details by kind, e.g. `expires_at` for SEAT_OFFERED, `nickname` for requests */
+  data: Record<string, unknown>;
+  created_at: string;
+  read_at: string | null;
+};
+
 /** What the server pushes over the WebSocket. */
 export type LiveEvent =
   | { type: "ready" }
+  | { type: "notification"; notification: Pick<AppNotification, "id" | "kind" | "game_id" | "data" | "created_at"> }
   | { type: "message"; conversation_id: number; conversation_type: "DM" | "GAME"; game_id: number | null; message: Message };
 
 export type HostTransfer = { from_user_id: number; to_user: Member; created_at: string };

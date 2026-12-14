@@ -30,6 +30,7 @@ from app.services.auth_service import AuthService
 from app.services.chat_service import ChatService
 from app.services.game_service import GameService
 from app.services.host_transfer_service import HostTransferService
+from app.services.notifications import NotificationService
 from app.services.participation_service import ParticipationService
 from app.services.social_service import SocialService
 from app.services.user_service import UserService
@@ -106,6 +107,10 @@ def get_chat_service(session: SessionDep, redis: RedisDep) -> ChatService:
     )
 
 
+def get_notification_service(session: SessionDep) -> NotificationService:
+    return NotificationService(session, NotificationRepository(session))
+
+
 def get_host_transfer_service(session: SessionDep) -> HostTransferService:
     return HostTransferService(
         session,
@@ -133,6 +138,7 @@ UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 AttendanceServiceDep = Annotated[AttendanceService, Depends(get_attendance_service)]
 HostTransferServiceDep = Annotated[HostTransferService, Depends(get_host_transfer_service)]
 ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]
+NotificationServiceDep = Annotated[NotificationService, Depends(get_notification_service)]
 SocialServiceDep = Annotated[SocialService, Depends(get_social_service)]
 GameServiceDep = Annotated[GameService, Depends(get_game_service)]
 ParticipationServiceDep = Annotated[ParticipationService, Depends(get_participation_service)]

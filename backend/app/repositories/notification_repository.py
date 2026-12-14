@@ -1,12 +1,12 @@
 from collections.abc import Iterable, Sequence
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.notifications import Notification
-from app.models import NotificationOutbox
+from app.models import Game, NotificationOutbox
 
 
 class NotificationRepository:
@@ -45,3 +45,44 @@ class NotificationRepository:
     @staticmethod
     def mark_sent(row: NotificationOutbox, now: datetime) -> None:
         row.sent_at = now
+
+    async def list_for_user(
+        self, user_id: int, *, before_id: int | None, limit: int
+    ) -> Sequence[tuple[NotificationOutbox, str | None]]:
+        """The user's notifications, newest first, each with the title of its game."""
+        stmt = (
+            select(NotificationOutbox, Game.title)
+            .outerjoin(Game, Game.id == NotificationOutbox.game_id)
+            .where(NotificationOutbox.user_id == user_id)
+            .order_by(NotificationOutbox.id.desc())
+            .limit(limit)
+        )
+        if before_id is not None:
+            stmt = stmt.where(NotificationOutbox.id < before_id)
+        return [(row, title) for row, title in await self._session.execute(stmt)]
+
+    async def unread_count(self, user_id: int) -> int:
+        stmt = (
+            select(func.count())
+            .select_from(NotificationOutbox)
+            .where(NotificationOutbox.user_id == user_id, NotificationOutbox.read_at.is_(None))
+        )
+        return await self._session.scalar(stmt)
+
+    async def mark_read(self, user_id: int, now: datetime, notification_id: int | None) -> int:
+        """Mark one notification, or all of them, as read. Returns how many changed."""
+        stmt = (
+            update(NotificationOutbox)
+            .where(NotificationOutbox.user_id == user_id, NotificationOutbox.read_at.is_(None))
+            .values(read_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        if notification_id is not None:
+            stmt = stmt.where(NotificationOutbox.id == notification_id)
+        return (await self._session.execute(stmt)).rowcount
+
+    async def exists_for_user(self, user_id: int, notification_id: int) -> bool:
+        stmt = select(NotificationOutbox.id).where(
+            NotificationOutbox.id == notification_id, NotificationOutbox.user_id == user_id
+        )
+        return (await self._session.execute(stmt)).first() is not None

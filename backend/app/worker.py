@@ -10,6 +10,7 @@ import logging
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.redis import redis_client
+from app.realtime.hub import RedisEventPublisher
 from app.repositories.attendance_repository import AttendanceRepository
 from app.repositories.capacity_guard import build_capacity_guard
 from app.repositories.friendship_repository import FriendshipRepository
@@ -19,14 +20,14 @@ from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.seat_offer_repository import SeatOfferRepository
 from app.services.attendance_service import AttendanceService
 from app.services.game_lifecycle_service import GameLifecycleService
-from app.services.notifications import LogNotifier, NotificationDispatcher
+from app.services.notifications import LiveNotifier, NotificationDispatcher
 from app.services.waitlist_service import SeatHandover, WaitlistService
 
 logger = logging.getLogger(__name__)
 
 
-async def run_once() -> None:
-    notifier = LogNotifier()
+async def run_jobs() -> None:
+    """Everything that is due on the clock: cancellations, offers, reminders, results."""
     async with SessionLocal() as session:
         games = GameRepository(session)
         participations = ParticipationRepository(session)
@@ -34,7 +35,7 @@ async def run_once() -> None:
         outbox = NotificationRepository(session)
         guard = build_capacity_guard(get_settings().capacity_guard, session, redis_client)
 
-        lifecycle = GameLifecycleService(session, games, participations, notifier)
+        lifecycle = GameLifecycleService(session, games, participations, outbox)
         cancelled = await lifecycle.cancel_underfilled_games()
         if cancelled:
             logger.info("cancelled %d game(s) below their minimum: %s", len(cancelled), cancelled)
@@ -60,30 +61,54 @@ async def run_once() -> None:
             AttendanceRepository(session),
             outbox,
         )
+        await attendance.remind_check_in()
         finished = await attendance.finalize_due_games()
         if finished:
             logger.info("made attendance final for %d game(s): %s", len(finished), finished)
 
-        dispatcher = NotificationDispatcher(session, outbox, notifier)
+
+async def deliver_notifications() -> None:
+    """Push everything that is queued to the users' open connections."""
+    async with SessionLocal() as session:
+        dispatcher = NotificationDispatcher(
+            session,
+            NotificationRepository(session),
+            LiveNotifier(RedisEventPublisher(redis_client)),
+        )
         while await dispatcher.deliver_pending() == NotificationDispatcher.BATCH_SIZE:
             pass
 
 
-async def run_forever(interval_seconds: float) -> None:
-    logger.info("worker started, running every %ss", interval_seconds)
+async def run_once() -> None:
+    await run_jobs()
+    await deliver_notifications()
+
+
+async def run_forever(job_interval: float, delivery_interval: float) -> None:
+    """Deliver notifications every `delivery_interval`, run the jobs every `job_interval`."""
+    logger.info(
+        "worker started: jobs every %ss, notifications every %ss", job_interval, delivery_interval
+    )
+    loop = asyncio.get_running_loop()
+    next_jobs_at = loop.time()
     while True:
         try:
-            await run_once()
+            if loop.time() >= next_jobs_at:
+                next_jobs_at = loop.time() + job_interval
+                await run_jobs()
+            await deliver_notifications()
         except Exception:
             # Keep the loop alive through a database restart; the next run catches up.
             logger.exception("worker run failed")
-        await asyncio.sleep(interval_seconds)
+        await asyncio.sleep(delivery_interval)
 
 
 def main() -> None:
     settings = get_settings()
     logging.basicConfig(level=settings.log_level)
-    asyncio.run(run_forever(settings.worker_interval_seconds))
+    asyncio.run(
+        run_forever(settings.worker_interval_seconds, settings.notification_interval_seconds)
+    )
 
 
 if __name__ == "__main__":

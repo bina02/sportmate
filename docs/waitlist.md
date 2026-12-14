@@ -90,7 +90,8 @@ default), each game in its own transaction under its exclusive seat lock:
   are handed over when they free up, so this normally finds nothing. It covers seats
   that became available outside a request, such as a Redis seat counter that was too
   low and has been reloaded.
-- **Deliver notifications** from the outbox.
+- **Deliver notifications** from the outbox, on its own shorter interval
+  (`NOTIFICATION_INTERVAL_SECONDS`, 2 by default).
 
 Every job can run from several workers at once: the seat lock serializes work on one
 game, and an offer that is already closed is not found again.
@@ -112,11 +113,8 @@ event again does nothing.
 
 The worker picks undelivered rows with `FOR UPDATE SKIP LOCKED`, hands them to the
 `Notifier` and sets `sent_at`. Two workers never pick the same row. If delivery fails
-the row stays queued. Delivery itself is still a log line (`LogNotifier`); a push
-provider can use `dedupe_key` as its idempotency key.
-
-The cancellation notice of the minimum-players check still calls the notifier directly
-after its commit and moves to the outbox together with real delivery.
+the row stays queued. [notifications.md](notifications.md) lists every kind and
+describes the inbox and live delivery.
 
 ## Tests
 

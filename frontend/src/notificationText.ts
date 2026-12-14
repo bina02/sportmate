@@ -1,0 +1,62 @@
+import { CANCEL_REASON_MESSAGES } from "./labels";
+import { formatTime } from "./time";
+import type { AppNotification, CancelReason } from "./types/api";
+
+/** The sentence shown for a notification, and where tapping it leads. */
+export function describeNotification(n: AppNotification): { text: string; to: string | null } {
+  const game = n.game_title ? `「${n.game_title}」` : "試合";
+  const who = typeof n.data.nickname === "string" ? `${n.data.nickname}さん` : "参加者";
+  const gamePage = n.game_id ? `/games/${n.game_id}` : null;
+
+  switch (n.kind) {
+    case "GAME_CONFIRMED":
+      return { text: `${game}の定員が埋まり、開催が決まりました。`, to: gamePage };
+    case "GAME_CANCELLED":
+      return {
+        text: `${game}は中止になりました。${CANCEL_REASON_MESSAGES[n.data.reason as CancelReason] ?? ""}`,
+        to: gamePage,
+      };
+    case "SEAT_CONFIRMED":
+      return { text: `${game}に空きが出て、参加が確定しました。`, to: gamePage };
+    case "SEAT_OFFERED": {
+      const until = typeof n.data.expires_at === "string" ? `${formatTime(n.data.expires_at)}までに` : "";
+      return { text: `${game}に空きが出ました。${until}参加を確定してください。`, to: gamePage };
+    }
+    case "SEAT_OFFER_EXPIRED":
+      return { text: `${game}の空き枠は受付時間を過ぎたため、次の方に案内されました。`, to: gamePage };
+    case "WAITLIST_SEAT_FREE":
+      return { text: `${game}に空きが出ました。キャンセル待ちから参加者を選んでください。`, to: gamePage };
+    case "JOIN_REQUESTED":
+      return { text: `${who}から${game}への参加申し込みが届きました。`, to: gamePage };
+    case "REQUEST_APPROVED":
+      return { text: `${game}への参加が承認されました。`, to: gamePage };
+    case "REQUEST_REJECTED":
+      return {
+        text:
+          n.data.reason === "GAME_FULL"
+            ? `${game}は定員に達したため、申し込みは見送りになりました。`
+            : `${game}への申し込みは見送りになりました。`,
+        to: gamePage,
+      };
+    case "ADDED_BY_FRIEND":
+      return { text: `${who}があなたと一緒に${game}へ申し込みました。`, to: gamePage };
+    case "CHECK_IN_OPEN":
+      return { text: `${game}のチェックインが始まりました。会場に着いたらチェックインしてください。`, to: gamePage };
+    case "NO_SHOW_RECORDED":
+      return { text: `${game}はチェックインの記録がなく、無断欠席として記録されました。`, to: gamePage };
+    case "BLOCKED_USER_JOINED":
+      return { text: `${game}に、ブロックしたユーザーが参加しました。`, to: gamePage };
+    case "HOST_TRANSFER_REQUESTED":
+      return { text: `${who}から${game}のホスト引き継ぎを依頼されました。`, to: gamePage };
+    case "HOST_TRANSFER_ACCEPTED":
+      return { text: `${who}が${game}のホストを引き受けました。`, to: gamePage };
+    case "HOST_TRANSFER_DECLINED":
+      return { text: `${who}は${game}のホスト引き継ぎを辞退しました。`, to: gamePage };
+    case "FRIEND_REQUEST":
+      return { text: `${who}からフレンド申請が届きました。`, to: "/friends" };
+    case "FRIEND_ACCEPTED":
+      return { text: `${who}とフレンドになりました。`, to: "/friends" };
+    default:
+      return { text: "新しいお知らせがあります。", to: gamePage };
+  }
+}

@@ -2,10 +2,11 @@ from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.enums import CancelReason
-from app.domain.notifications import Notifier
+from app.domain.enums import CancelReason, NotificationKind
+from app.domain.notifications import Notification
 from app.domain.schedule import MIN_PLAYERS_CHECK_BEFORE
 from app.repositories.game_repository import GameRepository
+from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
 
 
@@ -17,12 +18,12 @@ class GameLifecycleService:
         session: AsyncSession,
         games: GameRepository,
         participations: ParticipationRepository,
-        notifier: Notifier,
+        notifications: NotificationRepository,
     ) -> None:
         self._session = session
         self._games = games
         self._participations = participations
-        self._notifier = notifier
+        self._notifications = notifications
 
     async def cancel_underfilled_games(self, now: datetime | None = None) -> list[int]:
         """Cancel games that are 24 hours away and short of `min_players`.
@@ -35,10 +36,17 @@ class GameLifecycleService:
         now = now or datetime.now(UTC)
         cancelled = await self._games.check_minimum_players(now, now + MIN_PLAYERS_CHECK_BEFORE)
         recipients = await self._participations.active_user_ids(cancelled)
-        await self._session.commit()
-        # After the commit, so nobody is told about a cancellation that rolled back.
-        for game_id in cancelled:
-            await self._notifier.game_cancelled(
-                game_id, CancelReason.NOT_ENOUGH_PLAYERS, recipients[game_id]
+        # Everyone who was in the game, waiting for a seat or for the host's answer.
+        await self._notifications.enqueue(
+            Notification(
+                user_id=user_id,
+                kind=NotificationKind.GAME_CANCELLED,
+                game_id=game_id,
+                dedupe_key=f"game-cancelled:{game_id}:{user_id}",
+                data={"reason": CancelReason.NOT_ENOUGH_PLAYERS.value},
             )
+            for game_id in cancelled
+            for user_id in recipients[game_id]
+        )
+        await self._session.commit()
         return cancelled
