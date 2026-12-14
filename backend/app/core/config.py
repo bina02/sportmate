@@ -24,8 +24,15 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 24
 
-    # How seats are reserved; see app/domain/capacity.py.
-    capacity_guard: Literal["conditional_update"] = "conditional_update"
+    # How seats are reserved; see app/domain/capacity.py and docs/concurrency.md.
+    # "naive" overbooks on purpose and is only accepted on a developer machine or CI.
+    capacity_guard: Literal["naive", "pessimistic_lock", "conditional_update", "redis_counter"] = (
+        "conditional_update"
+    )
+
+    # Connections each API process may open to PostgreSQL (pool + overflow).
+    db_pool_size: int = 5
+    db_max_overflow: int = 10
 
     # How often the background worker looks for due jobs (app/worker.py).
     worker_interval_seconds: float = 60
@@ -47,6 +54,8 @@ class Settings(BaseSettings):
             raise ValueError(
                 "JWT_SECRET must be set to at least 32 characters when APP_ENV is not local or test"
             )
+        if self.capacity_guard == "naive" and self.app_env not in {"local", "test"}:
+            raise ValueError("CAPACITY_GUARD=naive overbooks games; use it only for local tests")
         return self
 
 

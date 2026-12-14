@@ -51,12 +51,10 @@ participation per user and game.
 
 **Seats go through `CapacityGuard`.** `ParticipationService` never updates
 `games.current_count` itself. It asks the guard selected by the `CAPACITY_GUARD`
-setting, which today is `conditional_update`: a single
+setting; the default is `conditional_update`, a single
 `UPDATE games SET current_count = current_count + n WHERE current_count + n <= capacity`.
-PostgreSQL re-evaluates that condition against the newest row when two transactions
-race for the same game, so the last seat cannot be given out twice, and the CHECK
-constraint `current_count <= capacity` backs it up. Other strategies (row lock, Redis
-counter) only need to implement the two methods in `app/domain/capacity.py`.
+The CHECK constraint `current_count <= capacity` backs it up. The other strategies and
+the races they are tested against are described in [concurrency.md](concurrency.md).
 
 **One transaction per request.** Participation rows are inserted and flushed before
 seats are reserved. A duplicate request fails on the unique (`game_id`, `user_id`)

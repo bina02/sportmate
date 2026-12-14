@@ -11,7 +11,13 @@ concurrency:
 
 jobs:
   backend:
+    name: backend (${{ matrix.capacity_guard }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The whole suite must pass with every seat-reservation strategy.
+        capacity_guard: [conditional_update, pessimistic_lock, redis_counter]
     defaults:
       run:
         working-directory: backend
@@ -36,6 +42,7 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://sportmate:sportmate@localhost:5432/sportmate
       REDIS_URL: redis://localhost:6379/0
       APP_ENV: test
+      CAPACITY_GUARD: ${{ matrix.capacity_guard }}
       JWT_SECRET: ci-only-secret-not-used-anywhere-else-0123456789
     steps:
       - uses: actions/checkout@v4

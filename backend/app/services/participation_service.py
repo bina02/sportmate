@@ -234,6 +234,10 @@ class ParticipationService:
         game = await self._open_game(game_id)
         if game.host_id != host.id:
             raise NotHostError(game_id)
+        # The host's answers to one game run one at a time. An approval that fills the
+        # game rejects every other pending request; without this, two approvals sent
+        # at once each hold their own request and wait for the other's (a deadlock).
+        await self._games.lock(game_id)
         row = await self._participations.lock(participation_id)
         if row is None or row.game_id != game_id:
             raise RequestNotFoundError(participation_id)

@@ -92,4 +92,5 @@ See [docs/database.md](docs/database.md) for the schema and
 [docs/auth.md](docs/auth.md) for sign-up, login and profiles, and
 [docs/games.md](docs/games.md) for posting and finding games, and
 [docs/participation.md](docs/participation.md) for joining, leaving and host approval, and
-[docs/schedule.md](docs/schedule.md) for schedule overlaps and the minimum-players check.
+[docs/schedule.md](docs/schedule.md) for schedule overlaps and the minimum-players check, and
+[docs/concurrency.md](docs/concurrency.md) for how seats are kept within capacity under load.
