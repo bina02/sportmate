@@ -95,4 +95,5 @@ See [docs/database.md](docs/database.md) for the schema and
 [docs/schedule.md](docs/schedule.md) for schedule overlaps and the minimum-players check, and
 [docs/concurrency.md](docs/concurrency.md) for how seats are kept within capacity under load, and
 [docs/waitlist.md](docs/waitlist.md) for how a freed seat reaches the waitlist, and
-[docs/social.md](docs/social.md) for friend requests and blocks.
+[docs/social.md](docs/social.md) for friend requests and blocks, and
+[docs/attendance.md](docs/attendance.md) for check-in and how attendance is decided.

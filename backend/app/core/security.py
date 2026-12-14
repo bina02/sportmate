@@ -50,6 +50,30 @@ def create_access_token(user_id: int, *, now: datetime | None = None) -> tuple[s
     return token, int(lifetime.total_seconds())
 
 
+def create_check_in_token(game_id: int, user_id: int, expires_at: datetime) -> str:
+    """A short-lived token a checked-in player shows as a QR code for others to scan."""
+    settings = get_settings()
+    payload = {"sub": str(user_id), "type": "check_in", "game": game_id, "exp": expires_at}
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def decode_check_in_token(token: str, game_id: int) -> int:
+    """Return the id of the player who showed the code, or raise InvalidTokenError."""
+    settings = get_settings()
+    try:
+        payload = jwt.decode(
+            token,
+            settings.jwt_secret,
+            algorithms=[settings.jwt_algorithm],
+            options={"require": ["sub", "exp"]},
+        )
+        if payload.get("type") != "check_in" or payload.get("game") != game_id:
+            raise InvalidTokenError("not a check-in code for this game")
+        return int(payload["sub"])
+    except (jwt.PyJWTError, TypeError, ValueError) as exc:
+        raise InvalidTokenError(str(exc)) from exc
+
+
 def decode_access_token(token: str) -> int:
     """Return the user id in a valid access token, or raise InvalidTokenError."""
     settings = get_settings()

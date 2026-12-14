@@ -1,4 +1,4 @@
-import type { BookingStatus, CancelReason, GameStatus, JoinPolicy, ParticipationStatus, SkillLevel, StudentType } from "./types/api";
+import type { Attendance, BookingStatus, CancelReason, GameStatus, JoinPolicy, ParticipationStatus, SkillLevel, StudentType } from "./types/api";
 
 export const STUDENT_TYPE_LABELS: Record<StudentType, string> = {
   NONE: "学生ではない",
@@ -40,4 +40,11 @@ export const PARTICIPATION_STATUS_LABELS: Record<ParticipationStatus, string> = 
   PENDING: "承認待ち",
   REJECTED: "見送り",
   CANCELLED: "キャンセル済み",
+};
+
+export const ATTENDANCE_LABELS: Record<Attendance, string> = {
+  ATTENDED: "出席",
+  NO_SHOW: "無断欠席",
+  LATE_CANCEL: "直前キャンセル",
+  VOID: "不成立(記録なし)",
 };

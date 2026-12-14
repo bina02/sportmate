@@ -48,3 +48,16 @@ export function participationErrorMessage(error: unknown): string {
   if (detail === "This request has already been answered") return "この申し込みはすでに処理されています。";
   return "エラーが発生しました。時間をおいて再度お試しください。";
 }
+
+/** Messages for check-in and attendance answers. */
+export function attendanceErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) return "位置情報を取得できませんでした。端末の設定を確認するか、QRコードをお試しください。";
+  const detail = error.detail ?? "";
+  if (detail.startsWith("Too far from the venue")) return "会場から離れすぎています。会場に着いてからもう一度お試しください。";
+  if (detail === "This venue has no location on record") return "この会場は位置情報が未登録です。QRコードでチェックインしてください。";
+  if (detail === "This code is not valid") return "QRコードの有効期限が切れています。もう一度読み取ってください。";
+  if (detail.startsWith("Friends and people")) return "フレンドや一緒に申し込んだ人のコード・回答は使えません。";
+  if (detail === "Check-in is not open") return "チェックインの受付時間外です。";
+  if (detail === "Check in first") return "先にチェックインしてください。";
+  return "エラーが発生しました。時間をおいて再度お試しください。";
+}

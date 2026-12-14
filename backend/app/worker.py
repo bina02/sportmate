@@ -10,11 +10,14 @@ import logging
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.redis import redis_client
+from app.repositories.attendance_repository import AttendanceRepository
 from app.repositories.capacity_guard import build_capacity_guard
+from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.game_repository import GameRepository
 from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.seat_offer_repository import SeatOfferRepository
+from app.services.attendance_service import AttendanceService
 from app.services.game_lifecycle_service import GameLifecycleService
 from app.services.notifications import LogNotifier, NotificationDispatcher
 from app.services.waitlist_service import SeatHandover, WaitlistService
@@ -48,6 +51,18 @@ async def run_once() -> None:
         if expired:
             logger.info("expired %d seat offer(s)", expired)
         await waitlist.fill_free_seats()
+
+        attendance = AttendanceService(
+            session,
+            games,
+            participations,
+            FriendshipRepository(session),
+            AttendanceRepository(session),
+            outbox,
+        )
+        finished = await attendance.finalize_due_games()
+        if finished:
+            logger.info("made attendance final for %d game(s): %s", len(finished), finished)
 
         dispatcher = NotificationDispatcher(session, outbox, notifier)
         while await dispatcher.deliver_pending() == NotificationDispatcher.BATCH_SIZE:

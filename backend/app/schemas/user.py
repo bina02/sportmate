@@ -4,7 +4,7 @@ from typing import Annotated
 from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator
 
 from app.domain.areas import OKINAWA_MUNICIPALITIES
-from app.domain.enums import FriendshipState, SkillLevel, StudentType
+from app.domain.enums import Attendance, FriendshipState, SkillLevel, StudentType
 from app.models import User, UserSport
 
 Nickname = Annotated[str, Field(min_length=1, max_length=50)]
@@ -64,14 +64,44 @@ class PublicProfile(BaseModel):
         return cls(**_profile_fields(user))
 
 
-class UserProfile(PublicProfile):
-    """Another player's profile as one viewer sees it."""
+class AttendanceRecord(BaseModel):
+    """How the player's games ended. Games cancelled or not played are not counted."""
 
-    friendship: FriendshipState
+    attended: int
+    no_show: int
+    late_cancel: int = Field(description="Left within 3 hours of the start")
+    attendance_rate: float | None = Field(
+        description="attended / (attended + no_show); null before the first game"
+    )
 
     @classmethod
-    def build(cls, user: User, friendship: FriendshipState) -> "UserProfile":
-        return cls(**_profile_fields(user), friendship=friendship)
+    def from_counts(cls, counts: dict[Attendance, int]) -> "AttendanceRecord":
+        attended = counts.get(Attendance.ATTENDED, 0)
+        no_show = counts.get(Attendance.NO_SHOW, 0)
+        played = attended + no_show
+        return cls(
+            attended=attended,
+            no_show=no_show,
+            late_cancel=counts.get(Attendance.LATE_CANCEL, 0),
+            attendance_rate=round(attended / played, 2) if played else None,
+        )
+
+
+class UserProfile(PublicProfile):
+    """A player's profile as one viewer sees it."""
+
+    friendship: FriendshipState
+    attendance: AttendanceRecord
+
+    @classmethod
+    def build(
+        cls, user: User, friendship: FriendshipState, counts: dict[Attendance, int]
+    ) -> "UserProfile":
+        return cls(
+            **_profile_fields(user),
+            friendship=friendship,
+            attendance=AttendanceRecord.from_counts(counts),
+        )
 
 
 class MyProfile(PublicProfile):

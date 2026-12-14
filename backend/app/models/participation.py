@@ -3,6 +3,7 @@ from uuid import UUID
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     DateTime,
     ForeignKey,
     Index,
@@ -57,6 +58,9 @@ class Participation(Base):
     attendance: Mapped[Attendance | None] = mapped_column(pg_enum(Attendance, "attendance"))
     left_early_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     leave_reason: Mapped[LeaveReason | None] = mapped_column(pg_enum(LeaveReason, "leave_reason"))
+    # Left close to the start without a late cancellation being recorded, because a
+    # user they had blocked was seated after them. Counted against a limit.
+    late_cancel_waived: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
     user: Mapped[User] = relationship(lazy="raise")
 
@@ -91,7 +95,10 @@ class SeatOffer(TimestampMixin, Base):
 
 
 class AttendanceConfirmation(TimestampMixin, Base):
-    """A participant vouching that another participant attended."""
+    """What one checked-in player says about a player who did not check in.
+
+    `attended` true vouches that they were there; false disputes it.
+    """
 
     __tablename__ = "attendance_confirmations"
     __table_args__ = (UniqueConstraint("game_id", "confirmer_id", "target_id"),)
@@ -100,3 +107,4 @@ class AttendanceConfirmation(TimestampMixin, Base):
     game_id: Mapped[int] = mapped_column(ForeignKey("games.id", ondelete="CASCADE"))
     confirmer_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     target_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    attended: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")

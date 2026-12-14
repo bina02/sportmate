@@ -95,6 +95,8 @@ class NotificationKind(StrEnum):
     FRIEND_ACCEPTED = "FRIEND_ACCEPTED"
     # To a player already in the game: someone they blocked has just been seated.
     BLOCKED_USER_JOINED = "BLOCKED_USER_JOINED"
+    # Attendance is final and this player was recorded as a no-show.
+    NO_SHOW_RECORDED = "NO_SHOW_RECORDED"
 
 
 class FriendshipState(StrEnum):

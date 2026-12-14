@@ -30,6 +30,12 @@ export function UserPage() {
         <p className="muted">{profile.sports.map((s) => `${s.sport}(${SKILL_LEVEL_LABELS[s.skill_level]})`).join(" · ")}</p>
       )}
 
+      <p className="muted">
+        出席 {profile.attendance.attended}回 · 無断欠席 {profile.attendance.no_show}回 · 直前キャンセル{" "}
+        {profile.attendance.late_cancel}回
+        {profile.attendance.attendance_rate !== null && ` · 出席率 ${Math.round(profile.attendance.attendance_rate * 100)}%`}
+      </p>
+
       {u.error && <p className="error">操作できませんでした。もう一度お試しください。</p>}
       {isMe ? (
         <Link to="/profile">プロフィールを編集</Link>

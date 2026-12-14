@@ -10,6 +10,7 @@ from app.core.database import get_session
 from app.core.redis import get_redis
 from app.core.security import InvalidTokenError, decode_access_token
 from app.models import User
+from app.repositories.attendance_repository import AttendanceRepository
 from app.repositories.block_repository import BlockRepository
 from app.repositories.capacity_guard import build_capacity_guard
 from app.repositories.friendship_repository import FriendshipRepository
@@ -21,6 +22,7 @@ from app.repositories.seat_offer_repository import SeatOfferRepository
 from app.repositories.sport_repository import SportRepository
 from app.repositories.user_repository import UserRepository
 from app.repositories.venue_repository import VenueRepository
+from app.services.attendance_service import AttendanceService
 from app.services.auth_service import AuthService
 from app.services.game_service import GameService
 from app.services.participation_service import ParticipationService
@@ -47,6 +49,7 @@ def get_user_service(session: SessionDep) -> UserService:
         SportRepository(session),
         FriendshipRepository(session),
         BlockRepository(session),
+        AttendanceRepository(session),
     )
 
 
@@ -80,13 +83,26 @@ def get_participation_service(session: SessionDep, redis: RedisDep) -> Participa
         ScheduleRepository(session),
         SeatOfferRepository(session),
         NotificationRepository(session),
+        AttendanceRepository(session),
         build_capacity_guard(get_settings().capacity_guard, session, redis),
+    )
+
+
+def get_attendance_service(session: SessionDep) -> AttendanceService:
+    return AttendanceService(
+        session,
+        GameRepository(session),
+        ParticipationRepository(session),
+        FriendshipRepository(session),
+        AttendanceRepository(session),
+        NotificationRepository(session),
     )
 
 
 VenueServiceDep = Annotated[VenueService, Depends(get_venue_service)]
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+AttendanceServiceDep = Annotated[AttendanceService, Depends(get_attendance_service)]
 SocialServiceDep = Annotated[SocialService, Depends(get_social_service)]
 GameServiceDep = Annotated[GameService, Depends(get_game_service)]
 ParticipationServiceDep = Annotated[ParticipationService, Depends(get_participation_service)]
