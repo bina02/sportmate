@@ -1,0 +1,110 @@
+/* Styles of screens not yet moved to the app design. Removed as each screen moves. */
+.legacy {
+  --blue: var(--color-primary);
+  --text: var(--color-text);
+  --muted: var(--color-muted);
+  --line: var(--color-line);
+  .page { max-width: 640px; margin: 0 auto; padding: 16px; }
+  .header { display: flex; align-items: center; justify-content: space-between; }
+  .header h1 { color: var(--blue); font-size: 1.4rem; margin: 0; }
+  .status { font-size: 0.8rem; padding: 2px 8px; border-radius: 999px; }
+  .status.ok { background: #e7f0fd; color: var(--blue); }
+  .status.ng { background: #fdeaea; color: #b42318; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; margin: 16px 0; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; white-space: nowrap; cursor: pointer; }
+  .chip.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+  h2 { font-size: 1rem; }
+  .venues { list-style: none; padding: 0; margin: 0; }
+  .venues li { display: flex; flex-direction: column; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .venues span { color: var(--muted); font-size: 0.85rem; }
+  a { color: var(--blue); }
+  .brand { color: var(--blue); font-size: 1.4rem; font-weight: 700; text-decoration: none; }
+  .account { display: flex; align-items: center; gap: 12px; font-size: 0.9rem; }
+  .pill { background: var(--blue); color: #fff; border-radius: 999px; padding: 4px 12px; text-decoration: none; }
+  button.link { background: none; border: none; color: var(--muted); cursor: pointer; padding: 0; font: inherit; }
+  .toolbar { display: flex; justify-content: flex-end; margin-top: 8px; }
+  .card { margin-top: 16px; }
+  .form { display: flex; flex-direction: column; gap: 14px; }
+  .form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
+  .form small { color: var(--muted); }
+  .form input, .form select, .form textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+  .sports { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+  .sports legend { font-size: 0.9rem; padding: 0 4px; }
+  .sport-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; }
+  .sport-row select { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; }
+  button.primary { background: var(--blue); color: #fff; border: none; border-radius: 8px; padding: 10px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.primary:disabled { opacity: 0.6; cursor: default; }
+  .error { color: #b42318; margin: 0; }
+  .success { color: #067647; margin: 0; }
+  .notice { background: #e7f0fd; border-radius: 8px; padding: 10px 12px; }
+  .muted { color: var(--muted); font-size: 0.9rem; }
+  .tabs { display: flex; gap: 16px; align-items: center; border-bottom: 1px solid var(--line); margin-top: 12px; font-size: 0.95rem; }
+  .tabs a { color: var(--muted); text-decoration: none; padding: 8px 0; border-bottom: 2px solid transparent; }
+  .tabs a.active { color: var(--blue); border-bottom-color: var(--blue); font-weight: 600; }
+  .tabs a.create { margin-left: auto; color: var(--blue); font-weight: 600; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .filters select, .filters input[type="date"] { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; }
+  .check { display: flex; align-items: center; gap: 4px; font-size: 0.9rem; }
+  .games { list-style: none; padding: 0; margin: 0; }
+  .games li { border-bottom: 1px solid var(--line); }
+  .games a { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; color: inherit; text-decoration: none; }
+  .games a > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .games span { color: var(--muted); font-size: 0.85rem; }
+  .seats { display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; color: var(--blue); white-space: nowrap; }
+  .seats small { font-weight: 400; font-size: 0.75rem; color: var(--muted); }
+  .seats.full { color: #c4320a; }
+  .title { font-size: 1.3rem; margin: 4px 0 12px; }
+  .badge { border-radius: 999px; padding: 1px 8px; font-size: 0.8rem; background: #e7f0fd; color: var(--blue); }
+  .badge.cancelled, .badge.finished { background: #f2f4f7; color: var(--muted); }
+  .roster { display: flex; align-items: baseline; gap: 12px; }
+  .roster .seats { flex-direction: row; gap: 6px; font-size: 1.2rem; }
+  .roster > small { color: var(--muted); }
+  .facts { display: grid; grid-template-columns: 5em 1fr; gap: 8px 12px; margin: 16px 0; }
+  .facts dt { color: var(--muted); font-size: 0.9rem; }
+  .facts dd { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+  .facts dd small { color: var(--muted); }
+  .notes { white-space: pre-wrap; }
+  h3 { font-size: 0.95rem; }
+  .group { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 12px; }
+  .group legend { font-size: 0.9rem; padding: 0 4px; }
+  .segmented { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .form .segmented label { flex: 1; flex-direction: row; justify-content: center; padding: 8px; cursor: pointer; }
+  .segmented label.active { background: var(--blue); color: #fff; }
+  .segmented input { position: absolute; opacity: 0; pointer-events: none; }
+  .row { display: flex; gap: 12px; }
+  .row > label { flex: 1; min-width: 0; }
+  .participation { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .participation h3 { margin: 12px 0 0; }
+  .join { display: flex; flex-direction: column; gap: 10px; }
+  .my-status { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .my-status p { margin: 0; }
+  .notice.offer { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .badge.joined { background: #e6f4ea; color: #067647; }
+  .badge.waitlisted, .badge.pending { background: #fff4e5; color: #b54708; }
+  button.secondary { background: #fff; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font: inherit; cursor: pointer; }
+  button.secondary:disabled { opacity: 0.6; cursor: default; }
+  .actions { display: flex; align-items: center; gap: 8px; }
+  .actions button.primary { padding: 6px 12px; }
+  .members { margin: 0; padding-left: 20px; }
+  .members li { padding: 2px 0; }
+  .members .badge { margin-left: 6px; }
+  .requests { list-style: none; padding: 0; margin: 0; }
+  .requests li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .requests li > span:first-child { display: flex; flex-direction: column; }
+  .qr { margin: 8px 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .requests small { color: var(--muted); }
+  .unread { background: #c4320a; color: #fff; border-radius: 999px; padding: 0 6px; font-size: 0.75rem; font-weight: 700; margin-left: 4px; }
+  .messages { list-style: none; padding: 0; margin: 12px 0; display: flex; flex-direction: column; gap: 8px; }
+  .messages li { display: flex; flex-direction: column; align-items: flex-start; max-width: 80%; }
+  .messages li.mine { align-self: flex-end; align-items: flex-end; }
+  .messages p { margin: 0; padding: 8px 12px; border-radius: 12px; background: #f2f4f7; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .messages li.mine p { background: var(--blue); color: #fff; }
+  .messages small { color: var(--muted); font-size: 0.75rem; }
+  .composer { display: flex; gap: 8px; position: sticky; bottom: 0; background: #fff; padding: 8px 0; }
+  .composer input { flex: 1; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+  .notifications { list-style: none; padding: 0; margin: 0; }
+  .notifications li { border-bottom: 1px solid var(--line); }
+  .notifications li.unread-item { background: #f5f9ff; }
+  .notifications a, .notifications button { display: flex; flex-direction: column; gap: 2px; padding: 10px 4px; color: inherit; text-decoration: none; text-align: left; width: 100%; }
+  .notifications small { color: var(--muted); font-size: 0.75rem; }
+}

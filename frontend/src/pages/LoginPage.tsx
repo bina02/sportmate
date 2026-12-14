@@ -27,16 +27,25 @@ export function LoginPage() {
   };
 
   return (
-    <section className="card">
-      <h2>ログイン</h2>
-      <form className="form" onSubmit={onSubmit}>
-        <label>
+    <div className="screen">
+      <form className="body centered auth" onSubmit={onSubmit}>
+        <h1 className="brand">SportMate</h1>
+        <p className="tagline">沖縄で一緒にプレーする仲間を探そう</p>
+        <label className="field">
           メールアドレス
-          <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input
+            className="input"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
         </label>
-        <label>
+        <label className="field">
           パスワード
           <input
+            className="input"
             type="password"
             autoComplete="current-password"
             required
@@ -44,14 +53,29 @@ export function LoginPage() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary" disabled={submitting}>
+        {error && (
+          <p className="alert error" role="alert">
+            {error}
+          </p>
+        )}
+        <button className="btn" disabled={submitting}>
           {submitting ? "ログイン中…" : "ログイン"}
         </button>
+        <p className="muted center">
+          はじめての方は <Link to="/signup">新規登録</Link>
+        </p>
+        <p className="center">
+          <Link to="/" className="text-btn muted">
+            ログインせずに試合を見る
+          </Link>
+        </p>
+        <div className="card soft">
+          <div className="card-title small">登録時に入力する項目</div>
+          <p className="muted">
+            ニックネーム、生年月日、活動エリア。中学生・高校生はプロフィールに学生表示が付きます。生年月日は公開されません。
+          </p>
+        </div>
       </form>
-      <p className="muted">
-        アカウントをお持ちでない方は <Link to="/signup">新規登録</Link>
-      </p>
-    </section>
+    </div>
   );
 }

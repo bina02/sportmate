@@ -230,3 +230,14 @@ export type Roster = {
   me: Participation | null;
   my_group: Participation[];
 };
+
+/** One of the signed-in player's games, with where they stand in it. */
+export type MyGame = {
+  game: GameSummary;
+  is_host: boolean;
+  status: ParticipationStatus;
+  waitlist_position: number | null;
+  offer_expires_at: string | null;
+  checked_in: boolean;
+  attendance: Attendance | null;
+};

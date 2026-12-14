@@ -1,0 +1,81 @@
+import { Link } from "react-router";
+import type { useParticipation } from "../../hooks/useParticipation";
+import type { GameDetail, Participation } from "../../types/api";
+import { Avatar } from "../ui/Avatar";
+
+/** The host's inbox: pending requests and, for approval games, the waitlist. */
+export function HostRequests({ game, p, open }: { game: GameDetail; p: ReturnType<typeof useParticipation>; open: boolean }) {
+  const roster = p.roster.data;
+  if (!roster) return null;
+  const pending = groupRequests(roster.pending ?? []);
+  const waitlist = groupRequests(roster.waitlist ?? []);
+  if (pending.length === 0 && waitlist.length === 0) return null;
+
+  return (
+    <>
+      {pending.length > 0 && (
+        <section className="stack">
+          <h3 className="section-title">参加申し込み {pending.length}件</h3>
+          {pending.map((members) => (
+            <div key={members[0].id} className="card">
+              <RequestRow members={members} />
+              <div className="row">
+                <button className="btn2 primary grow" disabled={!open || p.busy} onClick={() => p.approve(members[0].id)}>
+                  承認
+                </button>
+                <button className="btn2 grow" disabled={!open || p.busy} onClick={() => p.reject(members[0].id)}>
+                  見送る
+                </button>
+              </div>
+            </div>
+          ))}
+          <p className="muted">プロフィールの出席率を見て承認するか決められます。</p>
+        </section>
+      )}
+      {waitlist.length > 0 && (
+        <section className="stack">
+          <h3 className="section-title">キャンセル待ち {waitlist.length}組</h3>
+          {waitlist.map((members, i) => (
+            <div key={members[0].id} className="card">
+              <div className="row">
+                <span className="tag warn">{i + 1}番</span>
+                <RequestRow members={members} />
+              </div>
+              {members.some((m) => m.offer_expires_at) && <span className="muted">空き枠を案内中</span>}
+              {/* Approval games have no automatic order: the host picks who gets a free seat. */}
+              {game.join_policy === "APPROVAL" && open && game.remaining >= members.length && (
+                <button className="btn2 primary" disabled={p.busy} onClick={() => p.approve(members[0].id)}>
+                  承認して参加確定
+                </button>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
+    </>
+  );
+}
+
+function RequestRow({ members }: { members: Participation[] }) {
+  return (
+    <div className="row grow">
+      <Avatar person={members[0].user} />
+      <div className="grow">
+        <Link to={`/users/${members[0].user.id}`} className="strong plain-link">
+          {members.map((m) => m.user.nickname).join("、")}
+        </Link>
+        {members.length > 1 && <div className="muted">{members.length}人で申し込み</div>}
+      </div>
+    </div>
+  );
+}
+
+/** People who applied together are answered together, so show them as one row. */
+function groupRequests(rows: Participation[]): Participation[][] {
+  const groups = new Map<string, Participation[]>();
+  for (const row of rows) {
+    const key = row.group_id ?? `single-${row.id}`;
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  return [...groups.values()];
+}

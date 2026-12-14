@@ -124,6 +124,14 @@ class Roster:
         return [p for p in self.participations if p.group_id == participation.group_id]
 
 
+@dataclass(frozen=True)
+class MyGame:
+    game: Game
+    participation: Participation
+    waitlist_position: int | None
+    offer_expires_at: datetime | None
+
+
 class ParticipationService:
     """Join, cancel and the host's answer to requests.
 
@@ -310,6 +318,22 @@ class ParticipationService:
             await self._participations.list_active(game_id),
             await self._offers.open_for_game(game_id),
         )
+
+    async def games_of(
+        self, user: User, *, upcoming: bool, limit: int, offset: int
+    ) -> list["MyGame"]:
+        """The player's own games for the "my games" list, with their status in each."""
+        rows = await self._participations.of_user(
+            user.id, now=datetime.now(UTC), upcoming=upcoming, limit=limit, offset=offset
+        )
+        offers = await self._offers.open_for([row.id for row, _ in rows])
+        games = []
+        for row, game in rows:
+            position = None
+            if row.status == ParticipationStatus.WAITLISTED and row.waitlist_no is not None:
+                position = await self._participations.waitlist_position(game.id, row.waitlist_no)
+            games.append(MyGame(game, row, position, offers.get(row.id)))
+        return games
 
     async def _entries(self, game: Game, participation_ids: Sequence[int]) -> Roster:
         """Just these participations, with their place in line.

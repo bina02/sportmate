@@ -33,3 +33,30 @@ export function toGameTimes(date: string, start: string, end: string): { starts_
   if (endsAt <= startsAt) endsAt.setUTCDate(endsAt.getUTCDate() + 1);
   return { starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() };
 }
+
+/** A date in Okinawa `days` from today, as YYYY-MM-DD. */
+export function okinawaDate(days: number): string {
+  return isoDate.format(new Date(Date.now() + days * 86_400_000));
+}
+
+export type Period = "" | "today" | "tomorrow" | "weekend" | "week";
+
+/** First and last day (inclusive, YYYY-MM-DD) of a period counted from today in Okinawa. */
+export function periodRange(period: Period): { from?: string; to?: string } {
+  switch (period) {
+    case "today":
+      return { from: okinawaDate(0), to: okinawaDate(0) };
+    case "tomorrow":
+      return { from: okinawaDate(1), to: okinawaDate(1) };
+    case "week":
+      return { from: okinawaDate(0), to: okinawaDate(6) };
+    case "weekend": {
+      // The coming Saturday and Sunday; on a Sunday, just today.
+      const weekday = new Date(`${okinawaDate(0)}T00:00:00Z`).getUTCDay();
+      if (weekday === 0) return { from: okinawaDate(0), to: okinawaDate(0) };
+      return { from: okinawaDate(6 - weekday), to: okinawaDate(7 - weekday) };
+    }
+    default:
+      return {};
+  }
+}

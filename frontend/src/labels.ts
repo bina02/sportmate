@@ -48,3 +48,8 @@ export const ATTENDANCE_LABELS: Record<Attendance, string> = {
   LATE_CANCEL: "直前キャンセル",
   VOID: "不成立(記録なし)",
 };
+
+export const JOIN_POLICY_SHORT: Record<JoinPolicy, string> = {
+  FREE: "自由参加",
+  APPROVAL: "承認制",
+};
