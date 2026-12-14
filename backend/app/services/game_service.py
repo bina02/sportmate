@@ -1,0 +1,108 @@
+from collections.abc import Sequence
+from datetime import UTC, date, datetime, timedelta
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.domain.enums import ParticipationStatus
+from app.domain.time import start_of_day
+from app.models import Game, Participation, User
+from app.repositories.game_repository import GameFilters, GameRepository
+from app.repositories.sport_repository import SportRepository
+from app.repositories.venue_repository import VenueRepository
+from app.schemas.game import GameCreate
+
+
+class GameNotFoundError(Exception):
+    pass
+
+
+class InvalidGameError(Exception):
+    """The request is well-formed but refers to something that does not exist."""
+
+
+class GameService:
+    def __init__(
+        self,
+        session: AsyncSession,
+        games: GameRepository,
+        sports: SportRepository,
+        venues: VenueRepository,
+    ) -> None:
+        self._session = session
+        self._games = games
+        self._sports = sports
+        self._venues = venues
+
+    async def create(self, host: User, data: GameCreate) -> Game:
+        sport = (await self._sports.get_by_codes({data.sport})).get(data.sport)
+        if sport is None:
+            raise InvalidGameError(f"Unknown sport code: {data.sport}")
+
+        game = Game(
+            host_id=host.id,
+            sport_id=sport.id,
+            title=data.title,
+            starts_at=data.starts_at,
+            ends_at=data.ends_at,
+            capacity=data.capacity,
+            # The sport's usual minimum, but never more than the roster itself.
+            min_players=data.min_players or min(sport.min_players, data.capacity),
+            join_policy=data.join_policy,
+            skill_level=data.skill_level,
+            booking_status=data.booking_status,
+            court_no=data.court_no or None,
+            fee_note=data.fee_note or None,
+            notes=data.notes or None,
+            # The host plays in their own game and holds the first seat.
+            current_count=1,
+        )
+        if data.venue_id is not None:
+            venue = await self._venues.get(data.venue_id)
+            if venue is None:
+                raise InvalidGameError(f"Venue {data.venue_id} not found")
+            game.venue_id = venue.id
+            game.area = venue.area
+        else:
+            assert data.location is not None  # GameCreate requires one of the two
+            game.location_lat = data.location.lat
+            game.location_lng = data.location.lng
+            game.location_note = data.location.note
+            game.area = data.location.area
+
+        self._games.add(game)
+        await self._session.flush()
+        self._session.add(
+            Participation(game_id=game.id, user_id=host.id, status=ParticipationStatus.JOINED)
+        )
+        await self._session.commit()
+        return await self.get(game.id)
+
+    async def get(self, game_id: int) -> Game:
+        game = await self._games.get(game_id)
+        if game is None:
+            raise GameNotFoundError(game_id)
+        return game
+
+    async def search(
+        self,
+        *,
+        sport: str | None,
+        area: str | None,
+        date_from: date | None,
+        date_to: date | None,
+        only_with_seats: bool,
+        limit: int,
+        offset: int,
+    ) -> Sequence[Game]:
+        """Upcoming games that are still on, soonest first. Dates are Okinawa dates."""
+        now = datetime.now(UTC)
+        starts_from = max(now, start_of_day(date_from)) if date_from else now
+        starts_before = start_of_day(date_to) + timedelta(days=1) if date_to else None
+        filters = GameFilters(
+            starts_from=starts_from,
+            starts_before=starts_before,
+            sport=sport,
+            area=area,
+            only_with_seats=only_with_seats,
+        )
+        return await self._games.search(filters, limit=limit, offset=offset)

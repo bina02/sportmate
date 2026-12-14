@@ -1,6 +1,7 @@
 # Database
 
-PostgreSQL 17 with PostGIS. Thirteen tables, created by the initial Alembic migration.
+PostgreSQL 17 with PostGIS. Thirteen tables, created by the initial Alembic migration. Migration `0002` adds the
+game title, end time, area, fee and notes columns.
 
 | Table | Purpose | Key constraints |
 | --- | --- | --- |
@@ -8,7 +9,7 @@ PostgreSQL 17 with PostGIS. Thirteen tables, created by the initial Alembic migr
 | `sports` | Sport master with default roster size | `code` unique |
 | `user_sports` | Skill level per user and sport | PK (`user_id`, `sport_id`) |
 | `venues` | Venue master (seeded from CSV) | `name` unique, GiST index on location |
-| `games` | A game posted by a host | `current_count <= capacity`, venue or pinned location required |
+| `games` | A game posted by a host | `current_count <= capacity`, `ends_at > starts_at`, venue or pinned location required |
 | `participations` | A user's place in a game | (`game_id`, `user_id`) unique |
 | `seat_offers` | Freed seat offered to the waitlist, with a deadline | |
 | `attendance_confirmations` | Peer confirmation that someone attended | (`game_id`, `confirmer_id`, `target_id`) unique |

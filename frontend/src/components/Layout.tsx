@@ -1,4 +1,4 @@
-import { Link, Outlet } from "react-router";
+import { Link, NavLink, Outlet } from "react-router";
 import { useAuth } from "../hooks/useAuth";
 
 export function Layout() {
@@ -27,6 +27,15 @@ export function Layout() {
           )}
         </nav>
       </header>
+      <nav className="tabs">
+        <NavLink to="/" end>
+          試合
+        </NavLink>
+        <NavLink to="/venues">施設</NavLink>
+        <NavLink to="/games/new" className="create">
+          ＋ 試合を作る
+        </NavLink>
+      </nav>
       <Outlet />
     </main>
   );

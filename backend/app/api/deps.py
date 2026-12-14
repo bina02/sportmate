@@ -9,10 +9,12 @@ from app.core.database import get_session
 from app.core.redis import get_redis
 from app.core.security import InvalidTokenError, decode_access_token
 from app.models import User
+from app.repositories.game_repository import GameRepository
 from app.repositories.sport_repository import SportRepository
 from app.repositories.user_repository import UserRepository
 from app.repositories.venue_repository import VenueRepository
 from app.services.auth_service import AuthService
+from app.services.game_service import GameService
 from app.services.user_service import UserService
 from app.services.venue_service import VenueService
 
@@ -32,9 +34,16 @@ def get_user_service(session: SessionDep) -> UserService:
     return UserService(session, UserRepository(session), SportRepository(session))
 
 
+def get_game_service(session: SessionDep) -> GameService:
+    return GameService(
+        session, GameRepository(session), SportRepository(session), VenueRepository(session)
+    )
+
+
 VenueServiceDep = Annotated[VenueService, Depends(get_venue_service)]
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+GameServiceDep = Annotated[GameService, Depends(get_game_service)]
 
 # auto_error=False so a missing header gets the same 401 as a bad token
 # (HTTPBearer's own error is a 403 in older FastAPI releases).

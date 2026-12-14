@@ -1,0 +1,113 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useNavigate } from "react-router";
+import { createGame } from "../api/games";
+import { searchVenues } from "../api/venues";
+import { toGameTimes } from "../time";
+import type { BookingStatus, GameCreate, JoinPolicy, SkillLevel, Sport } from "../types/api";
+import { gameKey } from "./useGameDetail";
+
+export type PlaceMode = "venue" | "pin";
+
+export type GameDraft = {
+  title: string;
+  sport: string;
+  placeMode: PlaceMode;
+  venueId: string;
+  pin: { lat: string; lng: string; note: string; area: string };
+  date: string;
+  startTime: string;
+  endTime: string;
+  capacity: string;
+  minPlayers: string;
+  joinPolicy: JoinPolicy;
+  skillLevel: SkillLevel;
+  bookingStatus: BookingStatus;
+  courtNo: string;
+  feeNote: string;
+  notes: string;
+};
+
+const EMPTY: GameDraft = {
+  title: "",
+  sport: "",
+  placeMode: "venue",
+  venueId: "",
+  pin: { lat: "", lng: "", note: "", area: "" },
+  date: "",
+  startTime: "19:00",
+  endTime: "21:00",
+  capacity: "",
+  minPlayers: "",
+  joinPolicy: "FREE",
+  skillLevel: "BEGINNER",
+  bookingStatus: "BOOKED",
+  courtNo: "",
+  feeNote: "",
+  notes: "",
+};
+
+function toRequest(d: GameDraft): GameCreate {
+  const optional = (value: string) => value.trim() || undefined;
+  return {
+    title: d.title,
+    sport: d.sport,
+    ...(d.placeMode === "venue"
+      ? { venue_id: Number(d.venueId) }
+      : { location: { lat: Number(d.pin.lat), lng: Number(d.pin.lng), note: d.pin.note, area: d.pin.area } }),
+    ...toGameTimes(d.date, d.startTime, d.endTime),
+    capacity: Number(d.capacity),
+    min_players: d.minPlayers ? Number(d.minPlayers) : undefined,
+    join_policy: d.joinPolicy,
+    skill_level: d.skillLevel,
+    booking_status: d.bookingStatus,
+    court_no: optional(d.courtNo),
+    fee_note: optional(d.feeNote),
+    notes: optional(d.notes),
+  };
+}
+
+export function useGameForm(sports: Sport[]) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState<GameDraft>(EMPTY);
+
+  // Venues that list the chosen sport.
+  const venues = useQuery({
+    queryKey: ["venues", draft.sport],
+    queryFn: () => searchVenues({ sport: draft.sport }),
+    enabled: draft.sport !== "",
+  });
+
+  const save = useMutation({
+    mutationFn: (d: GameDraft) => createGame(toRequest(d)),
+    onSuccess: (game) => {
+      queryClient.setQueryData(gameKey(game.id), game);
+      queryClient.invalidateQueries({ queryKey: ["games"] });
+      navigate(`/games/${game.id}`, { replace: true, state: { created: true } });
+    },
+  });
+
+  const update = (changes: Partial<GameDraft>) => {
+    save.reset();
+    setDraft((d) => ({ ...d, ...changes }));
+  };
+
+  // A new sport fills in its usual roster size and clears a venue that may not offer it.
+  const setSport = (code: string) => {
+    const sport = sports.find((s) => s.code === code);
+    update({ sport: code, venueId: "", capacity: sport ? String(sport.default_capacity) : "", minPlayers: "" });
+  };
+
+  const sportMinimum = sports.find((s) => s.code === draft.sport)?.min_players;
+
+  return {
+    draft,
+    update,
+    setSport,
+    venues: venues.data ?? [],
+    sportMinimum,
+    submit: () => save.mutate(draft),
+    saving: save,
+  };
+}

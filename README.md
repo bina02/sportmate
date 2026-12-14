@@ -88,4 +88,5 @@ checked on site; coordinates are filled in as venues are confirmed. The seed scr
 upserts by venue name, so it is safe to run again after editing the file.
 
 See [docs/database.md](docs/database.md) for the schema and
-[docs/auth.md](docs/auth.md) for sign-up, login and profiles.
+[docs/auth.md](docs/auth.md) for sign-up, login and profiles, and
+[docs/games.md](docs/games.md) for posting and finding games.

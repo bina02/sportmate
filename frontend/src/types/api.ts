@@ -52,3 +52,54 @@ export type SignupInput = {
 export type ProfileUpdate = Partial<Pick<MyProfile, "nickname" | "avatar_url" | "bio" | "home_area" | "student_type">>;
 
 export type Sport = { code: string; name: string; default_capacity: number; min_players: number };
+
+export type GameStatus = "OPEN" | "CONFIRMED" | "CANCELLED" | "FINISHED";
+export type JoinPolicy = "FREE" | "APPROVAL";
+export type BookingStatus = "BOOKED" | "NOT_NEEDED";
+
+export type GameSummary = {
+  id: number;
+  title: string;
+  sport: { code: string; name: string };
+  area: string | null;
+  place_name: string;
+  starts_at: string;
+  ends_at: string;
+  capacity: number;
+  current_count: number;
+  remaining: number;
+  status: GameStatus;
+  join_policy: JoinPolicy;
+  skill_level: SkillLevel;
+};
+
+export type GameDetail = GameSummary & {
+  host: { id: number; nickname: string };
+  venue: Pick<Venue, "id" | "name" | "area" | "address" | "lat" | "lng" | "booking_url"> | null;
+  location: { lat: string; lng: string; note: string | null } | null;
+  min_players: number | null;
+  booking_status: BookingStatus;
+  court_no: string | null;
+  fee_note: string | null;
+  notes: string | null;
+  created_at: string;
+};
+
+export type PinnedLocation = { lat: number; lng: number; note: string; area: string };
+
+export type GameCreate = {
+  title: string;
+  sport: string;
+  venue_id?: number;
+  location?: PinnedLocation;
+  starts_at: string;
+  ends_at: string;
+  capacity: number;
+  min_players?: number;
+  join_policy: JoinPolicy;
+  skill_level: SkillLevel;
+  booking_status: BookingStatus;
+  court_no?: string;
+  fee_note?: string;
+  notes?: string;
+};
