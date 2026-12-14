@@ -16,12 +16,29 @@ export function errorMessage(error: unknown, fallback = "エラーが発生し�
   }
 }
 
+/** Messages for posting a game. */
+export function gameFormErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.status === 409) {
+    return "同じ時間帯にすでに参加予定の試合があります。日時を確認してください。";
+  }
+  return errorMessage(error);
+}
+
+const SCHEDULE_CONFLICT = "Schedule conflict: ";
+
+/** Ids of the people in a join request who already have a game at that time. */
+export function scheduleConflictIds(error: unknown): number[] {
+  if (!(error instanceof ApiError) || !error.detail?.startsWith(SCHEDULE_CONFLICT)) return [];
+  return error.detail.slice(SCHEDULE_CONFLICT.length).split(", ").map(Number);
+}
+
 /** Messages for joining, leaving and answering requests. */
 export function participationErrorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) return "サーバーに接続できませんでした。";
   const detail = error.detail ?? "";
   if (error.status === 401) return "ログインしてください。";
   if (error.status === 403) return "この操作はホストのみ行えます。";
+  if (detail.startsWith(SCHEDULE_CONFLICT)) return "同じ時間帯にすでに別の試合の予定があります。";
   if (detail.startsWith("Already applied")) return "すでに申し込み済みの人が含まれています。";
   if (detail.startsWith("Not your friends")) return "一緒に申し込めるのはフレンドだけです。";
   if (detail === "Not enough seats left") return "空き枠が足りません。";

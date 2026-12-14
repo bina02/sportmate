@@ -5,7 +5,11 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from app.api.deps import CurrentUserDep, GameServiceDep
 from app.schemas.game import GameCreate, GameDetail, GameSummary
-from app.services.game_service import GameNotFoundError, InvalidGameError
+from app.services.game_service import (
+    GameNotFoundError,
+    InvalidGameError,
+    ScheduleConflictError,
+)
 
 router = APIRouter(prefix="/games", tags=["games"])
 
@@ -45,6 +49,8 @@ async def create_game(
         game = await service.create(user, body)
     except InvalidGameError as exc:
         raise HTTPException(422, str(exc)) from None
+    except ScheduleConflictError:
+        raise HTTPException(409, "You already have a game at this time") from None
     response.headers["Location"] = f"{router.prefix}/{game.id}"
     return GameDetail.from_game(game)
 

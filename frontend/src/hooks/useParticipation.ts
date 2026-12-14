@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { scheduleConflictIds } from "../api/errors";
 import { approveRequest, getRoster, joinGame, leaveGame, rejectRequest } from "../api/participations";
 import { listMyFriends } from "../api/users";
 import { gameKey } from "./useGameDetail";
@@ -31,7 +32,7 @@ export function useParticipation(gameId: number) {
   };
 
   const join = useMutation({
-    mutationFn: () => joinGame(gameId, companionIds),
+    mutationFn: (ids: number[]) => joinGame(gameId, ids),
     onSuccess: () => {
       setCompanionIds([]);
       refresh();
@@ -51,12 +52,25 @@ export function useParticipation(gameId: number) {
     );
   };
 
+  // Friends in the last request who already have a game at this time. When it is only
+  // friends (not the player), the request can be sent again without them.
+  const conflictIds = scheduleConflictIds(join.error);
+  const busyFriends = (friends.data ?? []).filter((f) => conflictIds.includes(f.id));
+  const selfBusy = !!user && conflictIds.includes(user.id);
+  const joinWithoutBusyFriends = () => {
+    const rest = companionIds.filter((id) => !conflictIds.includes(id));
+    setCompanionIds(rest);
+    join.mutate(rest);
+  };
+
   return {
     roster,
     friends: friends.data ?? [],
     companionIds,
     toggleCompanion,
-    join: () => join.mutate(),
+    join: () => join.mutate(companionIds),
+    busyFriends: selfBusy ? [] : busyFriends,
+    joinWithoutBusyFriends,
     leave: () => leave.mutate(),
     approve: (participationId: number) => answer.mutate({ participationId, approve: true }),
     reject: (participationId: number) => answer.mutate({ participationId, approve: false }),

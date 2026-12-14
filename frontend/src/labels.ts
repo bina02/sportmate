@@ -1,4 +1,4 @@
-import type { BookingStatus, GameStatus, JoinPolicy, ParticipationStatus, SkillLevel, StudentType } from "./types/api";
+import type { BookingStatus, CancelReason, GameStatus, JoinPolicy, ParticipationStatus, SkillLevel, StudentType } from "./types/api";
 
 export const STUDENT_TYPE_LABELS: Record<StudentType, string> = {
   NONE: "学生ではない",
@@ -18,6 +18,10 @@ export const GAME_STATUS_LABELS: Record<GameStatus, string> = {
   CONFIRMED: "成立",
   CANCELLED: "中止",
   FINISHED: "終了",
+};
+
+export const CANCEL_REASON_MESSAGES: Record<CancelReason, string> = {
+  NOT_ENOUGH_PLAYERS: "開始24時間前までに最少催行人数に達しなかったため、この試合は中止になりました。",
 };
 
 export const JOIN_POLICY_LABELS: Record<JoinPolicy, string> = {

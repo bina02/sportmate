@@ -22,7 +22,18 @@ export function ParticipationPanel({ game }: { game: GameDetail }) {
 
   return (
     <div className="participation">
-      {p.error && <p className="error">{participationErrorMessage(p.error)}</p>}
+      {p.busyFriends.length > 0 ? (
+        <div className="error" role="alert">
+          <p>{p.busyFriends.map((f) => f.nickname).join("、")}さんは同じ時間帯に別の試合の予定があります。</p>
+          <button className="secondary" disabled={p.busy} onClick={p.joinWithoutBusyFriends}>
+            {p.busyFriends.length === p.companionIds.length
+              ? "自分だけで申し込む"
+              : `${p.busyFriends.map((f) => f.nickname).join("、")}さんを外して申し込む`}
+          </button>
+        </div>
+      ) : (
+        p.error && <p className="error">{participationErrorMessage(p.error)}</p>
+      )}
 
       {!user ? (
         open && (

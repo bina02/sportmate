@@ -36,6 +36,7 @@ back to `OPEN`.
 | --- | --- |
 | Game is cancelled, finished or has started | 409 |
 | Someone in the request already has an entry (joined, waiting, pending or rejected) | 409, ids in `detail` |
+| Someone in the request has another game at an overlapping time | 409 `Schedule conflict: <ids>` |
 | Companion is not an accepted friend, is yourself, or more than 3 | 422 |
 | The host leaves their own game | 409 |
 | Leaving a game you are not in | 404 |
@@ -76,6 +77,11 @@ waiting, so it closes up when someone ahead leaves.
 **Status lives in `games.status`.** `OPEN` ↔ `CONFIRMED` is updated with conditional
 `UPDATE`s in the same transaction as the seat change, never from a value read earlier.
 
+**The game's status is re-checked where the seat is taken.** The guard's `UPDATE`
+also requires the game to be `OPEN` or `CONFIRMED`, so a request that read the game
+just before it was cancelled gets a 409 instead of a seat. See
+[schedule.md](schedule.md) for the overlap rule and the automatic cancellation.
+
 ## Web app
 
 The game detail page (`/games/:id`) shows the roster and, for signed-in players, a
@@ -88,8 +94,6 @@ and for the host the list of requests with 承認 / 見送る.
 - Moving the waitlist up when a seat frees (seat offers with a time limit). Until then
   a freed seat goes to the next person who applies, and waitlisted players keep their
   place.
-- One game at a time per player (schedule overlap check).
-- Cancelling games that are below `min_players` 24 hours before the start.
 - Expiring requests the host has not answered within 48 hours.
 - Notifications to companions, applicants and the host.
 - `Idempotency-Key` on apply and approve.

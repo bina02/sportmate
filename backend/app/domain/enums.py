@@ -23,6 +23,11 @@ class GameStatus(StrEnum):
     FINISHED = "FINISHED"
 
 
+class CancelReason(StrEnum):
+    # Fewer players than `min_players` when the 24-hour check ran.
+    NOT_ENOUGH_PLAYERS = "NOT_ENOUGH_PLAYERS"
+
+
 class JoinPolicy(StrEnum):
     FREE = "FREE"
     APPROVAL = "APPROVAL"

@@ -8,6 +8,8 @@ under load without touching the participation rules.
 Contract for every implementation:
 
 - `try_reserve` takes all `seats` or none (a group joins together or not at all).
+- It takes none once the game is cancelled or finished, even if the caller read it as
+  open a moment earlier (the minimum-players check can cancel it in between).
 - It runs inside the caller's transaction, so a rollback gives the seats back.
 - `games.current_count <= games.capacity` is also a CHECK constraint, so a buggy
   strategy fails loudly instead of overbooking.
@@ -18,7 +20,7 @@ from typing import Protocol
 
 class CapacityGuard(Protocol):
     async def try_reserve(self, game_id: int, seats: int) -> bool:
-        """Atomically take `seats` seats. Returns False when fewer are left."""
+        """Atomically take `seats` seats. False when fewer are left or the game is off."""
         ...
 
     async def release(self, game_id: int, seats: int) -> None:

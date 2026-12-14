@@ -5,7 +5,7 @@ from typing import Annotated, Self
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, model_validator
 
 from app.domain.areas import OKINAWA_LAT_RANGE, OKINAWA_LNG_RANGE
-from app.domain.enums import BookingStatus, GameStatus, JoinPolicy, SkillLevel
+from app.domain.enums import BookingStatus, CancelReason, GameStatus, JoinPolicy, SkillLevel
 from app.models import Game
 from app.schemas.user import HomeArea
 
@@ -107,6 +107,7 @@ class GameSummary(BaseModel):
     current_count: int
     remaining: int
     status: GameStatus
+    cancel_reason: CancelReason | None
     join_policy: JoinPolicy
     skill_level: SkillLevel
 
@@ -171,6 +172,7 @@ def _summary_fields(game: Game) -> dict[str, object]:
         "current_count": game.current_count,
         "remaining": game.remaining,
         "status": game.status,
+        "cancel_reason": game.cancel_reason,
         "join_policy": game.join_policy,
         "skill_level": game.skill_level,
     }

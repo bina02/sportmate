@@ -2,12 +2,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Select, select, update
+from sqlalchemy import Select, case, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from app.domain.enums import GameStatus
+from app.domain.enums import CancelReason, GameStatus
 from app.models import Game, Sport, User
+from app.models.game import LIVE_GAME_STATUSES
 
 
 @dataclass(frozen=True)
@@ -16,7 +17,7 @@ class GameFilters:
     starts_before: datetime | None = None
     sport: str | None = None
     area: str | None = None
-    statuses: tuple[GameStatus, ...] = (GameStatus.OPEN, GameStatus.CONFIRMED)
+    statuses: tuple[GameStatus, ...] = LIVE_GAME_STATUSES
     only_with_seats: bool = False
 
 
@@ -81,3 +82,38 @@ class GameRepository:
             .values(status=GameStatus.OPEN, version=Game.version + 1)
             .execution_options(synchronize_session=False)
         )
+
+    async def check_minimum_players(self, now: datetime, until: datetime) -> list[int]:
+        """Run the minimum-players check on games starting in (`now`, `until`].
+
+        One UPDATE marks every due game as checked and cancels those below
+        `min_players`, so each game is checked exactly once even with several workers,
+        and a join racing with the check either lands before it (and counts) or sees
+        the game cancelled. Returns the ids of the games cancelled by this call.
+        """
+        short = Game.current_count < Game.min_players
+        stmt = (
+            update(Game)
+            .where(
+                Game.min_players_checked_at.is_(None),
+                Game.status.in_(LIVE_GAME_STATUSES),
+                Game.starts_at > now,
+                Game.starts_at <= until,
+            )
+            .values(
+                min_players_checked_at=now,
+                status=case(
+                    (short, literal(GameStatus.CANCELLED, Game.status.type)),
+                    else_=Game.status,
+                ),
+                cancel_reason=case(
+                    (short, literal(CancelReason.NOT_ENOUGH_PLAYERS, Game.cancel_reason.type)),
+                    else_=Game.cancel_reason,
+                ),
+                version=Game.version + 1,
+            )
+            .returning(Game.id, Game.status)
+            .execution_options(synchronize_session=False)
+        )
+        rows = (await self._session.execute(stmt)).all()
+        return sorted(game_id for game_id, status in rows if status == GameStatus.CANCELLED)

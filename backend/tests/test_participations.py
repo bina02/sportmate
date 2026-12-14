@@ -9,6 +9,7 @@ from app.domain.enums import FriendshipStatus, GameStatus
 from app.models import Friendship, Game
 from tests.conftest import bearer
 from tests.test_games import create_game as _create_game
+from tests.test_games import okinawa_time
 
 PARK = {"lat": 26.316, "lng": 127.757, "note": "北谷公園 北側コート", "area": "北谷町"}
 
@@ -177,7 +178,13 @@ async def test_cancel_rules(client, host, players):
 
 async def test_closed_games_take_no_players(client, host, players):
     cancelled = await create_game(client, host)
-    started = await create_game(client, host)
+    later = okinawa_time(8, 19)
+    started = await create_game(
+        client,
+        host,
+        starts_at=later.isoformat(),
+        ends_at=(later + timedelta(hours=2)).isoformat(),
+    )
     (player,) = await players(1)
     async with SessionLocal() as session:
         await session.execute(

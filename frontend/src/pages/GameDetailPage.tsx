@@ -2,7 +2,7 @@ import { Link, useLocation, useParams } from "react-router";
 import { ParticipationPanel } from "../components/ParticipationPanel";
 import { SeatCount } from "../components/SeatCount";
 import { useGameDetail } from "../hooks/useGameDetail";
-import { BOOKING_STATUS_LABELS, GAME_STATUS_LABELS, JOIN_POLICY_LABELS, SKILL_LEVEL_LABELS } from "../labels";
+import { BOOKING_STATUS_LABELS, CANCEL_REASON_MESSAGES, GAME_STATUS_LABELS, JOIN_POLICY_LABELS, SKILL_LEVEL_LABELS } from "../labels";
 import { formatGameTime } from "../time";
 
 export function GameDetailPage() {
@@ -20,6 +20,9 @@ export function GameDetailPage() {
   return (
     <section className="card">
       {created && <p className="notice">試合を作成しました。あなたは参加者1人目です。</p>}
+      {game.status === "CANCELLED" && game.cancel_reason && (
+        <p className="notice">{CANCEL_REASON_MESSAGES[game.cancel_reason]}</p>
+      )}
       <p className="muted">
         {game.sport.name} · <span className={`badge ${game.status.toLowerCase()}`}>{GAME_STATUS_LABELS[game.status]}</span>
       </p>

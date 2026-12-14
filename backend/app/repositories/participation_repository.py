@@ -84,3 +84,20 @@ class ParticipationRepository:
             .values(status=ParticipationStatus.REJECTED)
             .execution_options(synchronize_session=False)
         )
+
+    async def active_user_ids(self, game_ids: Collection[int]) -> dict[int, list[int]]:
+        """Users joined, waiting or pending in each game, keyed by game id."""
+        if not game_ids:
+            return {}
+        stmt = (
+            select(Participation.game_id, Participation.user_id)
+            .where(
+                Participation.game_id.in_(game_ids),
+                Participation.status.in_(ACTIVE_STATUSES),
+            )
+            .order_by(Participation.game_id, Participation.id)
+        )
+        users: dict[int, list[int]] = {game_id: [] for game_id in game_ids}
+        for game_id, user_id in (await self._session.execute(stmt)).all():
+            users[game_id].append(user_id)
+        return users

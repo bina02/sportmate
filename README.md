@@ -31,6 +31,7 @@ backend/            FastAPI service
     repositories/   Database access
     models/         SQLAlchemy ORM tables
     core/           Settings, DB engine, Redis client
+    worker.py       Background jobs that run on the clock
   alembic/          Migrations
   scripts/seed.py   Reference data (sports, venues)
   data/             Seed CSVs
@@ -50,7 +51,7 @@ Requirements: Docker Desktop, Node.js 22.12 or later (`frontend/.nvmrc`).
 
 ```bash
 cp .env.example .env          # then set POSTGRES_PASSWORD and JWT_SECRET
-docker compose up -d --build  # db, redis, api (runs migrations on start)
+docker compose up -d --build  # db, redis, api (runs migrations on start), worker
 docker compose exec api python -m scripts.seed
 ```
 
@@ -90,4 +91,5 @@ upserts by venue name, so it is safe to run again after editing the file.
 See [docs/database.md](docs/database.md) for the schema and
 [docs/auth.md](docs/auth.md) for sign-up, login and profiles, and
 [docs/games.md](docs/games.md) for posting and finding games, and
-[docs/participation.md](docs/participation.md) for joining, leaving and host approval.
+[docs/participation.md](docs/participation.md) for joining, leaving and host approval, and
+[docs/schedule.md](docs/schedule.md) for schedule overlaps and the minimum-players check.
