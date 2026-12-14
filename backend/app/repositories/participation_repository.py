@@ -5,8 +5,8 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from app.domain.enums import ParticipationStatus
-from app.models import Participation, User
+from app.domain.enums import ParticipationStatus, SeatOfferStatus
+from app.models import Participation, SeatOffer, User
 from app.models.participation import ACTIVE_STATUSES, WAITLIST_NO_SEQ
 
 
@@ -69,6 +69,40 @@ class ParticipationRepository:
             .execution_options(populate_existing=True)
         )
         return (await self._session.scalars(stmt)).all()
+
+    async def lock_waiting(self, game_id: int) -> list[list[Participation]]:
+        """Groups on the waitlist that hold no seat offer, first in line first, locked."""
+        has_offer = (
+            select(SeatOffer.id)
+            .where(
+                SeatOffer.participation_id == Participation.id,
+                SeatOffer.status == SeatOfferStatus.OFFERED,
+            )
+            .exists()
+        )
+        stmt = (
+            select(Participation)
+            .where(
+                Participation.game_id == game_id,
+                Participation.status == ParticipationStatus.WAITLISTED,
+                ~has_offer,
+            )
+            .order_by(Participation.waitlist_no, Participation.id)
+            .with_for_update(of=Participation)
+            .execution_options(populate_existing=True)
+        )
+        groups: dict[int | None, list[Participation]] = {}
+        for row in (await self._session.scalars(stmt)).all():
+            groups.setdefault(row.waitlist_no, []).append(row)
+        return list(groups.values())
+
+    async def user_ids_with_status(self, game_id: int, status: ParticipationStatus) -> list[int]:
+        stmt = (
+            select(Participation.user_id)
+            .where(Participation.game_id == game_id, Participation.status == status)
+            .order_by(Participation.id)
+        )
+        return list((await self._session.scalars(stmt)).all())
 
     async def next_waitlist_no(self) -> int:
         return await self._session.scalar(WAITLIST_NO_SEQ.next_value())

@@ -152,10 +152,12 @@ async def test_cancel_frees_the_seat_and_reopens(client, host, players):
     await joined_ok(client, game, waiting)
 
     assert (await leave(client, game, player)).status_code == 204
-    assert await game_state(client, game) == (1, "OPEN")
-    # Moving the waitlist up comes with seat offers; until then the spot is kept.
-    assert (await roster(client, game, waiting))["me"]["status"] == "WAITLISTED"
+    # The seat goes straight to the waiting player (tests/test_waitlist.py).
+    assert (await roster(client, game, waiting))["me"]["status"] == "JOINED"
+    assert await game_state(client, game) == (2, "CONFIRMED")
 
+    assert (await leave(client, game, waiting)).status_code == 204
+    assert await game_state(client, game) == (1, "OPEN")
     # A cancelled player can apply again; their row is reused.
     (back,) = await joined_ok(client, game, player)
     assert back["status"] == "JOINED"
@@ -386,10 +388,12 @@ async def test_concurrent_joins_never_overbook(client, host, players):
     assert statuses.count("WAITLISTED") == 10 - (capacity - 1)
     assert await game_state(client, game) == (capacity, "CONFIRMED")
 
-    positions = sorted(
-        r.json()[0]["waitlist_position"] for r in responses if r.json()[0]["waitlist_position"]
+    # Read once everything has settled: a position in a response is the place in
+    # line at that moment, and requests ahead may still have been in flight.
+    waitlist = (await roster(client, game, host))["waitlist"]
+    assert sorted(p["waitlist_position"] for p in waitlist) == list(
+        range(1, 10 - (capacity - 1) + 1)
     )
-    assert positions == list(range(1, 10 - (capacity - 1) + 1))
 
 
 async def test_double_tap_counts_once(client, host, players):

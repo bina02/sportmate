@@ -3,6 +3,7 @@
 from app.models.base import Base
 from app.models.game import Game
 from app.models.messaging import Conversation, ConversationMember, Message
+from app.models.notification import NotificationOutbox
 from app.models.participation import AttendanceConfirmation, Participation, SeatOffer
 from app.models.social import Block, Friendship
 from app.models.sport import Sport
@@ -18,6 +19,7 @@ __all__ = [
     "Friendship",
     "Game",
     "Message",
+    "NotificationOutbox",
     "Participation",
     "SeatOffer",
     "Sport",

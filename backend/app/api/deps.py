@@ -13,8 +13,10 @@ from app.models import User
 from app.repositories.capacity_guard import build_capacity_guard
 from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.game_repository import GameRepository
+from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.schedule_repository import ScheduleRepository
+from app.repositories.seat_offer_repository import SeatOfferRepository
 from app.repositories.sport_repository import SportRepository
 from app.repositories.user_repository import UserRepository
 from app.repositories.venue_repository import VenueRepository
@@ -59,6 +61,8 @@ def get_participation_service(session: SessionDep, redis: RedisDep) -> Participa
         ParticipationRepository(session),
         FriendshipRepository(session),
         ScheduleRepository(session),
+        SeatOfferRepository(session),
+        NotificationRepository(session),
         build_capacity_guard(get_settings().capacity_guard, session, redis),
     )
 

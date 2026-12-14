@@ -79,3 +79,15 @@ class FriendshipStatus(StrEnum):
 class ConversationType(StrEnum):
     DM = "DM"
     GAME = "GAME"
+
+
+class NotificationKind(StrEnum):
+    # The game filled up. Sent once per player and game.
+    GAME_CONFIRMED = "GAME_CONFIRMED"
+    # Moved from the waitlist into the game without being asked.
+    SEAT_CONFIRMED = "SEAT_CONFIRMED"
+    # A seat is being held; `expires_at` says until when.
+    SEAT_OFFERED = "SEAT_OFFERED"
+    SEAT_OFFER_EXPIRED = "SEAT_OFFER_EXPIRED"
+    # To the host of an approval game: a seat is free and people are waiting.
+    WAITLIST_SEAT_FREE = "WAITLIST_SEAT_FREE"
