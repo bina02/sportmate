@@ -77,3 +77,21 @@ h3 { font-size: 0.95rem; }
 .segmented input { position: absolute; opacity: 0; pointer-events: none; }
 .row { display: flex; gap: 12px; }
 .row > label { flex: 1; min-width: 0; }
+.participation { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.participation h3 { margin: 12px 0 0; }
+.join { display: flex; flex-direction: column; gap: 10px; }
+.my-status { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.my-status p { margin: 0; }
+.badge.joined { background: #e6f4ea; color: #067647; }
+.badge.waitlisted, .badge.pending { background: #fff4e5; color: #b54708; }
+button.secondary { background: #fff; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font: inherit; cursor: pointer; }
+button.secondary:disabled { opacity: 0.6; cursor: default; }
+.actions { display: flex; align-items: center; gap: 8px; }
+.actions button.primary { padding: 6px 12px; }
+.members { margin: 0; padding-left: 20px; }
+.members li { padding: 2px 0; }
+.members .badge { margin-left: 6px; }
+.requests { list-style: none; padding: 0; margin: 0; }
+.requests li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.requests li > span:first-child { display: flex; flex-direction: column; }
+.requests small { color: var(--muted); }

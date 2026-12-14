@@ -1,8 +1,16 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, UniqueConstraint, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Sequence,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.domain.enums import (
     Attendance,
@@ -13,6 +21,17 @@ from app.domain.enums import (
 )
 from app.models._types import pg_enum
 from app.models.base import Base, TimestampMixin
+from app.models.user import User
+
+# Waitlist numbers come from one sequence shared by all games: they only need to order
+# requests by arrival, and nextval() never hands out the same number twice, even to
+# concurrent requests. The position shown to a player is computed from these numbers.
+WAITLIST_NO_SEQ = Sequence("participations_waitlist_no_seq")
+
+
+ACTIVE_STATUSES = frozenset(
+    {ParticipationStatus.JOINED, ParticipationStatus.WAITLISTED, ParticipationStatus.PENDING}
+)
 
 
 class Participation(Base):
@@ -36,6 +55,13 @@ class Participation(Base):
     attendance: Mapped[Attendance | None] = mapped_column(pg_enum(Attendance, "attendance"))
     left_early_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     leave_reason: Mapped[LeaveReason | None] = mapped_column(pg_enum(LeaveReason, "leave_reason"))
+
+    user: Mapped[User] = relationship(lazy="raise")
+
+    @property
+    def is_active(self) -> bool:
+        """Holds a seat, waits for one, or waits for the host's answer."""
+        return self.status in ACTIVE_STATUSES
 
 
 class SeatOffer(TimestampMixin, Base):

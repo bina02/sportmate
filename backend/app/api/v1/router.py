@@ -1,6 +1,14 @@
 from fastapi import APIRouter
 
-from app.api.v1.routes import auth, games, health, reference, users, venues
+from app.api.v1.routes import (
+    auth,
+    games,
+    health,
+    participations,
+    reference,
+    users,
+    venues,
+)
 
 api_router = APIRouter()
 api_router.include_router(health.router)
@@ -9,3 +17,4 @@ api_router.include_router(users.router)
 api_router.include_router(reference.router)
 api_router.include_router(venues.router)
 api_router.include_router(games.router)
+api_router.include_router(participations.router)

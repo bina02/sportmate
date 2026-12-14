@@ -5,16 +5,21 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.database import get_session
 from app.core.redis import get_redis
 from app.core.security import InvalidTokenError, decode_access_token
 from app.models import User
+from app.repositories.capacity_guard import build_capacity_guard
+from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.game_repository import GameRepository
+from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.sport_repository import SportRepository
 from app.repositories.user_repository import UserRepository
 from app.repositories.venue_repository import VenueRepository
 from app.services.auth_service import AuthService
 from app.services.game_service import GameService
+from app.services.participation_service import ParticipationService
 from app.services.user_service import UserService
 from app.services.venue_service import VenueService
 
@@ -31,7 +36,9 @@ def get_auth_service(session: SessionDep) -> AuthService:
 
 
 def get_user_service(session: SessionDep) -> UserService:
-    return UserService(session, UserRepository(session), SportRepository(session))
+    return UserService(
+        session, UserRepository(session), SportRepository(session), FriendshipRepository(session)
+    )
 
 
 def get_game_service(session: SessionDep) -> GameService:
@@ -40,37 +47,67 @@ def get_game_service(session: SessionDep) -> GameService:
     )
 
 
+def get_participation_service(session: SessionDep) -> ParticipationService:
+    return ParticipationService(
+        session,
+        GameRepository(session),
+        ParticipationRepository(session),
+        FriendshipRepository(session),
+        build_capacity_guard(get_settings().capacity_guard, session),
+    )
+
+
 VenueServiceDep = Annotated[VenueService, Depends(get_venue_service)]
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 GameServiceDep = Annotated[GameService, Depends(get_game_service)]
+ParticipationServiceDep = Annotated[ParticipationService, Depends(get_participation_service)]
 
 # auto_error=False so a missing header gets the same 401 as a bad token
 # (HTTPBearer's own error is a 403 in older FastAPI releases).
 _bearer = HTTPBearer(auto_error=False, description="Access token from /auth/login")
 
 
-async def get_current_user(
-    session: SessionDep,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
-) -> User:
-    unauthorized = HTTPException(
+def _unauthorized() -> HTTPException:
+    return HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Not authenticated",
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+
+async def get_current_user(
+    session: SessionDep,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+) -> User:
+    user = await get_optional_user(session, credentials)
+    if user is None:
+        raise _unauthorized()
+    return user
+
+
+async def get_optional_user(
+    session: SessionDep,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+) -> User | None:
+    """The signed-in user on public endpoints that show more to signed-in viewers.
+
+    No header means an anonymous viewer. A header with a bad or expired token is still
+    a 401, so the app notices and signs the user out instead of silently showing less.
+    """
     if credentials is None:
-        raise unauthorized
+        return None
     try:
         user_id = decode_access_token(credentials.credentials)
     except InvalidTokenError:
-        raise unauthorized from None
+        raise _unauthorized() from None
     # Look the user up on every request: a deleted account stops working immediately
     # even though its token has not expired yet.
     user = await UserRepository(session).get(user_id)
     if user is None:
-        raise unauthorized
+        raise _unauthorized()
     return user
 
 
 CurrentUserDep = Annotated[User, Depends(get_current_user)]
+OptionalUserDep = Annotated[User | None, Depends(get_optional_user)]

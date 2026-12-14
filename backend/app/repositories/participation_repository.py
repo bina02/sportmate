@@ -1,0 +1,86 @@
+from collections.abc import Collection, Sequence
+from uuid import UUID
+
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
+
+from app.domain.enums import ParticipationStatus
+from app.models import Participation, User
+from app.models.participation import ACTIVE_STATUSES, WAITLIST_NO_SEQ
+
+
+class ParticipationRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    def add(self, participation: Participation) -> None:
+        self._session.add(participation)
+
+    async def lock_for_users(
+        self, game_id: int, user_ids: Collection[int]
+    ) -> dict[int, Participation]:
+        """Existing rows of these users in the game, locked until the transaction ends.
+
+        A second request for the same user (a double tap, a retry) waits here and then
+        sees the first one's result instead of acting on the same stale row.
+        """
+        stmt = (
+            select(Participation)
+            .where(Participation.game_id == game_id, Participation.user_id.in_(user_ids))
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        rows = (await self._session.scalars(stmt)).all()
+        return {row.user_id: row for row in rows}
+
+    async def lock(self, participation_id: int) -> Participation | None:
+        stmt = (
+            select(Participation)
+            .where(Participation.id == participation_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return await self._session.scalar(stmt)
+
+    async def lock_group(
+        self, game_id: int, group_id: UUID, status: ParticipationStatus
+    ) -> Sequence[Participation]:
+        stmt = (
+            select(Participation)
+            .where(
+                Participation.game_id == game_id,
+                Participation.group_id == group_id,
+                Participation.status == status,
+            )
+            .order_by(Participation.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return (await self._session.scalars(stmt)).all()
+
+    async def list_active(self, game_id: int) -> Sequence[Participation]:
+        """Everyone joined, waiting or pending, with their user, in arrival order."""
+        stmt = (
+            select(Participation)
+            .where(Participation.game_id == game_id, Participation.status.in_(ACTIVE_STATUSES))
+            .options(joinedload(Participation.user).lazyload(User.sports))
+            .order_by(Participation.joined_at, Participation.id)
+            .execution_options(populate_existing=True)
+        )
+        return (await self._session.scalars(stmt)).all()
+
+    async def next_waitlist_no(self) -> int:
+        return await self._session.scalar(WAITLIST_NO_SEQ.next_value())
+
+    async def reject_pending(self, game_id: int) -> None:
+        """Turn down every request still waiting for the host (the game is full)."""
+        await self._session.execute(
+            update(Participation)
+            .where(
+                Participation.game_id == game_id,
+                Participation.status == ParticipationStatus.PENDING,
+            )
+            .values(status=ParticipationStatus.REJECTED)
+            .execution_options(synchronize_session=False)
+        )

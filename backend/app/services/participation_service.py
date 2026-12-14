@@ -1,0 +1,271 @@
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.domain.capacity import CapacityGuard
+from app.domain.enums import GameStatus, JoinPolicy, ParticipationStatus
+from app.models import Game, Participation, User
+from app.repositories.friendship_repository import FriendshipRepository
+from app.repositories.game_repository import GameRepository
+from app.repositories.participation_repository import ParticipationRepository
+from app.services.game_service import GameNotFoundError
+
+MAX_COMPANIONS = 3
+
+
+class ParticipationError(Exception):
+    """A request that the participation rules turn down."""
+
+
+class GameClosedError(ParticipationError):
+    """The game was cancelled, has finished or has already started."""
+
+
+class AlreadyAppliedError(ParticipationError):
+    def __init__(self, user_ids: list[int]) -> None:
+        super().__init__(user_ids)
+        self.user_ids = user_ids
+
+
+class NotFriendsError(ParticipationError):
+    def __init__(self, user_ids: list[int]) -> None:
+        super().__init__(user_ids)
+        self.user_ids = user_ids
+
+
+class InvalidCompanionsError(ParticipationError):
+    pass
+
+
+class NotParticipatingError(ParticipationError):
+    pass
+
+
+class HostCannotLeaveError(ParticipationError):
+    pass
+
+
+class NotHostError(ParticipationError):
+    pass
+
+
+class RequestNotFoundError(ParticipationError):
+    pass
+
+
+class NotPendingError(ParticipationError):
+    pass
+
+
+class GameFullError(ParticipationError):
+    pass
+
+
+@dataclass
+class Roster:
+    """The active participations of a game, with arrival-ordered waitlist positions."""
+
+    game: Game
+    participations: Sequence[Participation]
+    waitlist_positions: dict[int, int] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        # A group shares one waitlist number, so position = rank of the number.
+        numbers = sorted(
+            {
+                p.waitlist_no
+                for p in self.participations
+                if p.status == ParticipationStatus.WAITLISTED and p.waitlist_no is not None
+            }
+        )
+        rank = {no: i + 1 for i, no in enumerate(numbers)}
+        self.waitlist_positions = {
+            p.id: rank[p.waitlist_no] for p in self.participations if p.waitlist_no in rank
+        }
+
+    def with_status(self, status: ParticipationStatus) -> list[Participation]:
+        return [p for p in self.participations if p.status == status]
+
+    def of_user(self, user_id: int) -> Participation | None:
+        return next((p for p in self.participations if p.user_id == user_id), None)
+
+    def group_of(self, participation: Participation) -> list[Participation]:
+        if participation.group_id is None:
+            return [participation]
+        return [p for p in self.participations if p.group_id == participation.group_id]
+
+
+class ParticipationService:
+    """Join, cancel and the host's answer to requests.
+
+    Seats are only ever taken through the `CapacityGuard`, inside the same transaction
+    as the participation rows, so a failure anywhere gives the seats back.
+    """
+
+    def __init__(
+        self,
+        session: AsyncSession,
+        games: GameRepository,
+        participations: ParticipationRepository,
+        friendships: FriendshipRepository,
+        guard: CapacityGuard,
+    ) -> None:
+        self._session = session
+        self._games = games
+        self._participations = participations
+        self._friendships = friendships
+        self._guard = guard
+
+    async def join(self, game_id: int, user: User, companion_ids: Sequence[int] = ()) -> list[int]:
+        """Apply for the game, alone or with up to three friends. Returns the new rows' ids.
+
+        Free games: everyone gets a seat if the group fits, otherwise the whole group
+        takes one place on the waitlist. Approval games: the request waits for the
+        host and takes no seat until it is approved.
+        """
+        game = await self._open_game(game_id)
+        member_ids = [user.id, *dict.fromkeys(companion_ids)]
+        if user.id in companion_ids or len(member_ids) - 1 > MAX_COMPANIONS:
+            raise InvalidCompanionsError("companions must be up to three other users")
+        if companion_ids:
+            friends = await self._friendships.friend_ids_among(user.id, companion_ids)
+            not_friends = [uid for uid in member_ids[1:] if uid not in friends]
+            if not_friends:
+                raise NotFriendsError(not_friends)
+
+        existing = await self._participations.lock_for_users(game_id, member_ids)
+        # Cancelled rows are reused; anything else (joined, waiting, rejected) blocks.
+        taken = [uid for uid, row in existing.items() if row.status != _CANCELLED]
+        if taken:
+            raise AlreadyAppliedError(taken)
+
+        group_id = uuid4() if len(member_ids) > 1 else None
+        rows = [self._fresh_row(existing.get(uid), game_id, uid, group_id) for uid in member_ids]
+        try:
+            # Insert before taking seats: a duplicate request fails here, and its
+            # rollback leaves the seat count untouched.
+            await self._session.flush()
+        except IntegrityError:
+            await self._session.rollback()
+            raise AlreadyAppliedError(member_ids) from None
+
+        if game.join_policy == JoinPolicy.APPROVAL and game.remaining >= len(rows):
+            self._set_status(rows, ParticipationStatus.PENDING)
+        elif game.join_policy == JoinPolicy.FREE and await self._guard.try_reserve(
+            game_id, len(rows)
+        ):
+            self._set_status(rows, ParticipationStatus.JOINED)
+            await self._after_seats_taken(game_id)
+        else:
+            waitlist_no = await self._participations.next_waitlist_no()
+            self._set_status(rows, ParticipationStatus.WAITLISTED, waitlist_no)
+
+        await self._session.commit()
+        return [row.id for row in rows]
+
+    async def cancel(self, game_id: int, user: User) -> None:
+        """Leave the game, the waitlist or a pending request. Companions stay in."""
+        game = await self._games.get(game_id)
+        if game is None:
+            raise GameNotFoundError(game_id)
+        row = (await self._participations.lock_for_users(game_id, [user.id])).get(user.id)
+        if row is None or not row.is_active:
+            raise NotParticipatingError(game_id)
+        if game.host_id == user.id:
+            raise HostCannotLeaveError(game_id)
+        _ensure_not_closed(game)
+
+        held_seat = row.status == ParticipationStatus.JOINED
+        row.status = _CANCELLED
+        row.waitlist_no = None
+        if held_seat:
+            await self._guard.release(game_id, 1)
+            await self._games.reopen_if_not_full(game_id)
+        await self._session.commit()
+
+    async def approve(self, game_id: int, participation_id: int, host: User) -> None:
+        """Seat a pending request. A group is approved as a whole, or not at all."""
+        game, members = await self._pending_request(game_id, participation_id, host)
+        if not await self._guard.try_reserve(game_id, len(members)):
+            raise GameFullError(game_id)
+        self._set_status(members, ParticipationStatus.JOINED)
+        await self._after_seats_taken(game_id)
+        await self._session.commit()
+
+    async def reject(self, game_id: int, participation_id: int, host: User) -> None:
+        _, members = await self._pending_request(game_id, participation_id, host)
+        self._set_status(members, ParticipationStatus.REJECTED)
+        await self._session.commit()
+
+    async def roster(self, game_id: int) -> Roster:
+        game = await self._games.get(game_id)
+        if game is None:
+            raise GameNotFoundError(game_id)
+        return Roster(game, await self._participations.list_active(game_id))
+
+    async def _open_game(self, game_id: int) -> Game:
+        game = await self._games.get(game_id)
+        if game is None:
+            raise GameNotFoundError(game_id)
+        _ensure_not_closed(game)
+        return game
+
+    async def _pending_request(
+        self, game_id: int, participation_id: int, host: User
+    ) -> tuple[Game, Sequence[Participation]]:
+        game = await self._open_game(game_id)
+        if game.host_id != host.id:
+            raise NotHostError(game_id)
+        row = await self._participations.lock(participation_id)
+        if row is None or row.game_id != game_id:
+            raise RequestNotFoundError(participation_id)
+        if row.status != ParticipationStatus.PENDING:
+            raise NotPendingError(participation_id)
+        if row.group_id is None:
+            return game, [row]
+        members = await self._participations.lock_group(
+            game_id, row.group_id, ParticipationStatus.PENDING
+        )
+        return game, members
+
+    async def _after_seats_taken(self, game_id: int) -> None:
+        await self._session.flush()
+        if await self._games.confirm_if_full(game_id):
+            # No seat left to approve them into.
+            await self._participations.reject_pending(game_id)
+
+    def _fresh_row(
+        self, row: Participation | None, game_id: int, user_id: int, group_id: UUID | None
+    ) -> Participation:
+        """A new row, or the user's cancelled one reused (one row per user and game)."""
+        if row is None:
+            row = Participation(game_id=game_id, user_id=user_id)
+            self._participations.add(row)
+        row.group_id = group_id
+        row.joined_at = datetime.now(UTC)
+        # Placeholder until the seat decision below, in the same transaction.
+        row.status = ParticipationStatus.PENDING
+        row.waitlist_no = None
+        return row
+
+    @staticmethod
+    def _set_status(
+        rows: Sequence[Participation], status: ParticipationStatus, waitlist_no: int | None = None
+    ) -> None:
+        for row in rows:
+            row.status = status
+            row.waitlist_no = waitlist_no
+
+
+_CANCELLED = ParticipationStatus.CANCELLED
+
+
+def _ensure_not_closed(game: Game) -> None:
+    if game.status not in (GameStatus.OPEN, GameStatus.CONFIRMED):
+        raise GameClosedError(game.id)
+    if game.starts_at <= datetime.now(UTC):
+        raise GameClosedError(game.id)

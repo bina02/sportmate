@@ -103,3 +103,29 @@ export type GameCreate = {
   fee_note?: string;
   notes?: string;
 };
+
+export type ParticipationStatus = "PENDING" | "JOINED" | "WAITLISTED" | "REJECTED" | "CANCELLED";
+
+export type Member = { id: number; nickname: string; avatar_url: string | null };
+
+export type Participation = {
+  id: number;
+  user: Member;
+  status: ParticipationStatus;
+  group_id: string | null;
+  /** 1 = next in line; a group shares one position */
+  waitlist_position: number | null;
+  joined_at: string;
+};
+
+export type Roster = {
+  joined: Participation[];
+  pending_count: number;
+  waitlist_count: number;
+  /** Host only */
+  pending: Participation[] | null;
+  /** Host only */
+  waitlist: Participation[] | null;
+  me: Participation | null;
+  my_group: Participation[];
+};
