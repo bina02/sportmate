@@ -40,6 +40,17 @@ class Settings(BaseSettings):
     # offer close to the start is only open for a few minutes.
     notification_interval_seconds: float = 2
 
+    # Web Push (docs/notifications.md). Without all three, notifications reach open
+    # connections and the inbox only. Generate keys with `python -m scripts.vapid_keys`.
+    vapid_public_key: str | None = None
+    vapid_private_key: str | None = None
+    # How a push service can reach the operator: "mailto:..." or an https URL.
+    vapid_subject: str | None = None
+
+    @property
+    def web_push_enabled(self) -> bool:
+        return bool(self.vapid_public_key and self.vapid_private_key and self.vapid_subject)
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:

@@ -4,6 +4,7 @@ import * as authApi from "../api/auth";
 import { setUnauthorizedHandler } from "../api/client";
 import { getMe } from "../api/users";
 import type { MyProfile, SignupInput, TokenResponse } from "../types/api";
+import { forgetPushDevice, syncPushDevice } from "../pwa";
 import { tokenStorage } from "./tokenStorage";
 
 type AuthState = {
@@ -26,10 +27,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const me = useQuery({ queryKey: ME_KEY, queryFn: getMe, enabled: hasToken, retry: false });
 
   const logout = useCallback(() => {
+    // Sent with the token still set; the device stops getting this account's pushes.
+    forgetPushDevice();
     tokenStorage.clear();
     setHasToken(false);
     queryClient.removeQueries({ queryKey: ME_KEY });
   }, [queryClient]);
+
+  const userId = me.data?.id;
+  useEffect(() => {
+    if (userId !== undefined) syncPushDevice().catch(() => undefined);
+  }, [userId]);
 
   // A 401 on any request means the token expired or the account is gone.
   useEffect(() => setUnauthorizedHandler(logout), [logout]);

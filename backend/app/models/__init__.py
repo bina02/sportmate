@@ -5,6 +5,7 @@ from app.models.game import Game, HostTransfer
 from app.models.messaging import Conversation, ConversationMember, ConversationRead, Message
 from app.models.notification import NotificationOutbox
 from app.models.participation import AttendanceConfirmation, Participation, SeatOffer
+from app.models.push import PushSubscription
 from app.models.social import Block, Friendship
 from app.models.sport import Sport
 from app.models.user import User, UserSport
@@ -23,6 +24,7 @@ __all__ = [
     "Message",
     "NotificationOutbox",
     "Participation",
+    "PushSubscription",
     "SeatOffer",
     "Sport",
     "User",

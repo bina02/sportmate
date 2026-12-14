@@ -1,4 +1,5 @@
 import { Link, useLocation } from "react-router";
+import { AppSettings } from "../components/AppSettings";
 import { AttendanceCard, isMinorStudent } from "../components/AttendanceCard";
 import { Loading, Screen } from "../components/layout/Screen";
 import { Avatar } from "../components/ui/Avatar";
@@ -68,6 +69,7 @@ export function ProfilePage() {
       <Link to="/friends" className="btn2 block">
         友達リスト・リクエスト
       </Link>
+      <AppSettings />
       <div className="stack settings">
         <button className="text-btn muted self-start" onClick={logout}>
           ログアウト
