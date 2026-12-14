@@ -31,6 +31,11 @@ export type PublicProfile = {
   sports: UserSport[];
 };
 
+export type FriendshipState = "NONE" | "REQUEST_SENT" | "REQUEST_RECEIVED" | "FRIENDS";
+
+/** Another player's profile as the signed-in viewer sees it. */
+export type UserProfile = PublicProfile & { friendship: FriendshipState };
+
 export type MyProfile = PublicProfile & { email: string; birth_date: string };
 
 export type TokenResponse = {
@@ -86,6 +91,8 @@ export type GameDetail = GameSummary & {
   fee_note: string | null;
   notes: string | null;
   created_at: string;
+  /** Someone the signed-in viewer has blocked holds a seat in this game */
+  blocked_user_joined: boolean;
 };
 
 export type PinnedLocation = { lat: number; lng: number; note: string; area: string };
@@ -110,6 +117,8 @@ export type GameCreate = {
 export type ParticipationStatus = "PENDING" | "JOINED" | "WAITLISTED" | "REJECTED" | "CANCELLED";
 
 export type Member = { id: number; nickname: string; avatar_url: string | null };
+
+export type FriendRequests = { incoming: Member[]; outgoing: Member[] };
 
 export type Participation = {
   id: number;

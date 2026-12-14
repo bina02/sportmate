@@ -4,7 +4,7 @@ from typing import Annotated
 from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator
 
 from app.domain.areas import OKINAWA_MUNICIPALITIES
-from app.domain.enums import SkillLevel, StudentType
+from app.domain.enums import FriendshipState, SkillLevel, StudentType
 from app.models import User, UserSport
 
 Nickname = Annotated[str, Field(min_length=1, max_length=50)]
@@ -62,6 +62,16 @@ class PublicProfile(BaseModel):
     @classmethod
     def from_user(cls, user: User) -> "PublicProfile":
         return cls(**_profile_fields(user))
+
+
+class UserProfile(PublicProfile):
+    """Another player's profile as one viewer sees it."""
+
+    friendship: FriendshipState
+
+    @classmethod
+    def build(cls, user: User, friendship: FriendshipState) -> "UserProfile":
+        return cls(**_profile_fields(user), friendship=friendship)
 
 
 class MyProfile(PublicProfile):

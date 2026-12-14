@@ -32,6 +32,7 @@ export function Layout() {
           試合
         </NavLink>
         <NavLink to="/venues">施設</NavLink>
+        {user && <NavLink to="/friends">フレンド</NavLink>}
         <NavLink to="/games/new" className="create">
           ＋ 試合を作る
         </NavLink>

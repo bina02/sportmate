@@ -1,5 +1,6 @@
 """Handing freed seats to the waitlist."""
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -117,6 +118,9 @@ class SeatHandover:
             row.status = ParticipationStatus.JOINED
             row.waitlist_no = None
         await self._notifications.enqueue(events)
+        await warn_blockers(
+            self._participations, self._notifications, game_id, [row.user_id for row in group]
+        )
 
     async def _offer(self, game_id: int, group: list[Participation], deadline: datetime) -> None:
         for row in group:
@@ -144,6 +148,29 @@ def game_confirmed(game_id: int, user_ids: list[int]) -> list[Notification]:
         )
         for user_id in user_ids
     ]
+
+
+async def warn_blockers(
+    participations: ParticipationRepository,
+    notifications: NotificationRepository,
+    game_id: int,
+    seated_user_ids: Sequence[int],
+) -> None:
+    """Tell players already in the game that someone they blocked has been seated.
+
+    Blocking does not keep anyone out of a game. The player who blocked is told, once
+    per game and person, and decides whether to stay. The blocked player learns nothing.
+    """
+    pairs = await participations.joined_blockers_of(game_id, seated_user_ids)
+    await notifications.enqueue(
+        Notification(
+            user_id=blocker_id,
+            kind=NotificationKind.BLOCKED_USER_JOINED,
+            game_id=game_id,
+            dedupe_key=f"blocked-user-joined:{game_id}:{blocker_id}:{blocked_id}",
+        )
+        for blocker_id, blocked_id in pairs
+    )
 
 
 class WaitlistService:

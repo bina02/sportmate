@@ -12,6 +12,8 @@ export function ParticipationPanel({ game }: { game: GameDetail }) {
   const { user } = useAuth();
   const location = useLocation();
   const p = useParticipation(game.id);
+  // Applying to a game with a blocked user in it takes one extra confirmation.
+  const [acknowledged, setAcknowledged] = useState(false);
   const roster = p.roster.data;
   if (!roster) return null;
 
@@ -75,9 +77,18 @@ export function ParticipationPanel({ game }: { game: GameDetail }) {
               <small className="muted">全員の枠が空いていれば全員参加、足りなければ全員でキャンセル待ちになります。</small>
             </fieldset>
           )}
-          <button className="primary" disabled={p.busy} onClick={p.join}>
-            {joinLabel(game, 1 + p.companionIds.length)}
-          </button>
+          {game.blocked_user_joined && !acknowledged ? (
+            <div className="notice">
+              <p>ブロックしたユーザーがこの試合に参加しています。それでも申し込みますか？</p>
+              <button className="secondary" onClick={() => setAcknowledged(true)}>
+                確認して進む
+              </button>
+            </div>
+          ) : (
+            <button className="primary" disabled={p.busy} onClick={p.join}>
+              {joinLabel(game, 1 + p.companionIds.length)}
+            </button>
+          )}
         </div>
       ) : (
         <p className="muted">この試合は受付を終了しました。</p>
@@ -87,7 +98,7 @@ export function ParticipationPanel({ game }: { game: GameDetail }) {
       <ul className="members">
         {roster.joined.map((x) => (
           <li key={x.id}>
-            {x.user.nickname}
+            {user ? <Link to={`/users/${x.user.id}`}>{x.user.nickname}</Link> : x.user.nickname}
             {x.user.id === game.host.id && <span className="badge">ホスト</span>}
           </li>
         ))}

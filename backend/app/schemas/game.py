@@ -126,9 +126,12 @@ class GameDetail(GameSummary):
     fee_note: str | None
     notes: str | None
     created_at: datetime
+    blocked_user_joined: bool = Field(
+        description="A user the signed-in viewer has blocked holds a seat in this game"
+    )
 
     @classmethod
-    def from_game(cls, game: Game) -> Self:
+    def from_game(cls, game: Game, *, blocked_user_joined: bool = False) -> Self:
         venue = game.venue
         location = None
         if game.location_lat is not None and game.location_lng is not None:
@@ -156,6 +159,7 @@ class GameDetail(GameSummary):
             fee_note=game.fee_note,
             notes=game.notes,
             created_at=game.created_at,
+            blocked_user_joined=blocked_user_joined,
         )
 
 

@@ -7,6 +7,7 @@ from app.domain.enums import ParticipationStatus
 from app.domain.schedule import MIN_PLAYERS_CHECK_BEFORE
 from app.domain.time import start_of_day
 from app.models import Game, Participation, User
+from app.repositories.block_repository import BlockRepository
 from app.repositories.game_repository import GameFilters, GameRepository
 from app.repositories.schedule_repository import ScheduleRepository
 from app.repositories.sport_repository import SportRepository
@@ -38,12 +39,14 @@ class GameService:
         sports: SportRepository,
         venues: VenueRepository,
         schedules: ScheduleRepository,
+        blocks: BlockRepository,
     ) -> None:
         self._session = session
         self._games = games
         self._sports = sports
         self._venues = venues
         self._schedules = schedules
+        self._blocks = blocks
 
     async def create(self, host: User, data: GameCreate) -> Game:
         sport = (await self._sports.get_by_codes({data.sport})).get(data.sport)
@@ -106,9 +109,18 @@ class GameService:
             raise GameNotFoundError(game_id)
         return game
 
+    async def blocked_user_joined(self, game_id: int, viewer: User | None) -> bool:
+        """Whether someone the viewer has blocked holds a seat in the game.
+
+        The app shows a warning and asks once more before the viewer applies.
+        """
+        return viewer is not None and await self._blocks.blocked_user_in_game(viewer.id, game_id)
+
     async def search(
         self,
         *,
+        viewer: User | None,
+        only_with_friends: bool,
         sport: str | None,
         area: str | None,
         date_from: date | None,
@@ -127,5 +139,7 @@ class GameService:
             sport=sport,
             area=area,
             only_with_seats=only_with_seats,
+            viewer_id=viewer.id if viewer else None,
+            only_with_friends=only_with_friends,
         )
         return await self._games.search(filters, limit=limit, offset=offset)

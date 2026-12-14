@@ -12,6 +12,8 @@
 | POST | `/api/v1/games/{id}/participations/{pid}/reject` | Bearer (host) | Turn down a pending request and its whole group. `204` |
 | GET | `/api/v1/users/me/friends` | Bearer | Accepted friends, who can be brought along |
 
+Friends are made with friend requests; see [social.md](social.md).
+
 Example request body:
 
 ```json

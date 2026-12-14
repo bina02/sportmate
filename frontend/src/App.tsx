@@ -2,12 +2,14 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { AuthProvider } from "./auth/AuthProvider";
 import { Layout } from "./components/Layout";
 import { RequireAuth } from "./components/RequireAuth";
+import { FriendsPage } from "./pages/FriendsPage";
 import { GameCreatePage } from "./pages/GameCreatePage";
 import { GameDetailPage } from "./pages/GameDetailPage";
 import { GameList } from "./pages/GameList";
 import { LoginPage } from "./pages/LoginPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { SignupPage } from "./pages/SignupPage";
+import { UserPage } from "./pages/UserPage";
 import { VenueList } from "./pages/VenueList";
 
 export function App() {
@@ -34,6 +36,22 @@ export function App() {
               element={
                 <RequireAuth>
                   <ProfilePage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="friends"
+              element={
+                <RequireAuth>
+                  <FriendsPage />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="users/:id"
+              element={
+                <RequireAuth>
+                  <UserPage />
                 </RequireAuth>
               }
             />
