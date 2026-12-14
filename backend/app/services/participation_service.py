@@ -19,6 +19,7 @@ from app.models import Game, Participation, User
 from app.repositories.attendance_repository import AttendanceRepository
 from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.game_repository import GameRepository
+from app.repositories.host_transfer_repository import HostTransferRepository
 from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.schedule_repository import ScheduleRepository
@@ -138,6 +139,7 @@ class ParticipationService:
         offers: SeatOfferRepository,
         notifications: NotificationRepository,
         attendance: AttendanceRepository,
+        transfers: HostTransferRepository,
         guard: CapacityGuard,
     ) -> None:
         self._session = session
@@ -148,6 +150,7 @@ class ParticipationService:
         self._offers = offers
         self._notifications = notifications
         self._attendance = attendance
+        self._transfers = transfers
         self._guard = guard
         self._handover = SeatHandover(games, participations, offers, notifications, guard)
 
@@ -233,7 +236,9 @@ class ParticipationService:
         row = (await self._participations.lock_for_users(game_id, [user.id])).get(user.id)
         if row is None or not row.is_active:
             raise NotParticipatingError(game_id)
-        if game.host_id == user.id:
+        # Read again under the row lock: the game may just have been handed to this
+        # player, and that holds the same lock.
+        if (await self._games.seat_state(game_id)).host_id == user.id:
             raise HostCannotLeaveError(game_id)
         _ensure_not_closed(game)
 
@@ -241,6 +246,8 @@ class ParticipationService:
         if row.status == ParticipationStatus.JOINED:
             freed = 1
             await self._record_late_cancel(game, row)
+            # A game cannot be handed to someone who is no longer in it.
+            await self._transfers.cancel_pending_to(game_id, user.id, datetime.now(UTC))
         elif row.status == ParticipationStatus.WAITLISTED:
             offer = await self._offers.lock_open(row.id)
             if offer is not None:

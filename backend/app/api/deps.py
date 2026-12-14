@@ -15,6 +15,7 @@ from app.repositories.block_repository import BlockRepository
 from app.repositories.capacity_guard import build_capacity_guard
 from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.game_repository import GameRepository
+from app.repositories.host_transfer_repository import HostTransferRepository
 from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.schedule_repository import ScheduleRepository
@@ -25,6 +26,7 @@ from app.repositories.venue_repository import VenueRepository
 from app.services.attendance_service import AttendanceService
 from app.services.auth_service import AuthService
 from app.services.game_service import GameService
+from app.services.host_transfer_service import HostTransferService
 from app.services.participation_service import ParticipationService
 from app.services.social_service import SocialService
 from app.services.user_service import UserService
@@ -84,7 +86,18 @@ def get_participation_service(session: SessionDep, redis: RedisDep) -> Participa
         SeatOfferRepository(session),
         NotificationRepository(session),
         AttendanceRepository(session),
+        HostTransferRepository(session),
         build_capacity_guard(get_settings().capacity_guard, session, redis),
+    )
+
+
+def get_host_transfer_service(session: SessionDep) -> HostTransferService:
+    return HostTransferService(
+        session,
+        GameRepository(session),
+        ParticipationRepository(session),
+        HostTransferRepository(session),
+        NotificationRepository(session),
     )
 
 
@@ -103,6 +116,7 @@ VenueServiceDep = Annotated[VenueService, Depends(get_venue_service)]
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 AttendanceServiceDep = Annotated[AttendanceService, Depends(get_attendance_service)]
+HostTransferServiceDep = Annotated[HostTransferService, Depends(get_host_transfer_service)]
 SocialServiceDep = Annotated[SocialService, Depends(get_social_service)]
 GameServiceDep = Annotated[GameService, Depends(get_game_service)]
 ParticipationServiceDep = Annotated[ParticipationService, Depends(get_participation_service)]

@@ -71,6 +71,14 @@ class SeatOfferStatus(StrEnum):
     DECLINED = "DECLINED"
 
 
+class HostTransferStatus(StrEnum):
+    PENDING = "PENDING"
+    ACCEPTED = "ACCEPTED"
+    DECLINED = "DECLINED"
+    # Withdrawn by the host, or the player it was offered to left the game.
+    CANCELLED = "CANCELLED"
+
+
 class FriendshipStatus(StrEnum):
     PENDING = "PENDING"
     ACCEPTED = "ACCEPTED"
@@ -95,6 +103,11 @@ class NotificationKind(StrEnum):
     FRIEND_ACCEPTED = "FRIEND_ACCEPTED"
     # To a player already in the game: someone they blocked has just been seated.
     BLOCKED_USER_JOINED = "BLOCKED_USER_JOINED"
+    # To a seated player: the host asks them to take the game over.
+    HOST_TRANSFER_REQUESTED = "HOST_TRANSFER_REQUESTED"
+    # To the former host.
+    HOST_TRANSFER_ACCEPTED = "HOST_TRANSFER_ACCEPTED"
+    HOST_TRANSFER_DECLINED = "HOST_TRANSFER_DECLINED"
     # Attendance is final and this player was recorded as a no-show.
     NO_SHOW_RECORDED = "NO_SHOW_RECORDED"
 

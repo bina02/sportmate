@@ -1,7 +1,7 @@
 """ORM models. Importing this package registers every table on `Base.metadata`."""
 
 from app.models.base import Base
-from app.models.game import Game
+from app.models.game import Game, HostTransfer
 from app.models.messaging import Conversation, ConversationMember, Message
 from app.models.notification import NotificationOutbox
 from app.models.participation import AttendanceConfirmation, Participation, SeatOffer
@@ -18,6 +18,7 @@ __all__ = [
     "ConversationMember",
     "Friendship",
     "Game",
+    "HostTransfer",
     "Message",
     "NotificationOutbox",
     "Participation",
