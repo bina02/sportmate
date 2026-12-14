@@ -68,6 +68,33 @@ npm install
 npm run dev                   # http://localhost:5173, proxies /api to :8000
 ```
 
+### Demo data
+
+To try the screens by hand, fill the local database with demo accounts, friends,
+games, chats and notifications:
+
+```bash
+docker compose exec api python -m scripts.demo_data
+```
+
+Sign in as `demo@sportmate.dev` with the password `sportmate-demo`. Eight more accounts
+(`kenta@`, `yui@`, `hiro@`, `sakura@`, `daichi@`, `mio@`, `taro@`, `rin@sportmate.dev`)
+use the same password, so a second browser window can play the other side.
+
+Check-in opens 30 minutes before a game and a held waitlist seat lasts 15 minutes, so
+those screens are only shown close to the start. The script adds such a pair of games
+each time it runs; run it again later for a fresh pair. To start over,
+`docker compose down -v` removes the database.
+
+### On a phone
+
+`npm run dev -- --host` also serves the app on your network. Open the `Network:` address
+it prints on a phone on the same Wi-Fi. Web Push and installing to the home screen
+need HTTPS (or `localhost`), so try those on the computer: generate keys with
+`docker compose exec api python -m scripts.vapid_keys`, put them in `.env`, run
+`docker compose up -d --force-recreate api worker`, then `npm run build && npm run preview`
+(http://localhost:4173), where the service worker is active.
+
 ## Common tasks
 
 ```bash
