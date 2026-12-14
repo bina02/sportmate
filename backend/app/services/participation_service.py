@@ -12,7 +12,8 @@ from app.models import Game, Participation, User
 from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.game_repository import GameRepository
 from app.repositories.participation_repository import ParticipationRepository
-from app.services.game_service import GameNotFoundError
+from app.repositories.schedule_repository import ScheduleRepository
+from app.services.game_service import GameNotFoundError, ScheduleConflictError
 
 MAX_COMPANIONS = 3
 
@@ -112,12 +113,14 @@ class ParticipationService:
         games: GameRepository,
         participations: ParticipationRepository,
         friendships: FriendshipRepository,
+        schedules: ScheduleRepository,
         guard: CapacityGuard,
     ) -> None:
         self._session = session
         self._games = games
         self._participations = participations
         self._friendships = friendships
+        self._schedules = schedules
         self._guard = guard
 
     async def join(self, game_id: int, user: User, companion_ids: Sequence[int] = ()) -> list[int]:
@@ -125,7 +128,8 @@ class ParticipationService:
 
         Free games: everyone gets a seat if the group fits, otherwise the whole group
         takes one place on the waitlist. Approval games: the request waits for the
-        host and takes no seat until it is approved.
+        host and takes no seat until it is approved. Nobody in the request may have
+        another live game at an overlapping time, whatever their status there.
         """
         game = await self._open_game(game_id)
         member_ids = [user.id, *dict.fromkeys(companion_ids)]
@@ -137,11 +141,18 @@ class ParticipationService:
             if not_friends:
                 raise NotFriendsError(not_friends)
 
+        # Users first, then their rows in this game: the same order on every path.
+        await self._schedules.lock(member_ids)
         existing = await self._participations.lock_for_users(game_id, member_ids)
         # Cancelled rows are reused; anything else (joined, waiting, rejected) blocks.
         taken = [uid for uid, row in existing.items() if row.status != _CANCELLED]
         if taken:
             raise AlreadyAppliedError(taken)
+        busy = await self._schedules.busy_user_ids(
+            member_ids, game.starts_at, game.ends_at, exclude_game_id=game_id
+        )
+        if busy:
+            raise ScheduleConflictError([uid for uid in member_ids if uid in busy])
 
         group_id = uuid4() if len(member_ids) > 1 else None
         rows = [self._fresh_row(existing.get(uid), game_id, uid, group_id) for uid in member_ids]
@@ -161,6 +172,8 @@ class ParticipationService:
             self._set_status(rows, ParticipationStatus.JOINED)
             await self._after_seats_taken(game_id)
         else:
+            # No seat: either the game is full, or it was cancelled since we read it.
+            await self._open_game(game_id)
             waitlist_no = await self._participations.next_waitlist_no()
             self._set_status(rows, ParticipationStatus.WAITLISTED, waitlist_no)
 
@@ -191,6 +204,7 @@ class ParticipationService:
         """Seat a pending request. A group is approved as a whole, or not at all."""
         game, members = await self._pending_request(game_id, participation_id, host)
         if not await self._guard.try_reserve(game_id, len(members)):
+            await self._open_game(game_id)  # cancelled meanwhile -> GameClosedError
             raise GameFullError(game_id)
         self._set_status(members, ParticipationStatus.JOINED)
         await self._after_seats_taken(game_id)

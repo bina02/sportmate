@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Response, status
 
 from app.api.deps import CurrentUserDep, OptionalUserDep, ParticipationServiceDep
 from app.schemas.participation import JoinRequest, ParticipationRead, RosterRead
-from app.services.game_service import GameNotFoundError
+from app.services.game_service import GameNotFoundError, ScheduleConflictError
 from app.services.participation_service import (
     AlreadyAppliedError,
     GameClosedError,
@@ -20,7 +20,10 @@ from app.services.participation_service import (
 router = APIRouter(prefix="/games/{game_id}/participations", tags=["participations"])
 
 
-def _http_error(exc: ParticipationError | GameNotFoundError) -> HTTPException:
+_Failure = ParticipationError | GameNotFoundError | ScheduleConflictError
+
+
+def _http_error(exc: _Failure) -> HTTPException:
     """One place that turns rule violations into status codes and stable messages."""
     match exc:
         case GameNotFoundError():
@@ -35,6 +38,8 @@ def _http_error(exc: ParticipationError | GameNotFoundError) -> HTTPException:
             return HTTPException(409, "This game is no longer taking players")
         case AlreadyAppliedError(user_ids=ids):
             return HTTPException(409, f"Already applied: {', '.join(map(str, ids))}")
+        case ScheduleConflictError(user_ids=ids):
+            return HTTPException(409, f"Schedule conflict: {', '.join(map(str, ids))}")
         case HostCannotLeaveError():
             return HTTPException(409, "The host cannot leave their own game")
         case NotPendingError():
@@ -64,11 +69,15 @@ async def get_roster(
 async def join_game(
     game_id: int, body: JoinRequest, user: CurrentUserDep, service: ParticipationServiceDep
 ) -> list[ParticipationRead]:
-    """Apply, alone or with friends. Each entry comes back JOINED, WAITLISTED or PENDING."""
+    """Apply, alone or with friends. Each entry comes back JOINED, WAITLISTED or PENDING.
+
+    409 `Schedule conflict: <user ids>` when someone in the request already has a game
+    at an overlapping time; the app offers to apply again without those friends.
+    """
     try:
         ids = await service.join(game_id, user, body.companion_ids)
         roster = await service.roster(game_id)
-    except (ParticipationError, GameNotFoundError) as exc:
+    except (ParticipationError, GameNotFoundError, ScheduleConflictError) as exc:
         raise _http_error(exc) from None
     rows = {p.id: p for p in roster.participations}
     return [ParticipationRead.build(rows[pid], roster) for pid in ids]

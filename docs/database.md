@@ -1,7 +1,8 @@
 # Database
 
 PostgreSQL 17 with PostGIS. Thirteen tables, created by the initial Alembic migration. Migration `0002` adds the
-game title, end time, area, fee and notes columns.
+game title, end time, area, fee and notes columns, `0003` the waitlist sequence, and `0004`
+`games.cancel_reason` and `games.min_players_checked_at` for the minimum-players check.
 
 | Table | Purpose | Key constraints |
 | --- | --- | --- |

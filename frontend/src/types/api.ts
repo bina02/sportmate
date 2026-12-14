@@ -57,6 +57,8 @@ export type GameStatus = "OPEN" | "CONFIRMED" | "CANCELLED" | "FINISHED";
 export type JoinPolicy = "FREE" | "APPROVAL";
 export type BookingStatus = "BOOKED" | "NOT_NEEDED";
 
+export type CancelReason = "NOT_ENOUGH_PLAYERS";
+
 export type GameSummary = {
   id: number;
   title: string;
@@ -69,6 +71,7 @@ export type GameSummary = {
   current_count: number;
   remaining: number;
   status: GameStatus;
+  cancel_reason: CancelReason | null;
   join_policy: JoinPolicy;
   skill_level: SkillLevel;
 };

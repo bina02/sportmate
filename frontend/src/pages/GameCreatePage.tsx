@@ -1,5 +1,5 @@
 import type { FormEvent } from "react";
-import { errorMessage } from "../api/errors";
+import { gameFormErrorMessage } from "../api/errors";
 import { useGameForm, type PlaceMode } from "../hooks/useGameForm";
 import { useReferenceData } from "../hooks/useReferenceData";
 import { BOOKING_STATUS_LABELS, JOIN_POLICY_LABELS, SKILL_LEVEL_LABELS } from "../labels";
@@ -232,7 +232,7 @@ export function GameCreatePage() {
 
         {saving.isError && (
           <p className="error" role="alert">
-            {errorMessage(saving.error)}
+            {gameFormErrorMessage(saving.error)}
           </p>
         )}
         <button className="primary" disabled={saving.isPending}>

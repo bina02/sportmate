@@ -15,12 +15,15 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.domain.enums import BookingStatus, GameStatus, JoinPolicy, SkillLevel
+from app.domain.enums import BookingStatus, CancelReason, GameStatus, JoinPolicy, SkillLevel
 from app.models._types import geography_point, pg_enum
 from app.models.base import Base, TimestampMixin
 from app.models.sport import Sport
 from app.models.user import User
 from app.models.venue import Venue
+
+# Games that are still on: they take players and block their players' time.
+LIVE_GAME_STATUSES = (GameStatus.OPEN, GameStatus.CONFIRMED)
 
 
 class Game(TimestampMixin, Base):
@@ -62,6 +65,12 @@ class Game(TimestampMixin, Base):
     status: Mapped[GameStatus] = mapped_column(
         pg_enum(GameStatus, "game_status"), default=GameStatus.OPEN, index=True
     )
+    cancel_reason: Mapped[CancelReason | None] = mapped_column(
+        pg_enum(CancelReason, "cancel_reason")
+    )
+    # When the minimum-players check ran, or was waived because the game was posted
+    # less than 24 hours before it starts. Set once, so the check never runs twice.
+    min_players_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     join_policy: Mapped[JoinPolicy] = mapped_column(
         pg_enum(JoinPolicy, "join_policy"), default=JoinPolicy.FREE
     )

@@ -55,6 +55,7 @@ instead of `venue_id`:
 | Capacity 2–100; `min_players` 2–capacity | 422 |
 | Pinned spot lies inside Okinawa Prefecture and names a municipality from `/areas` | 422 |
 | Sport code and venue exist | 422 with the unknown value in `detail` |
+| The host has no other game (hosted, joined, waiting or pending) at an overlapping time | 409 |
 
 ## Design decisions
 
@@ -70,8 +71,8 @@ registered venues and at pinned spots are filtered the same way. Venue areas do 
 change after a game is posted, so the copy cannot drift in practice.
 
 **`ends_at` is required.** "12/20 19:00〜21:00" is how a game is described, and the
-end time is what the upcoming schedule-overlap check ("one game at a time per player")
-compares against. A CHECK constraint keeps `ends_at > starts_at` in the database too.
+end time is what the schedule-overlap check ("one game at a time per player", see
+[schedule.md](schedule.md)) compares against. A CHECK constraint keeps `ends_at > starts_at` in the database too.
 
 **Dates are Okinawa dates.** Timestamps are stored in UTC. A `date_from=2026-12-20`
 filter means 00:00 on 12/20 in Japan time, so a game at 00:30 JST belongs to the
@@ -81,8 +82,8 @@ tz database.
 
 **Minimum players default to the sport's.** When the host leaves `min_players` empty,
 the sport's `min_players` is used, capped at the capacity (a 4-player futsal game
-cannot need 8). The 24-hour minimum check that uses it comes with the participation
-work.
+cannot need 8). The worker cancels a game that is still below it 24 hours before the
+start; see [schedule.md](schedule.md).
 
 **No N+1 queries.** `Game.host`, `Game.sport` and `Game.venue` are `lazy="raise"`, so
 any code path that touches them without loading them fails in tests instead of

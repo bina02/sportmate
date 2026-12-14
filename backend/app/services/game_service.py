@@ -4,9 +4,11 @@ from datetime import UTC, date, datetime, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.enums import ParticipationStatus
+from app.domain.schedule import MIN_PLAYERS_CHECK_BEFORE
 from app.domain.time import start_of_day
 from app.models import Game, Participation, User
 from app.repositories.game_repository import GameFilters, GameRepository
+from app.repositories.schedule_repository import ScheduleRepository
 from app.repositories.sport_repository import SportRepository
 from app.repositories.venue_repository import VenueRepository
 from app.schemas.game import GameCreate
@@ -20,6 +22,14 @@ class InvalidGameError(Exception):
     """The request is well-formed but refers to something that does not exist."""
 
 
+class ScheduleConflictError(Exception):
+    """These users already have a live game (joined, waiting or pending) at that time."""
+
+    def __init__(self, user_ids: list[int]) -> None:
+        super().__init__(user_ids)
+        self.user_ids = user_ids
+
+
 class GameService:
     def __init__(
         self,
@@ -27,11 +37,13 @@ class GameService:
         games: GameRepository,
         sports: SportRepository,
         venues: VenueRepository,
+        schedules: ScheduleRepository,
     ) -> None:
         self._session = session
         self._games = games
         self._sports = sports
         self._venues = venues
+        self._schedules = schedules
 
     async def create(self, host: User, data: GameCreate) -> Game:
         sport = (await self._sports.get_by_codes({data.sport})).get(data.sport)
@@ -68,6 +80,17 @@ class GameService:
             game.location_lng = data.location.lng
             game.location_note = data.location.note
             game.area = data.location.area
+
+        # The host plays too, so they cannot host two games at the same time or host
+        # one while signed up for another.
+        await self._schedules.lock([host.id])
+        if await self._schedules.busy_user_ids([host.id], data.starts_at, data.ends_at):
+            raise ScheduleConflictError([host.id])
+        # Posted less than 24 hours ahead: the host knows how many are coming, so the
+        # minimum-players check does not apply.
+        now = datetime.now(UTC)
+        if data.starts_at - now < MIN_PLAYERS_CHECK_BEFORE:
+            game.min_players_checked_at = now
 
         self._games.add(game)
         await self._session.flush()

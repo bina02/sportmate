@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     # How seats are reserved; see app/domain/capacity.py.
     capacity_guard: Literal["conditional_update"] = "conditional_update"
 
+    # How often the background worker looks for due jobs (app/worker.py).
+    worker_interval_seconds: float = 60
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
