@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
+import { CheckInPanel } from "./CheckInPanel";
 import { participationErrorMessage } from "../api/errors";
 import { useAuth } from "../hooks/useAuth";
 import { MAX_COMPANIONS, useParticipation } from "../hooks/useParticipation";
@@ -93,6 +94,8 @@ export function ParticipationPanel({ game }: { game: GameDetail }) {
       ) : (
         <p className="muted">この試合は受付を終了しました。</p>
       )}
+
+      <CheckInPanel game={game} seated={me?.status === "JOINED"} />
 
       <h3>参加者({roster.joined.length}人)</h3>
       <ul className="members">

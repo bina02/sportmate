@@ -137,6 +137,16 @@ class GameRepository:
         stmt = _with_relations(stmt.order_by(Game.starts_at, Game.id).limit(limit).offset(offset))
         return (await self._session.scalars(stmt)).all()
 
+    async def finish(self, game_id: int) -> bool:
+        """Mark a game that took place as FINISHED. False if it no longer was live."""
+        result = await self._session.execute(
+            update(Game)
+            .where(Game.id == game_id, Game.status.in_(LIVE_GAME_STATUSES))
+            .values(status=GameStatus.FINISHED, version=Game.version + 1)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
     async def confirm_if_full(self, game_id: int) -> bool:
         """OPEN -> CONFIRMED once every seat is taken. True if this call confirmed it."""
         result = await self._session.execute(

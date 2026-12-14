@@ -1,9 +1,11 @@
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.enums import FriendshipState
+from app.domain.enums import Attendance, FriendshipState
 from app.models import Sport, User, UserSport
+from app.repositories.attendance_repository import AttendanceRepository
 from app.repositories.block_repository import BlockRepository
 from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.sport_repository import SportRepository
@@ -21,6 +23,14 @@ class UnknownSportError(Exception):
         self.codes = codes
 
 
+@dataclass(frozen=True)
+class Profile:
+    user: User
+    friendship: FriendshipState
+    # Games per final result; results that never occurred are absent.
+    attendance: dict[Attendance, int]
+
+
 class UserService:
     def __init__(
         self,
@@ -29,15 +39,17 @@ class UserService:
         sports: SportRepository,
         friendships: FriendshipRepository,
         blocks: BlockRepository,
+        attendance: AttendanceRepository,
     ) -> None:
         self._session = session
         self._users = users
         self._sports = sports
         self._friendships = friendships
         self._blocks = blocks
+        self._attendance = attendance
 
-    async def profile_for(self, viewer: User, user_id: int) -> tuple[User, FriendshipState]:
-        """Another user's profile and how the viewer stands with them.
+    async def profile_for(self, viewer: User, user_id: int) -> "Profile":
+        """A user's profile, their attendance record and how the viewer stands with them.
 
         A block in either direction hides the profile, with the same answer as for an
         account that does not exist.
@@ -45,7 +57,11 @@ class UserService:
         user = await self._users.get(user_id)
         if user is None or await self._blocks.exists_between(viewer.id, user_id):
             raise UserNotFoundError(user_id)
-        return user, await self._friendships.state(viewer.id, user_id)
+        return Profile(
+            user=user,
+            friendship=await self._friendships.state(viewer.id, user_id),
+            attendance=await self._attendance.counts(user_id),
+        )
 
     async def search(self, viewer: User, nickname: str, limit: int) -> Sequence[User]:
         return await self._users.search_by_nickname(nickname, viewer.id, limit)

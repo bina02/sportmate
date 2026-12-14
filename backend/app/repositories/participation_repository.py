@@ -34,6 +34,14 @@ class ParticipationRepository:
         rows = (await self._session.scalars(stmt)).all()
         return {row.user_id: row for row in rows}
 
+    async def get_for_user(self, game_id: int, user_id: int) -> Participation | None:
+        stmt = (
+            select(Participation)
+            .where(Participation.game_id == game_id, Participation.user_id == user_id)
+            .execution_options(populate_existing=True)
+        )
+        return await self._session.scalar(stmt)
+
     async def lock(self, participation_id: int) -> Participation | None:
         stmt = (
             select(Participation)
@@ -52,6 +60,20 @@ class ParticipationRepository:
                 Participation.game_id == game_id,
                 Participation.group_id == group_id,
                 Participation.status == status,
+            )
+            .order_by(Participation.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return (await self._session.scalars(stmt)).all()
+
+    async def lock_joined(self, game_id: int) -> Sequence[Participation]:
+        """Everyone holding a seat in the game, locked."""
+        stmt = (
+            select(Participation)
+            .where(
+                Participation.game_id == game_id,
+                Participation.status == ParticipationStatus.JOINED,
             )
             .order_by(Participation.id)
             .with_for_update()

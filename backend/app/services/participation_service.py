@@ -6,9 +6,17 @@ from uuid import UUID, uuid4
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.attendance import BLOCK_WAIVER_LIMIT, BLOCK_WAIVER_PERIOD, LATE_CANCEL_WITHIN
 from app.domain.capacity import CapacityGuard
-from app.domain.enums import GameStatus, JoinPolicy, ParticipationStatus, SeatOfferStatus
+from app.domain.enums import (
+    Attendance,
+    GameStatus,
+    JoinPolicy,
+    ParticipationStatus,
+    SeatOfferStatus,
+)
 from app.models import Game, Participation, User
+from app.repositories.attendance_repository import AttendanceRepository
 from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.game_repository import GameRepository
 from app.repositories.notification_repository import NotificationRepository
@@ -129,6 +137,7 @@ class ParticipationService:
         schedules: ScheduleRepository,
         offers: SeatOfferRepository,
         notifications: NotificationRepository,
+        attendance: AttendanceRepository,
         guard: CapacityGuard,
     ) -> None:
         self._session = session
@@ -138,6 +147,7 @@ class ParticipationService:
         self._schedules = schedules
         self._offers = offers
         self._notifications = notifications
+        self._attendance = attendance
         self._guard = guard
         self._handover = SeatHandover(games, participations, offers, notifications, guard)
 
@@ -211,7 +221,8 @@ class ParticipationService:
         """Leave the game, the waitlist, a held seat or a pending request.
 
         Companions stay in. A seat given up here goes to the waitlist in the same
-        transaction; see `SeatHandover`.
+        transaction; see `SeatHandover`. Giving up a seat within three hours of the
+        start is recorded as a late cancellation.
         """
         game = await self._games.get(game_id)
         if game is None:
@@ -229,6 +240,7 @@ class ParticipationService:
         freed = 0
         if row.status == ParticipationStatus.JOINED:
             freed = 1
+            await self._record_late_cancel(game, row)
         elif row.status == ParticipationStatus.WAITLISTED:
             offer = await self._offers.lock_open(row.id)
             if offer is not None:
@@ -337,6 +349,20 @@ class ParticipationService:
         members = await self._participations.lock_group(game_id, row.group_id, row.status)
         return game, members
 
+    async def _record_late_cancel(self, game: Game, row: Participation) -> None:
+        now = datetime.now(UTC)
+        if game.starts_at - now > LATE_CANCEL_WITHIN:
+            return
+        # A player who was here first may leave without a record when someone they
+        # blocked is seated afterwards. Limited, so it is not a way around the rule.
+        if await self._attendance.blocked_user_seated_after(row.user_id, game.id) and (
+            await self._attendance.block_waivers_since(row.user_id, now - BLOCK_WAIVER_PERIOD)
+            < BLOCK_WAIVER_LIMIT
+        ):
+            row.late_cancel_waived = True
+        else:
+            row.attendance = Attendance.LATE_CANCEL
+
     async def _after_seats_taken(self, game_id: int, seated_user_ids: Sequence[int]) -> None:
         await self._session.flush()
         await warn_blockers(self._participations, self._notifications, game_id, seated_user_ids)
@@ -364,6 +390,9 @@ class ParticipationService:
         # Placeholder until the seat decision below, in the same transaction.
         row.status = ParticipationStatus.PENDING
         row.waitlist_no = None
+        # Coming back wipes the late cancellation: the player is in the game again and
+        # is judged on whether they show up.
+        row.attendance = None
         return row
 
     @staticmethod

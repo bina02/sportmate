@@ -34,7 +34,10 @@ export type PublicProfile = {
 export type FriendshipState = "NONE" | "REQUEST_SENT" | "REQUEST_RECEIVED" | "FRIENDS";
 
 /** Another player's profile as the signed-in viewer sees it. */
-export type UserProfile = PublicProfile & { friendship: FriendshipState };
+export type UserProfile = PublicProfile & {
+  friendship: FriendshipState;
+  attendance: { attended: number; no_show: number; late_cancel: number; attendance_rate: number | null };
+};
 
 export type MyProfile = PublicProfile & { email: string; birth_date: string };
 
@@ -117,6 +120,30 @@ export type GameCreate = {
 export type ParticipationStatus = "PENDING" | "JOINED" | "WAITLISTED" | "REJECTED" | "CANCELLED";
 
 export type Member = { id: number; nickname: string; avatar_url: string | null };
+
+export type Attendance = "ATTENDED" | "NO_SHOW" | "LATE_CANCEL" | "VOID";
+export type LeaveReason = "INJURY" | "PERSONAL";
+export type CheckIn = { checked_in_at: string; method: "GPS" | "QR" | "PEER" };
+export type CheckInCode = { code: string; expires_at: string };
+
+export type PlayerAttendance = {
+  user: Member;
+  checked_in: boolean;
+  left_early: boolean;
+  /** Final result; null until it is decided */
+  attendance: Attendance | null;
+  /** What the viewer said about this player: true vouched, false disputed */
+  my_answer: boolean | null;
+  can_answer: boolean;
+};
+
+export type AttendanceSheet = {
+  check_in_opens_at: string;
+  check_in_closes_at: string;
+  review_closes_at: string;
+  me: PlayerAttendance;
+  players: PlayerAttendance[];
+};
 
 export type FriendRequests = { incoming: Member[]; outgoing: Member[] };
 

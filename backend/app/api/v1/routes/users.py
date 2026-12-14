@@ -53,12 +53,12 @@ async def list_my_friends(user: CurrentUserDep, service: UserServiceDep) -> list
 
 @router.get("/{user_id}", response_model=UserProfile)
 async def read_user(user_id: int, viewer: CurrentUserDep, service: UserServiceDep) -> UserProfile:
-    """Another player's profile. Only signed-in users can see profiles.
+    """A player's profile with their attendance record. Signed-in users only.
 
     404 when either of the two has blocked the other.
     """
     try:
-        user, friendship = await service.profile_for(viewer, user_id)
+        profile = await service.profile_for(viewer, user_id)
     except UserNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found") from None
-    return UserProfile.build(user, friendship)
+    return UserProfile.build(profile.user, profile.friendship, profile.attendance)

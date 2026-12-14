@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.routes import (
+    attendance,
     auth,
     friends,
     games,
@@ -20,3 +21,4 @@ api_router.include_router(reference.router)
 api_router.include_router(venues.router)
 api_router.include_router(games.router)
 api_router.include_router(participations.router)
+api_router.include_router(attendance.router)
