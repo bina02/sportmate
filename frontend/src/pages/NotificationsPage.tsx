@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { Loading, Screen } from "../components/layout/Screen";
 import { useNotifications } from "../hooks/useNotifications";
 import { describeNotification } from "../notificationText";
 import { formatTime } from "../time";
@@ -6,36 +7,43 @@ import { formatTime } from "../time";
 export function NotificationsPage() {
   const n = useNotifications();
   const items = n.list.data ?? [];
+  const anyUnread = items.some((item) => !item.read_at);
 
   return (
-    <section className="card">
-      <div className="roster">
-        <h2>お知らせ</h2>
-        {items.some((item) => !item.read_at) && (
-          <button className="link" onClick={n.markAllRead}>
-            すべて既読にする
+    <Screen
+      title="お知らせ"
+      back
+      actions={
+        anyUnread && (
+          <button className="text-btn" onClick={n.markAllRead}>
+            すべて既読
           </button>
-        )}
-      </div>
-      {n.list.isPending && <p>読み込み中…</p>}
-      {n.list.data?.length === 0 && <p className="muted">お知らせはまだありません。</p>}
-      <ul className="notifications">
+        )
+      }
+    >
+      {n.list.isPending && <Loading />}
+      {n.list.data?.length === 0 && <p className="empty">お知らせはまだありません。</p>}
+      <ul className="list">
         {items.map((item) => {
           const { text, to } = describeNotification(item);
+          const read = () => !item.read_at && n.markRead(item.id);
           const body = (
             <>
-              <span>{text}</span>
-              <small>{formatTime(item.created_at)}</small>
+              <span className={item.read_at ? "dot read" : "dot"} aria-hidden="true" />
+              <span className="grow stack tight">
+                <span className={item.read_at ? "muted-text" : "strong-text"}>{text}</span>
+                <span className="muted small">{formatTime(item.created_at)}</span>
+              </span>
             </>
           );
           return (
-            <li key={item.id} className={item.read_at ? undefined : "unread-item"}>
+            <li key={item.id}>
               {to ? (
-                <Link to={to} onClick={() => !item.read_at && n.markRead(item.id)}>
+                <Link to={to} onClick={read} className="list-row notice">
                   {body}
                 </Link>
               ) : (
-                <button className="link" onClick={() => !item.read_at && n.markRead(item.id)}>
+                <button onClick={read} className="list-row notice plain-button">
                   {body}
                 </button>
               )}
@@ -43,6 +51,6 @@ export function NotificationsPage() {
           );
         })}
       </ul>
-    </section>
+    </Screen>
   );
 }

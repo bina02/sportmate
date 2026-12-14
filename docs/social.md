@@ -61,3 +61,14 @@ stay clear of the other, and the blocked person is never shown anything.
 
 A block is one row in `blocks` and has a direction: the effects in the game list, the
 warning and the notification apply to the person who blocked only.
+
+## Web app
+
+- `/friends`: search by nickname, answer incoming requests (承認 / 拒否), open a DM with
+  a friend, see sent requests and undo blocks. A link leads to the home list filtered
+  to games friends host or play in (`/?friends=1`).
+- `/users/:id`: another player's attendance record and, depending on the friendship,
+  a button to send a request, answer one or open a DM. Blocking asks for confirmation
+  in a sheet first.
+- `/profile` shows the player's own record as others see it; `/profile/edit` changes
+  nickname, bio, student status, area and sport levels.

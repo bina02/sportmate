@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
+import { isMinorStudent } from "../components/AttendanceCard";
+import { GameTabs } from "../components/game/GameTabs";
+import { Loading, Screen } from "../components/layout/Screen";
+import { Avatar } from "../components/ui/Avatar";
+import { Icon } from "../components/ui/Icon";
 import { useAuth } from "../hooks/useAuth";
 import { useChat } from "../hooks/useChat";
 import { STUDENT_TYPE_LABELS } from "../labels";
@@ -9,19 +14,34 @@ import type { Message } from "../types/api";
 /** A DM (`/messages/:conversationId`) or a game's chat (`/games/:gameId/chat`). */
 export function ChatPage() {
   const params = useParams();
+  const gameId = params.gameId ? Number(params.gameId) : undefined;
   const { user } = useAuth();
   const chat = useChat({
     conversationId: params.conversationId ? Number(params.conversationId) : undefined,
-    gameId: params.gameId ? Number(params.gameId) : undefined,
+    gameId,
   });
   const [draft, setDraft] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
   const count = chat.messages.length;
-  useEffect(() => bottom.current?.scrollIntoView({ block: "end" }), [count]);
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: "end" });
+  }, [count]);
 
-  if (chat.notAllowed) return <p>このチャットは表示できません。</p>;
   const c = chat.conversation;
   const other = c?.other;
+  const tabs = gameId !== undefined ? <GameTabs gameId={gameId} active="chat" /> : undefined;
+
+  if (chat.notAllowed) {
+    return (
+      <Screen title={gameId !== undefined ? "試合チャット" : "メッセージ"} back below={tabs}>
+        <p className="empty">
+          {gameId !== undefined
+            ? "試合チャットは参加が確定した人だけが見られます。"
+            : "このメッセージは表示できません。"}
+        </p>
+      </Screen>
+    );
+  }
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -30,61 +50,80 @@ export function ChatPage() {
     chat.send(body, { onSuccess: () => setDraft("") });
   };
 
+  const footer =
+    c && !c.can_send ? (
+      <p className="muted center">
+        {c.type === "GAME" ? "試合が終わったため、閲覧のみできます。" : "友達ではないため、メッセージを送れません。"}
+      </p>
+    ) : (
+      <form className="composer" onSubmit={submit}>
+        <input
+          className="input"
+          aria-label="メッセージ"
+          placeholder="メッセージを入力"
+          maxLength={2000}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <button className="send-btn" aria-label="送信" disabled={chat.sending || !draft.trim()}>
+          <Icon name="send" size={20} />
+        </button>
+      </form>
+    );
+
+  const title = other ? (
+    <Link to={`/users/${other.id}`} className="plain-link row">
+      <Avatar person={other} size="sm" />
+      <span className="ellipsis">{other.nickname}</span>
+    </Link>
+  ) : (
+    (c?.title ?? "チャット")
+  );
+
   return (
-    <section className="card chat">
-      <h2>
-        {c?.title ?? "チャット"}
-        {other && (other.student_type === "JUNIOR_HIGH" || other.student_type === "HIGH_SCHOOL") && (
-          <span className="badge">{STUDENT_TYPE_LABELS[other.student_type]}</span>
-        )}
-      </h2>
-      {c?.game_id && <Link to={`/games/${c.game_id}`}>試合のページへ</Link>}
-      {chat.loading && <p>読み込み中…</p>}
+    <Screen title={title} back below={tabs} footer={footer} bodyClassName="soft chat-body">
+      {other && isMinorStudent(other.student_type) && (
+        <p className="alert info small">
+          {other.nickname}さんは{STUDENT_TYPE_LABELS[other.student_type]}
+          です。DMは友達同士でのみ送れます。困ったことがあれば、プロフィールからブロックできます。
+        </p>
+      )}
+      {c?.type === "GAME" && <p className="muted small center">参加が確定した人だけが見られるチャットです。</p>}
+      {chat.loading && <Loading />}
+      {!chat.loading && count === 0 && <p className="empty">最初のメッセージを送ってみましょう。</p>}
 
       <ol className="messages">
-        {chat.messages.map((m) => (
-          <Bubble key={m.id} message={m} mine={m.sender.id === user?.id} />
+        {chat.messages.map((m, i) => (
+          <Bubble
+            key={m.id}
+            message={m}
+            mine={m.sender.id === user?.id}
+            showName={c?.type === "GAME" && chat.messages[i - 1]?.sender.id !== m.sender.id}
+          />
         ))}
       </ol>
+      {chat.sendFailed && <p className="alert error">送信できませんでした。</p>}
       <div ref={bottom} />
-
-      {c && !c.can_send ? (
-        <p className="muted">
-          {c.type === "GAME" ? "このチャットは終了しました(閲覧のみ)。" : "フレンドではないため、メッセージを送れません。"}
-        </p>
-      ) : (
-        <form className="composer" onSubmit={submit}>
-          <input
-            aria-label="メッセージ"
-            placeholder="メッセージを入力"
-            maxLength={2000}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <button className="primary" disabled={chat.sending || !draft.trim()}>
-            送信
-          </button>
-        </form>
-      )}
-      {chat.sendFailed && <p className="error">送信できませんでした。</p>}
-    </section>
+    </Screen>
   );
 }
 
-function Bubble({ message, mine }: { message: Message; mine: boolean }) {
+function Bubble({ message, mine, showName }: { message: Message; mine: boolean; showName: boolean }) {
   // Messages from someone the viewer blocked stay folded until tapped.
   const [unfolded, setUnfolded] = useState(false);
   return (
     <li className={mine ? "mine" : undefined}>
-      {!mine && <small>{message.sender.nickname}</small>}
-      {message.sender_blocked && !unfolded ? (
-        <button className="link" onClick={() => setUnfolded(true)}>
-          ブロックしたユーザーのメッセージ(タップで表示)
-        </button>
-      ) : (
-        <p>{message.body}</p>
-      )}
-      <small>{formatTime(message.created_at)}</small>
+      {!mine && showName && <span className="sender">{message.sender.nickname}</span>}
+      <div className="bubble-row">
+        {message.sender_blocked && !unfolded ? (
+          <button className="bubble folded" onClick={() => setUnfolded(true)}>
+            ブロックしたユーザーのメッセージ(タップで表示)
+          </button>
+        ) : (
+          <p className="bubble pre">{message.body}</p>
+        )}
+        <time className="sent-at">{formatTime(message.created_at)}</time>
+      </div>
     </li>
   );
 }
