@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Sport, User, UserSport
+from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.sport_repository import SportRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.user import ProfileUpdate, UserSportItem
@@ -20,17 +21,25 @@ class UnknownSportError(Exception):
 
 class UserService:
     def __init__(
-        self, session: AsyncSession, users: UserRepository, sports: SportRepository
+        self,
+        session: AsyncSession,
+        users: UserRepository,
+        sports: SportRepository,
+        friendships: FriendshipRepository,
     ) -> None:
         self._session = session
         self._users = users
         self._sports = sports
+        self._friendships = friendships
 
     async def get(self, user_id: int) -> User:
         user = await self._users.get(user_id)
         if user is None:
             raise UserNotFoundError(user_id)
         return user
+
+    async def list_friends(self, user: User) -> Sequence[User]:
+        return await self._friendships.list_friends(user.id)
 
     async def list_sports(self) -> Sequence[Sport]:
         return await self._sports.list()

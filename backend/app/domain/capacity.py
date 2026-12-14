@@ -1,8 +1,16 @@
 """Seat reservation strategy.
 
 `ParticipationService` asks a `CapacityGuard` to reserve seats and never knows which
-implementation it got. Implementations (row lock, conditional UPDATE, Redis counter)
-are added alongside the participation feature and selected through settings.
+implementation it got. The implementation is chosen by the `CAPACITY_GUARD` setting
+(see `app/repositories/capacity_guard.py`), so strategies can be swapped and compared
+under load without touching the participation rules.
+
+Contract for every implementation:
+
+- `try_reserve` takes all `seats` or none (a group joins together or not at all).
+- It runs inside the caller's transaction, so a rollback gives the seats back.
+- `games.current_count <= games.capacity` is also a CHECK constraint, so a buggy
+  strategy fails loudly instead of overbooking.
 """
 
 from typing import Protocol
@@ -10,7 +18,7 @@ from typing import Protocol
 
 class CapacityGuard(Protocol):
     async def try_reserve(self, game_id: int, seats: int) -> bool:
-        """Atomically take `seats` seats. Returns False when the game is full."""
+        """Atomically take `seats` seats. Returns False when fewer are left."""
         ...
 
     async def release(self, game_id: int, seats: int) -> None:

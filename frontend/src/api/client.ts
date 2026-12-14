@@ -51,6 +51,7 @@ async function request<T>(method: string, path: string, options: { params?: Para
 }
 
 export const apiGet = <T>(path: string, params?: Params) => request<T>("GET", path, { params });
-export const apiPost = <T>(path: string, body: unknown) => request<T>("POST", path, { body });
+export const apiPost = <T>(path: string, body?: unknown) => request<T>("POST", path, { body });
 export const apiPatch = <T>(path: string, body: unknown) => request<T>("PATCH", path, { body });
 export const apiPut = <T>(path: string, body: unknown) => request<T>("PUT", path, { body });
+export const apiDelete = <T = void>(path: string) => request<T>("DELETE", path);

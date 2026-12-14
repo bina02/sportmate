@@ -1,4 +1,5 @@
 import { Link, useLocation, useParams } from "react-router";
+import { ParticipationPanel } from "../components/ParticipationPanel";
 import { SeatCount } from "../components/SeatCount";
 import { useGameDetail } from "../hooks/useGameDetail";
 import { BOOKING_STATUS_LABELS, GAME_STATUS_LABELS, JOIN_POLICY_LABELS, SKILL_LEVEL_LABELS } from "../labels";
@@ -82,6 +83,8 @@ export function GameDetailPage() {
           <p className="notes">{game.notes}</p>
         </>
       )}
+
+      <ParticipationPanel game={game} />
 
       <p>
         <Link to="/">← 試合一覧へ</Link>

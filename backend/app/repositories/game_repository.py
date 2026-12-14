@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
@@ -54,3 +54,30 @@ class GameRepository:
             stmt = stmt.where(Game.current_count < Game.capacity)
         stmt = _with_relations(stmt.order_by(Game.starts_at, Game.id).limit(limit).offset(offset))
         return (await self._session.scalars(stmt)).all()
+
+    async def confirm_if_full(self, game_id: int) -> bool:
+        """OPEN -> CONFIRMED once every seat is taken. True if this call confirmed it."""
+        result = await self._session.execute(
+            update(Game)
+            .where(
+                Game.id == game_id,
+                Game.status == GameStatus.OPEN,
+                Game.current_count >= Game.capacity,
+            )
+            .values(status=GameStatus.CONFIRMED, version=Game.version + 1)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
+    async def reopen_if_not_full(self, game_id: int) -> None:
+        """CONFIRMED -> OPEN when a seat frees up again."""
+        await self._session.execute(
+            update(Game)
+            .where(
+                Game.id == game_id,
+                Game.status == GameStatus.CONFIRMED,
+                Game.current_count < Game.capacity,
+            )
+            .values(status=GameStatus.OPEN, version=Game.version + 1)
+            .execution_options(synchronize_session=False)
+        )

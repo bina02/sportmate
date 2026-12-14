@@ -1,4 +1,4 @@
-import type { BookingStatus, GameStatus, JoinPolicy, SkillLevel, StudentType } from "./types/api";
+import type { BookingStatus, GameStatus, JoinPolicy, ParticipationStatus, SkillLevel, StudentType } from "./types/api";
 
 export const STUDENT_TYPE_LABELS: Record<StudentType, string> = {
   NONE: "学生ではない",
@@ -28,4 +28,12 @@ export const JOIN_POLICY_LABELS: Record<JoinPolicy, string> = {
 export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
   BOOKED: "予約済み",
   NOT_NEEDED: "予約不要",
+};
+
+export const PARTICIPATION_STATUS_LABELS: Record<ParticipationStatus, string> = {
+  JOINED: "参加中",
+  WAITLISTED: "キャンセル待ち",
+  PENDING: "承認待ち",
+  REJECTED: "見送り",
+  CANCELLED: "キャンセル済み",
 };

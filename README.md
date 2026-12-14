@@ -89,4 +89,5 @@ upserts by venue name, so it is safe to run again after editing the file.
 
 See [docs/database.md](docs/database.md) for the schema and
 [docs/auth.md](docs/auth.md) for sign-up, login and profiles, and
-[docs/games.md](docs/games.md) for posting and finding games.
+[docs/games.md](docs/games.md) for posting and finding games, and
+[docs/participation.md](docs/participation.md) for joining, leaving and host approval.
