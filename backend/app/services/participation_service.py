@@ -16,7 +16,7 @@ from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.schedule_repository import ScheduleRepository
 from app.repositories.seat_offer_repository import SeatOfferRepository
 from app.services.game_service import GameNotFoundError, ScheduleConflictError
-from app.services.waitlist_service import SeatHandover, game_confirmed
+from app.services.waitlist_service import SeatHandover, game_confirmed, warn_blockers
 
 MAX_COMPANIONS = 3
 
@@ -194,7 +194,7 @@ class ParticipationService:
             game_id, len(rows)
         ):
             self._set_status(rows, ParticipationStatus.JOINED)
-            await self._after_seats_taken(game_id)
+            await self._after_seats_taken(game_id, member_ids)
         else:
             # No seat: either the game is full, or it was cancelled since we read it.
             await self._open_game(game_id)
@@ -258,6 +258,8 @@ class ParticipationService:
         offer.status = SeatOfferStatus.ACCEPTED
         row.status = ParticipationStatus.JOINED
         row.waitlist_no = None
+        await self._session.flush()
+        await warn_blockers(self._participations, self._notifications, game_id, [user.id])
         await self._session.commit()
 
     async def approve(self, game_id: int, participation_id: int, host: User) -> None:
@@ -267,7 +269,7 @@ class ParticipationService:
             await self._open_game(game_id)  # cancelled meanwhile -> GameClosedError
             raise GameFullError(game_id)
         self._set_status(members, ParticipationStatus.JOINED)
-        await self._after_seats_taken(game_id)
+        await self._after_seats_taken(game_id, [row.user_id for row in members])
         await self._session.commit()
 
     async def reject(self, game_id: int, participation_id: int, host: User) -> None:
@@ -335,8 +337,9 @@ class ParticipationService:
         members = await self._participations.lock_group(game_id, row.group_id, row.status)
         return game, members
 
-    async def _after_seats_taken(self, game_id: int) -> None:
+    async def _after_seats_taken(self, game_id: int, seated_user_ids: Sequence[int]) -> None:
         await self._session.flush()
+        await warn_blockers(self._participations, self._notifications, game_id, seated_user_ids)
         if await self._games.confirm_if_full(game_id):
             # No seat left to approve them into.
             await self._participations.reject_pending(game_id)

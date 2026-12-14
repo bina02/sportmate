@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { SeatCount } from "../components/SeatCount";
+import { useAuth } from "../hooks/useAuth";
 import { useGameSearch } from "../hooks/useGameSearch";
 import { useReferenceData } from "../hooks/useReferenceData";
 import { SKILL_LEVEL_LABELS } from "../labels";
@@ -8,6 +9,7 @@ import { formatGameTime, todayInOkinawa } from "../time";
 export function GameList() {
   const { sports, areas } = useReferenceData();
   const { filters, update, games } = useGameSearch();
+  const { user } = useAuth();
 
   return (
     <>
@@ -41,6 +43,12 @@ export function GameList() {
           <input type="checkbox" checked={filters.hasSeats} onChange={(e) => update({ hasSeats: e.target.checked })} />
           空きあり
         </label>
+        {user && (
+          <label className="check">
+            <input type="checkbox" checked={filters.friends} onChange={(e) => update({ friends: e.target.checked })} />
+            フレンドの試合
+          </label>
+        )}
       </div>
 
       <h2>試合一覧 {games.data ? `(${games.data.length})` : ""}</h2>

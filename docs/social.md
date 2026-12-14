@@ -1,0 +1,63 @@
+# Friends and blocks
+
+## Endpoints
+
+All require a bearer token.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/friends` | Accepted friends |
+| DELETE | `/api/v1/friends/{user_id}` | End a friendship. `204` |
+| GET | `/api/v1/friends/requests` | `incoming` (waiting for your answer) and `outgoing` |
+| POST | `/api/v1/friends/requests` | Ask `{ "user_id": 12 }` to be friends. `201` with `state` |
+| POST | `/api/v1/friends/requests/{user_id}/accept` | Accept the request that user sent you. `204` |
+| DELETE | `/api/v1/friends/requests/{user_id}` | Decline their request, or withdraw yours. `204` |
+| GET | `/api/v1/blocks` | Users you have blocked |
+| PUT | `/api/v1/blocks/{user_id}` | Block. Idempotent, `204` |
+| DELETE | `/api/v1/blocks/{user_id}` | Unblock. `204` |
+| GET | `/api/v1/users?nickname=` | Find players by part of their nickname |
+| GET | `/api/v1/users/{id}` | Profile, with `friendship`: `NONE`, `REQUEST_SENT`, `REQUEST_RECEIVED` or `FRIENDS` |
+| GET | `/api/v1/games?friends=true` | Upcoming games a friend hosts or has joined |
+
+## Friend requests
+
+A friendship is one row in `friendships`, from the user who asked to the user who was
+asked. It is `PENDING` until the other side accepts, then `ACCEPTED` and mutual. Only
+accepted friends can be brought along when applying for a game
+([participation.md](participation.md)).
+
+| Rule | Response |
+| --- | --- |
+| The other user has already asked you | `201`, `state: FRIENDS`. Two crossing requests make a friendship; nobody has to answer |
+| You have already asked, or you are already friends | 409 |
+| Unknown user, or a block exists in either direction | 404 |
+| Request to yourself | 422 |
+| Accepting a request you sent yourself, or one that does not exist | 404 |
+
+- **Declining is silent.** The row is deleted and the sender is not told. They may ask
+  again.
+- **Notifications.** The receiver gets `FRIEND_REQUEST`, the sender gets
+  `FRIEND_ACCEPTED`. Each is queued at most once per pair and day, so asking again
+  after a decline does not notify a second time the same day.
+- **Concurrency.** Every change between two users first locks both `users` rows in id
+  order. Two requests crossing at the same moment therefore run one after the other
+  and end as exactly one accepted friendship, and a request cannot slip past a block
+  that is being written.
+
+## Blocks
+
+Okinawa is small, and two people who do not get along will keep meeting at games. A
+block therefore does not keep anyone out of a game. It helps the person who blocked
+stay clear of the other, and the blocked person is never shown anything.
+
+| Effect | Detail |
+| --- | --- |
+| Friendship ends | The friendship or pending request between the two is deleted. Unblocking does not bring it back |
+| No requests | Neither can send the other a friend request (404) |
+| Profiles hidden | `GET /users/{id}` answers 404 for both, the same as for an unknown account. Neither appears in the other's search |
+| Game list | Games hosted by someone you blocked are left out of your list. The game page itself still opens |
+| Warning on the game page | `blocked_user_joined: true` when someone you blocked holds a seat. The app asks once more before you apply |
+| Notification | If you are already in a game and someone you blocked is seated later, you get `BLOCKED_USER_JOINED`, once per game and person |
+
+A block is one row in `blocks` and has a direction: the effects in the game list, the
+warning and the notification apply to the person who blocked only.

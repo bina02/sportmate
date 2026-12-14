@@ -9,6 +9,8 @@ from sqlalchemy.orm import joinedload
 from app.domain.enums import CancelReason, GameStatus, JoinPolicy, ParticipationStatus
 from app.models import Game, Participation, Sport, User
 from app.models.game import LIVE_GAME_STATUSES
+from app.repositories.block_repository import blocked_ids
+from app.repositories.friendship_repository import friend_ids
 
 # First key of the advisory lock that guards a game's seats; the second is the game id.
 _SEAT_LOCK_CLASS = 1
@@ -22,6 +24,10 @@ class GameFilters:
     area: str | None = None
     statuses: tuple[GameStatus, ...] = LIVE_GAME_STATUSES
     only_with_seats: bool = False
+    # The signed-in viewer: games hosted by users they blocked are left out.
+    viewer_id: int | None = None
+    # Only games a friend of the viewer hosts or has joined.
+    only_with_friends: bool = False
 
 
 def _with_relations(stmt: Select[tuple[Game]]) -> Select[tuple[Game]]:
@@ -113,6 +119,21 @@ class GameRepository:
             stmt = stmt.where(Game.area == filters.area)
         if filters.only_with_seats:
             stmt = stmt.where(Game.current_count < Game.capacity)
+        if filters.viewer_id is not None:
+            stmt = stmt.where(Game.host_id.not_in(blocked_ids(filters.viewer_id)))
+            if filters.only_with_friends:
+                friends = select(friend_ids(filters.viewer_id).subquery().c.id)
+                friend_joined = (
+                    select(Participation.id)
+                    .where(
+                        Participation.game_id == Game.id,
+                        Participation.status == ParticipationStatus.JOINED,
+                        Participation.user_id.in_(friends),
+                    )
+                    .exists()
+                )
+                # The host holds a JOINED row too, so this covers games friends host.
+                stmt = stmt.where(friend_joined)
         stmt = _with_relations(stmt.order_by(Game.starts_at, Game.id).limit(limit).offset(offset))
         return (await self._session.scalars(stmt)).all()
 

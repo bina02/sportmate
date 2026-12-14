@@ -2,7 +2,9 @@ from collections.abc import Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.enums import FriendshipState
 from app.models import Sport, User, UserSport
+from app.repositories.block_repository import BlockRepository
 from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.sport_repository import SportRepository
 from app.repositories.user_repository import UserRepository
@@ -26,17 +28,27 @@ class UserService:
         users: UserRepository,
         sports: SportRepository,
         friendships: FriendshipRepository,
+        blocks: BlockRepository,
     ) -> None:
         self._session = session
         self._users = users
         self._sports = sports
         self._friendships = friendships
+        self._blocks = blocks
 
-    async def get(self, user_id: int) -> User:
+    async def profile_for(self, viewer: User, user_id: int) -> tuple[User, FriendshipState]:
+        """Another user's profile and how the viewer stands with them.
+
+        A block in either direction hides the profile, with the same answer as for an
+        account that does not exist.
+        """
         user = await self._users.get(user_id)
-        if user is None:
+        if user is None or await self._blocks.exists_between(viewer.id, user_id):
             raise UserNotFoundError(user_id)
-        return user
+        return user, await self._friendships.state(viewer.id, user_id)
+
+    async def search(self, viewer: User, nickname: str, limit: int) -> Sequence[User]:
+        return await self._users.search_by_nickname(nickname, viewer.id, limit)
 
     async def list_friends(self, user: User) -> Sequence[User]:
         return await self._friendships.list_friends(user.id)

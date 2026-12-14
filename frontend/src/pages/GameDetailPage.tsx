@@ -23,6 +23,7 @@ export function GameDetailPage() {
       {game.status === "CANCELLED" && game.cancel_reason && (
         <p className="notice">{CANCEL_REASON_MESSAGES[game.cancel_reason]}</p>
       )}
+      {game.blocked_user_joined && <p className="notice">ブロックしたユーザーが参加中です。</p>}
       <p className="muted">
         {game.sport.name} · <span className={`badge ${game.status.toLowerCase()}`}>{GAME_STATUS_LABELS[game.status]}</span>
       </p>

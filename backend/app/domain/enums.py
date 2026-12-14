@@ -91,3 +91,16 @@ class NotificationKind(StrEnum):
     SEAT_OFFER_EXPIRED = "SEAT_OFFER_EXPIRED"
     # To the host of an approval game: a seat is free and people are waiting.
     WAITLIST_SEAT_FREE = "WAITLIST_SEAT_FREE"
+    FRIEND_REQUEST = "FRIEND_REQUEST"
+    FRIEND_ACCEPTED = "FRIEND_ACCEPTED"
+    # To a player already in the game: someone they blocked has just been seated.
+    BLOCKED_USER_JOINED = "BLOCKED_USER_JOINED"
+
+
+class FriendshipState(StrEnum):
+    """How the viewer and another user stand, from the viewer's side."""
+
+    NONE = "NONE"
+    REQUEST_SENT = "REQUEST_SENT"
+    REQUEST_RECEIVED = "REQUEST_RECEIVED"
+    FRIENDS = "FRIENDS"

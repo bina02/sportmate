@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.domain.enums import ParticipationStatus, SeatOfferStatus
-from app.models import Participation, SeatOffer, User
+from app.models import Block, Participation, SeatOffer, User
 from app.models.participation import ACTIVE_STATUSES, WAITLIST_NO_SEQ
 
 
@@ -103,6 +103,22 @@ class ParticipationRepository:
             .order_by(Participation.id)
         )
         return list((await self._session.scalars(stmt)).all())
+
+    async def joined_blockers_of(
+        self, game_id: int, user_ids: Collection[int]
+    ) -> list[tuple[int, int]]:
+        """(blocker, blocked) for seated players who have blocked any of `user_ids`."""
+        stmt = (
+            select(Participation.user_id, Block.blocked_id)
+            .join(Block, Block.blocker_id == Participation.user_id)
+            .where(
+                Participation.game_id == game_id,
+                Participation.status == ParticipationStatus.JOINED,
+                Block.blocked_id.in_(user_ids),
+            )
+            .order_by(Participation.user_id, Block.blocked_id)
+        )
+        return [(blocker, blocked) for blocker, blocked in await self._session.execute(stmt)]
 
     async def get_many(self, ids: Collection[int]) -> Sequence[Participation]:
         """These rows with their users."""

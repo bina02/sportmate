@@ -22,9 +22,10 @@ from app.domain.enums import CancelReason, NotificationKind
 class Notification:
     user_id: int
     kind: NotificationKind
-    game_id: int
     # Identifies the event. A provider can use it as an idempotency key.
     dedupe_key: str
+    # The game the notification is about; None for ones between two users.
+    game_id: int | None = None
     data: dict[str, Any] = field(default_factory=dict)
 
 

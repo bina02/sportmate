@@ -1,11 +1,24 @@
-from fastapi import APIRouter, HTTPException, status
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, status
 
 from app.api.deps import CurrentUserDep, UserServiceDep
 from app.schemas.participation import Member
-from app.schemas.user import MyProfile, ProfileUpdate, PublicProfile, UserSportsUpdate
+from app.schemas.user import MyProfile, ProfileUpdate, UserProfile, UserSportsUpdate
 from app.services.user_service import UnknownSportError, UserNotFoundError
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+
+@router.get("", response_model=list[Member])
+async def search_users(
+    user: CurrentUserDep,
+    service: UserServiceDep,
+    nickname: Annotated[str, Query(min_length=1, max_length=50, description="Part of a nickname")],
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+) -> list[Member]:
+    """Find players by nickname, for example to send a friend request."""
+    return [Member.from_user(found) for found in await service.search(user, nickname, limit)]
 
 
 @router.get("/me", response_model=MyProfile)
@@ -38,11 +51,14 @@ async def list_my_friends(user: CurrentUserDep, service: UserServiceDep) -> list
     return [Member.from_user(friend) for friend in await service.list_friends(user)]
 
 
-@router.get("/{user_id}", response_model=PublicProfile)
-async def read_user(user_id: int, _: CurrentUserDep, service: UserServiceDep) -> PublicProfile:
-    """Another player's profile. Only signed-in users can see profiles."""
+@router.get("/{user_id}", response_model=UserProfile)
+async def read_user(user_id: int, viewer: CurrentUserDep, service: UserServiceDep) -> UserProfile:
+    """Another player's profile. Only signed-in users can see profiles.
+
+    404 when either of the two has blocked the other.
+    """
     try:
-        user = await service.get(user_id)
+        user, friendship = await service.profile_for(viewer, user_id)
     except UserNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found") from None
-    return PublicProfile.from_user(user)
+    return UserProfile.build(user, friendship)
