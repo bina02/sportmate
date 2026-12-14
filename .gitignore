@@ -25,3 +25,7 @@ dev-dist/
 .DS_Store
 .idea/
 .vscode/
+
+# Load-test output (the measured summary is kept in docs/)
+backend/loadtest/results/
+dump.rdb

@@ -1,7 +1,7 @@
 from collections.abc import Collection, Sequence
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
@@ -103,6 +103,25 @@ class ParticipationRepository:
             .order_by(Participation.id)
         )
         return list((await self._session.scalars(stmt)).all())
+
+    async def get_many(self, ids: Collection[int]) -> Sequence[Participation]:
+        """These rows with their users."""
+        stmt = (
+            select(Participation)
+            .where(Participation.id.in_(ids))
+            .options(joinedload(Participation.user).lazyload(User.sports))
+            .execution_options(populate_existing=True)
+        )
+        return (await self._session.scalars(stmt)).all()
+
+    async def waitlist_position(self, game_id: int, waitlist_no: int) -> int:
+        """Place in line of a waitlist number: 1 + the groups ahead of it."""
+        ahead = select(func.count(Participation.waitlist_no.distinct())).where(
+            Participation.game_id == game_id,
+            Participation.status == ParticipationStatus.WAITLISTED,
+            Participation.waitlist_no < waitlist_no,
+        )
+        return await self._session.scalar(ahead) + 1
 
     async def next_waitlist_no(self) -> int:
         return await self._session.scalar(WAITLIST_NO_SEQ.next_value())

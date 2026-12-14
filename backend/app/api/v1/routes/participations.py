@@ -81,12 +81,10 @@ async def join_game(
     at an overlapping time; the app offers to apply again without those friends.
     """
     try:
-        ids = await service.join(game_id, user, body.companion_ids)
-        roster = await service.roster(game_id)
+        roster = await service.join(game_id, user, body.companion_ids)
     except (ParticipationError, GameNotFoundError, ScheduleConflictError) as exc:
         raise _http_error(exc) from None
-    rows = {p.id: p for p in roster.participations}
-    return [ParticipationRead.build(rows[pid], roster) for pid in ids]
+    return [ParticipationRead.build(row, roster) for row in roster.participations]
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)

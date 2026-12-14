@@ -13,6 +13,11 @@ export function formatGameTime(startsAt: string, endsAt: string): string {
   return `${dayFormat.format(start)} ${timeFormat.format(start)}〜${timeFormat.format(new Date(endsAt))}`;
 }
 
+/** "19:15" */
+export function formatTime(instant: string): string {
+  return timeFormat.format(new Date(instant));
+}
+
 /** Today's date in Okinawa as YYYY-MM-DD, for date inputs. */
 export function todayInOkinawa(): string {
   return isoDate.format(new Date());

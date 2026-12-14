@@ -6,7 +6,8 @@
 | --- | --- | --- | --- |
 | GET | `/api/v1/games/{id}/participations` | Optional | Roster. Signed-in viewers also get their own entry; the host also gets pending requests and the waitlist |
 | POST | `/api/v1/games/{id}/participations` | Bearer | Apply, alone or with up to 3 friends. Returns `201` with one entry per person |
-| DELETE | `/api/v1/games/{id}/participations/me` | Bearer | Leave the game, the waitlist or a pending request. `204` |
+| DELETE | `/api/v1/games/{id}/participations/me` | Bearer | Leave the game, the waitlist or a pending request, or decline a held seat. `204` |
+| POST | `/api/v1/games/{id}/participations/me/offer/accept` | Bearer | Take the seat being held for you. `204` |
 | POST | `/api/v1/games/{id}/participations/{pid}/approve` | Bearer (host) | Seat a pending request and its whole group. `204` |
 | POST | `/api/v1/games/{id}/participations/{pid}/reject` | Bearer (host) | Turn down a pending request and its whole group. `204` |
 | GET | `/api/v1/users/me/friends` | Bearer | Accepted friends, who can be brought along |
@@ -27,8 +28,9 @@ Example request body:
 | `APPROVAL` | No | `WAITLISTED` |
 
 When the last seat is taken the game moves from `OPEN` to `CONFIRMED`, and any requests
-still `PENDING` are turned down (`REJECTED`). When a seat frees up again the game goes
-back to `OPEN`.
+still `PENDING` are turned down (`REJECTED`). A seat that frees up goes to the waitlist
+first ([waitlist.md](waitlist.md)); if nobody waiting can use it, the game goes back
+to `OPEN`.
 
 ## Rules
 
@@ -42,6 +44,8 @@ back to `OPEN`.
 | Leaving a game you are not in | 404 |
 | Approve or reject by anyone but the host | 403 |
 | Approve or reject a request that was already answered | 409 |
+| Accept a seat when none is held for you | 404 |
+| Accept a held seat after its deadline | 409 |
 | Approve a group larger than the seats left | 409 |
 
 A player who cancelled can apply again; their row is reused, because there is one
@@ -68,7 +72,8 @@ approves or rejects them together. After that each member is on their own: anyon
 leave without affecting the others.
 
 **Waitlist numbers come from a sequence.** `participations_waitlist_no_seq` hands out
-increasing numbers even to concurrent requests. The number only orders the line; the
+increasing numbers even to concurrent requests. A request draws its number on arrival,
+before it waits for any lock. The number only orders the line; the
 position a player sees (1 = next) is the rank of their number among those still
 waiting, so it closes up when someone ahead leaves.
 
@@ -89,10 +94,6 @@ and for the host the list of requests with 承認 / 見送る.
 
 ## Not yet covered
 
-- Moving the waitlist up when a seat frees (seat offers with a time limit). Until then
-  a freed seat goes to the next person who applies, and waitlisted players keep their
-  place.
 - Expiring requests the host has not answered within 48 hours.
-- Notifications to companions, applicants and the host.
 - `Idempotency-Key` on apply and approve.
 - Friend requests (the friend list is read-only for now).

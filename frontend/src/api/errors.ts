@@ -43,6 +43,8 @@ export function participationErrorMessage(error: unknown): string {
   if (detail.startsWith("Not your friends")) return "一緒に申し込めるのはフレンドだけです。";
   if (detail === "Not enough seats left") return "空き枠が足りません。";
   if (detail === "This game is no longer taking players") return "この試合は受付を終了しました。";
+  if (detail === "The time to accept this seat has passed" || detail === "No seat is being held for you")
+    return "この枠の受付時間が過ぎました。";
   if (detail === "This request has already been answered") return "この申し込みはすでに処理されています。";
   return "エラーが発生しました。時間をおいて再度お試しください。";
 }

@@ -141,8 +141,8 @@ class ParticipationService:
         self._guard = guard
         self._handover = SeatHandover(games, participations, offers, notifications, guard)
 
-    async def join(self, game_id: int, user: User, companion_ids: Sequence[int] = ()) -> list[int]:
-        """Apply for the game, alone or with up to three friends. Returns the new rows' ids.
+    async def join(self, game_id: int, user: User, companion_ids: Sequence[int] = ()) -> Roster:
+        """Apply for the game, alone or with up to three friends. Returns the new entries.
 
         Free games: everyone gets a seat if the group fits, otherwise the whole group
         takes one place on the waitlist. Approval games: the request waits for the
@@ -200,8 +200,12 @@ class ParticipationService:
             await self._open_game(game_id)
             self._set_status(rows, ParticipationStatus.WAITLISTED, waitlist_no)
 
+        # Read the answer before committing: the request keeps its one database
+        # connection from start to finish instead of queueing for a second one.
+        await self._session.flush()
+        entries = await self._entries(game, [row.id for row in rows])
         await self._session.commit()
-        return [row.id for row in rows]
+        return entries
 
     async def cancel(self, game_id: int, user: User) -> None:
         """Leave the game, the waitlist, a held seat or a pending request.
@@ -280,6 +284,22 @@ class ParticipationService:
             await self._participations.list_active(game_id),
             await self._offers.open_for_game(game_id),
         )
+
+    async def _entries(self, game: Game, participation_ids: Sequence[int]) -> Roster:
+        """Just these participations, with their place in line.
+
+        The answer to an application. It does not load the rest of the roster, which
+        on a popular game is hundreds of waiting players per request.
+        """
+        rows = await self._participations.get_many(participation_ids)
+        # In the order of the request: the applicant first, then their companions.
+        roster = Roster(game, sorted(rows, key=lambda row: participation_ids.index(row.id)))
+        for row in roster.participations:
+            if row.status == ParticipationStatus.WAITLISTED and row.waitlist_no is not None:
+                roster.waitlist_positions[row.id] = await self._participations.waitlist_position(
+                    game.id, row.waitlist_no
+                )
+        return roster
 
     async def _open_game(self, game_id: int) -> Game:
         game = await self._games.get(game_id)
