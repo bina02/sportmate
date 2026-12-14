@@ -4,9 +4,10 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.domain.enums import ParticipationStatus
+from app.domain.enums import Attendance, ParticipationStatus
 from app.models import Participation, User
-from app.services.participation_service import MAX_COMPANIONS, Roster
+from app.schemas.game import GameSummary
+from app.services.participation_service import MAX_COMPANIONS, MyGame, Roster
 
 
 class JoinRequest(BaseModel):
@@ -95,4 +96,31 @@ class RosterRead(BaseModel):
             waitlist=read(waitlist) if is_host else None,
             me=ParticipationRead.build(mine, roster) if mine else None,
             my_group=read(roster.group_of(mine)) if mine and mine.group_id else [],
+        )
+
+
+class MyGameRead(BaseModel):
+    """One of the signed-in player's games, with where they stand in it."""
+
+    game: GameSummary
+    is_host: bool
+    status: ParticipationStatus
+    waitlist_position: int | None = Field(description="1 = next in line. Groups count once")
+    offer_expires_at: datetime | None = Field(
+        description="Set while a freed seat is being held for this player"
+    )
+    checked_in: bool
+    attendance: Attendance | None = Field(description="Final attendance once decided")
+
+    @classmethod
+    def build(cls, entry: MyGame) -> Self:
+        row = entry.participation
+        return cls(
+            game=GameSummary.from_game(entry.game),
+            is_host=entry.game.host_id == row.user_id,
+            status=row.status,
+            waitlist_position=entry.waitlist_position,
+            offer_expires_at=entry.offer_expires_at,
+            checked_in=row.checked_in_at is not None,
+            attendance=row.attendance,
         )

@@ -11,6 +11,7 @@
 | POST | `/api/v1/games/{id}/participations/{pid}/approve` | Bearer (host) | Seat a pending request and its whole group. `204` |
 | POST | `/api/v1/games/{id}/participations/{pid}/reject` | Bearer (host) | Turn down a pending request and its whole group. `204` |
 | GET | `/api/v1/users/me/friends` | Bearer | Accepted friends, who can be brought along |
+| GET | `/api/v1/users/me/games?when=upcoming\|past` | Bearer | The player's own games with their status, place in line and any held seat (see below) |
 
 Friends are made with friend requests; see [social.md](social.md).
 
@@ -87,12 +88,25 @@ also requires the game to be `OPEN` or `CONFIRMED`, so a request that read the g
 just before it was cancelled gets a 409 instead of a seat. See
 [schedule.md](schedule.md) for the overlap rule and the automatic cancellation.
 
+## My games
+
+`GET /api/v1/users/me/games` lists the games the caller hosts, has joined, is waiting
+for or has asked to join, each with `status`, `is_host`, `waitlist_position`,
+`offer_expires_at`, `checked_in` and `attendance`.
+
+- `when=upcoming` (default): games that have not ended, soonest first. Cancelled games
+  stay in the list so the player sees why a game is gone. Leaving a game, or being
+  turned down, takes it off the list.
+- `when=past`: games that ended with the player seated, latest first.
+
 ## Web app
 
 The game detail page (`/games/:id`) shows the roster and, for signed-in players, a
-join button labelled for the case (参加する / 参加を申し込む / キャンセル待ちに登録),
-a friend picker for applying together, the player's own status with a cancel button,
-and for the host the list of requests with 承認 / 見送る.
+join button labelled for the case (参加する / 参加を申し込む / キャンセル待ちに登録).
+Applying opens a sheet to pick up to three friends to bring along. The player's own
+status and cancel button sit above the details; the host gets the list of requests
+with 承認 / 見送る. The マイ試合 tab (`/my-games`) lists upcoming games by status and
+the games already played.
 
 ## Not yet covered
 

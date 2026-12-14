@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { connectLive } from "../api/live";
 import { useAuth } from "./useAuth";
+import { myGamesKey } from "./useMyGames";
 
 export const conversationsKey = ["conversations"] as const;
 export const notificationsKey = ["notifications"] as const;
@@ -28,7 +29,10 @@ export function useLiveEvents() {
         queryClient.invalidateQueries({ queryKey: notificationsKey });
         // Most notifications report a change to a game or to the friends list.
         const gameId = event.notification.game_id;
-        if (gameId) queryClient.invalidateQueries({ queryKey: ["game", gameId] });
+        if (gameId) {
+          queryClient.invalidateQueries({ queryKey: ["game", gameId] });
+          queryClient.invalidateQueries({ queryKey: myGamesKey });
+        }
         else queryClient.invalidateQueries({ queryKey: ["friend-requests"] });
       } else if (event.type === "message") {
         queryClient.invalidateQueries({ queryKey: conversationsKey });

@@ -1,4 +1,4 @@
-import type { Participation, Roster } from "../types/api";
+import type { MyGame, Participation, Roster } from "../types/api";
 import { apiDelete, apiGet, apiPost } from "./client";
 
 const base = (gameId: number) => `/games/${gameId}/participations`;
@@ -12,3 +12,5 @@ export const approveRequest = (gameId: number, participationId: number) =>
   apiPost<void>(`${base(gameId)}/${participationId}/approve`);
 export const rejectRequest = (gameId: number, participationId: number) =>
   apiPost<void>(`${base(gameId)}/${participationId}/reject`);
+
+export const listMyGames = (when: "upcoming" | "past") => apiGet<MyGame[]>("/users/me/games", { when, limit: 100 });

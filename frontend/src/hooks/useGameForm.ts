@@ -6,6 +6,7 @@ import { searchVenues } from "../api/venues";
 import { toGameTimes } from "../time";
 import type { BookingStatus, GameCreate, JoinPolicy, SkillLevel, Sport } from "../types/api";
 import { gameKey } from "./useGameDetail";
+import { myGamesKey } from "./useMyGames";
 
 export type PlaceMode = "venue" | "pin";
 
@@ -84,6 +85,7 @@ export function useGameForm(sports: Sport[]) {
     onSuccess: (game) => {
       queryClient.setQueryData(gameKey(game.id), game);
       queryClient.invalidateQueries({ queryKey: ["games"] });
+      queryClient.invalidateQueries({ queryKey: myGamesKey });
       navigate(`/games/${game.id}`, { replace: true, state: { created: true } });
     },
   });

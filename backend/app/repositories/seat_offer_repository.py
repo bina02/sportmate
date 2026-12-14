@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime
 
 from sqlalchemy import select
@@ -40,6 +40,16 @@ class SeatOfferRepository:
             select(SeatOffer.participation_id, SeatOffer.expires_at)
             .join(Participation, Participation.id == SeatOffer.participation_id)
             .where(Participation.game_id == game_id, SeatOffer.status == SeatOfferStatus.OFFERED)
+        )
+        return {pid: expires_at for pid, expires_at in (await self._session.execute(stmt)).all()}
+
+    async def open_for(self, participation_ids: Collection[int]) -> dict[int, datetime]:
+        """Deadline of the seat held for each of these participations, if any."""
+        if not participation_ids:
+            return {}
+        stmt = select(SeatOffer.participation_id, SeatOffer.expires_at).where(
+            SeatOffer.participation_id.in_(participation_ids),
+            SeatOffer.status == SeatOfferStatus.OFFERED,
         )
         return {pid: expires_at for pid, expires_at in (await self._session.execute(stmt)).all()}
 

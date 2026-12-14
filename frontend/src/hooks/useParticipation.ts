@@ -5,6 +5,7 @@ import { acceptSeatOffer, approveRequest, getRoster, joinGame, leaveGame, reject
 import { listMyFriends } from "../api/users";
 import { gameKey } from "./useGameDetail";
 import { useAuth } from "./useAuth";
+import { myGamesKey } from "./useMyGames";
 
 export const MAX_COMPANIONS = 3;
 
@@ -32,6 +33,7 @@ export function useParticipation(gameId: number) {
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: gameKey(gameId) });
     queryClient.invalidateQueries({ queryKey: ["games"] });
+    queryClient.invalidateQueries({ queryKey: myGamesKey });
   };
 
   const join = useMutation({
@@ -62,10 +64,10 @@ export function useParticipation(gameId: number) {
   const conflictIds = scheduleConflictIds(join.error);
   const busyFriends = (friends.data ?? []).filter((f) => conflictIds.includes(f.id));
   const selfBusy = !!user && conflictIds.includes(user.id);
-  const joinWithoutBusyFriends = () => {
+  const joinWithoutBusyFriends = (onDone?: () => void) => {
     const rest = companionIds.filter((id) => !conflictIds.includes(id));
     setCompanionIds(rest);
-    join.mutate(rest);
+    join.mutate(rest, { onSuccess: onDone });
   };
 
   return {
@@ -73,8 +75,10 @@ export function useParticipation(gameId: number) {
     friends: friends.data ?? [],
     companionIds,
     toggleCompanion,
-    join: () => join.mutate(companionIds),
+    /** Apply with the chosen friends; `onDone` runs once the application is in. */
+    join: (onDone?: () => void) => join.mutate(companionIds, { onSuccess: onDone }),
     busyFriends: selfBusy ? [] : busyFriends,
+    resetJoin: () => join.reset(),
     joinWithoutBusyFriends,
     leave: () => leave.mutate(),
     acceptOffer: () => accept.mutate(),

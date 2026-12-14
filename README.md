@@ -40,9 +40,10 @@ backend/            FastAPI service
 frontend/           React PWA
   src/api/          HTTP calls (no fetch in components)
   src/auth/         Signed-in state and token storage
-  src/components/   Layout and route guards
+  src/components/   App frame (layout/), shared UI (ui/) and screen sections
   src/hooks/        Screen state and actions
   src/pages/        Screen components
+  src/styles/       Design tokens and component styles
 docs/               Design notes
 ```
 

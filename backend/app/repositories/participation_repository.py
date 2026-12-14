@@ -6,7 +6,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from app.domain.enums import ParticipationStatus, SeatOfferStatus
+from app.domain.enums import GameStatus, ParticipationStatus, SeatOfferStatus
 from app.models import Block, Game, Participation, SeatOffer, User
 from app.models.game import LIVE_GAME_STATUSES
 from app.models.participation import ACTIVE_STATUSES, WAITLIST_NO_SEQ
@@ -153,6 +153,38 @@ class ParticipationRepository:
             .execution_options(populate_existing=True)
         )
         return (await self._session.scalars(stmt)).all()
+
+    async def of_user(
+        self, user_id: int, *, now: datetime, upcoming: bool, limit: int, offset: int
+    ) -> Sequence[tuple[Participation, Game]]:
+        """A player's games, with their own row in each.
+
+        Upcoming: games that have not ended where the player holds a seat, waits for
+        one or waits for the host, cancelled ones included so the player sees why a
+        game is gone. Soonest first. Past: games that ended with the player seated,
+        latest first.
+        """
+        stmt = select(Participation, Game).join(Game, Game.id == Participation.game_id)
+        stmt = stmt.where(Participation.user_id == user_id)
+        if upcoming:
+            stmt = stmt.where(
+                Game.ends_at > now,
+                Game.status != GameStatus.FINISHED,
+                Participation.status.in_(ACTIVE_STATUSES),
+            ).order_by(Game.starts_at, Game.id)
+        else:
+            stmt = stmt.where(
+                (Game.ends_at <= now) | (Game.status == GameStatus.FINISHED),
+                Game.status != GameStatus.CANCELLED,
+                Participation.status == ParticipationStatus.JOINED,
+            ).order_by(Game.starts_at.desc(), Game.id.desc())
+        stmt = stmt.options(
+            joinedload(Game.sport),
+            joinedload(Game.venue),
+            joinedload(Game.host).lazyload(User.sports),
+        )
+        rows = await self._session.execute(stmt.limit(limit).offset(offset))
+        return [(row.Participation, row.Game) for row in rows.unique()]
 
     async def waitlist_position(self, game_id: int, waitlist_no: int) -> int:
         """Place in line of a waitlist number: 1 + the groups ahead of it."""

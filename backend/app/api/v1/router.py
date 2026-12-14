@@ -8,6 +8,7 @@ from app.api.v1.routes import (
     games,
     health,
     host_transfers,
+    my_games,
     notifications,
     participations,
     realtime,
@@ -19,6 +20,7 @@ from app.api.v1.routes import (
 api_router = APIRouter()
 api_router.include_router(health.router)
 api_router.include_router(auth.router)
+api_router.include_router(my_games.router)
 api_router.include_router(users.router)
 api_router.include_router(friends.router)
 api_router.include_router(reference.router)

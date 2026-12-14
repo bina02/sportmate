@@ -1,5 +1,5 @@
 import type { FormEvent } from "react";
-import { useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 import { errorMessage } from "../api/errors";
 import { useAuth } from "../hooks/useAuth";
 import { useProfileEditor } from "../hooks/useProfileEditor";
@@ -16,6 +16,7 @@ export function ProfilePage() {
 function ProfileForm({ user }: { user: MyProfile }) {
   const { sports, areas } = useReferenceData();
   const { draft, update, setSportLevel, save, saving } = useProfileEditor(user);
+  const { logout } = useAuth();
   const welcome = (useLocation().state as { welcome?: boolean } | null)?.welcome;
 
   const onSubmit = (e: FormEvent) => {
@@ -86,6 +87,12 @@ function ProfileForm({ user }: { user: MyProfile }) {
           {saving.isPending ? "保存中…" : "保存する"}
         </button>
       </form>
+      <p>
+        <Link to="/friends">友達リスト・リクエスト</Link>
+      </p>
+      <button className="link" onClick={logout}>
+        ログアウト
+      </button>
     </section>
   );
 }
