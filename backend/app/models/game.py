@@ -11,12 +11,16 @@ from sqlalchemy import (
     Numeric,
     SmallInteger,
     String,
+    Text,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.domain.enums import BookingStatus, GameStatus, JoinPolicy, SkillLevel
 from app.models._types import geography_point, pg_enum
 from app.models.base import Base, TimestampMixin
+from app.models.sport import Sport
+from app.models.user import User
+from app.models.venue import Venue
 
 
 class Game(TimestampMixin, Base):
@@ -26,6 +30,7 @@ class Game(TimestampMixin, Base):
         CheckConstraint("current_count <= capacity", name="current_count_within_capacity"),
         CheckConstraint("current_count >= 0", name="current_count_non_negative"),
         CheckConstraint("capacity > 0", name="capacity_positive"),
+        CheckConstraint("ends_at > starts_at", name="ends_after_start"),
         # A game is either at a registered venue or at a pinned location.
         CheckConstraint(
             "venue_id IS NOT NULL OR (location_lat IS NOT NULL AND location_lng IS NOT NULL)",
@@ -41,11 +46,16 @@ class Game(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     host_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     sport_id: Mapped[int] = mapped_column(ForeignKey("sports.id"))
+    title: Mapped[str] = mapped_column(String(60))
     venue_id: Mapped[int | None] = mapped_column(ForeignKey("venues.id"), index=True)
+    # Municipality used by the area filter. Copied from the venue, or chosen by the host
+    # for a pinned location, so filtering never needs to join venues.
+    area: Mapped[str | None] = mapped_column(String(50), index=True)
     location_lat: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
     location_lng: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
     location_note: Mapped[str | None] = mapped_column(String(200))
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     capacity: Mapped[int] = mapped_column(SmallInteger)
     min_players: Mapped[int | None] = mapped_column(SmallInteger)
     current_count: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0")
@@ -58,7 +68,18 @@ class Game(TimestampMixin, Base):
     skill_level: Mapped[SkillLevel] = mapped_column(pg_enum(SkillLevel, "skill_level"))
     booking_status: Mapped[BookingStatus] = mapped_column(pg_enum(BookingStatus, "booking_status"))
     court_no: Mapped[str | None] = mapped_column(String(20))
+    fee_note: Mapped[str | None] = mapped_column(String(100))
+    notes: Mapped[str | None] = mapped_column(Text)
     # Optimistic-lock counter
     version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
 
     __mapper_args__ = {"version_id_col": version}
+
+    # lazy="raise": every query states what it loads, so a list never issues N+1 SELECTs.
+    host: Mapped[User] = relationship(lazy="raise")
+    sport: Mapped[Sport] = relationship(lazy="raise")
+    venue: Mapped[Venue | None] = relationship(lazy="raise")
+
+    @property
+    def remaining(self) -> int:
+        return self.capacity - self.current_count

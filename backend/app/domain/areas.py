@@ -53,3 +53,9 @@ OKINAWA_MUNICIPALITIES: tuple[str, ...] = (
     "竹富町",
     "与那国町",
 )
+
+
+# Bounding box of Okinawa Prefecture, from Yonaguni (west) and Hateruma (south) to the
+# Daito Islands (east). A pinned game location must fall inside it.
+OKINAWA_LAT_RANGE = (24.0, 28.0)
+OKINAWA_LNG_RANGE = (122.9, 131.4)

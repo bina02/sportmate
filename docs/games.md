@@ -1,0 +1,113 @@
+# Games: posting and finding
+
+## Endpoints
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| POST | `/api/v1/games` | Bearer | Post a game. Returns `201` with the game and a `Location` header |
+| GET | `/api/v1/games` | – | Upcoming games, soonest first |
+| GET | `/api/v1/games/{id}` | – | One game, including the host, the venue or pinned spot, and remaining seats |
+
+`GET /games` filters, all optional and combinable:
+
+| Query | Meaning |
+| --- | --- |
+| `sport` | Sport code, e.g. `futsal` |
+| `area` | Municipality from `GET /areas`, e.g. `那覇市` |
+| `date_from`, `date_to` | Calendar days in Okinawa time, both inclusive |
+| `has_seats` | `true` hides full games |
+| `limit`, `offset` | Paging (`limit` ≤ 100) |
+
+The list only shows games that have not started yet and are `OPEN` or `CONFIRMED`.
+The detail endpoint returns any game, including cancelled and finished ones, so a
+shared link keeps working.
+
+Example request body:
+
+```json
+{
+  "title": "週末フットサルしませんか",
+  "sport": "futsal",
+  "venue_id": 3,
+  "starts_at": "2026-12-19T19:00:00+09:00",
+  "ends_at": "2026-12-19T21:00:00+09:00",
+  "capacity": 10,
+  "skill_level": "BEGINNER",
+  "booking_status": "BOOKED",
+  "fee_note": "1人1,000円(現地払い)"
+}
+```
+
+For a spot that is not a registered venue (a park court, a beach), send `location`
+instead of `venue_id`:
+
+```json
+"location": { "lat": 26.316, "lng": 127.757, "note": "北谷公園 北側コート", "area": "北谷町" }
+```
+
+## Rules checked on creation
+
+| Rule | Response |
+| --- | --- |
+| Exactly one of `venue_id` and `location` | 422 |
+| Times carry a UTC offset; start is in the future and at most 90 days ahead | 422 |
+| End is after start; a game lasts at most 12 hours | 422 |
+| Capacity 2–100; `min_players` 2–capacity | 422 |
+| Pinned spot lies inside Okinawa Prefecture and names a municipality from `/areas` | 422 |
+| Sport code and venue exist | 422 with the unknown value in `detail` |
+
+## Design decisions
+
+**The host takes the first seat.** Creating a game also creates the host's `JOINED`
+participation, in the same transaction, and starts `current_count` at 1. A capacity
+of 10 therefore means ten players including the host, which is how hosts describe
+their games ("10人で"). Participation features (join, cancel, waitlist) then work with
+one consistent count from the start.
+
+**`games.area` is stored on the game.** It is copied from the venue, or chosen by the
+host for a pinned spot. The area filter is then a single indexed column, and games at
+registered venues and at pinned spots are filtered the same way. Venue areas do not
+change after a game is posted, so the copy cannot drift in practice.
+
+**`ends_at` is required.** "12/20 19:00〜21:00" is how a game is described, and the
+end time is what the upcoming schedule-overlap check ("one game at a time per player")
+compares against. A CHECK constraint keeps `ends_at > starts_at` in the database too.
+
+**Dates are Okinawa dates.** Timestamps are stored in UTC. A `date_from=2026-12-20`
+filter means 00:00 on 12/20 in Japan time, so a game at 00:30 JST belongs to the
+20th even though it is still the 19th in UTC. Japan has no daylight saving time, so
+the fixed UTC+9 offset in `app/domain/time.py` is exact and the container needs no
+tz database.
+
+**Minimum players default to the sport's.** When the host leaves `min_players` empty,
+the sport's `min_players` is used, capped at the capacity (a 4-player futsal game
+cannot need 8). The 24-hour minimum check that uses it comes with the participation
+work.
+
+**No N+1 queries.** `Game.host`, `Game.sport` and `Game.venue` are `lazy="raise"`, so
+any code path that touches them without loading them fails in tests instead of
+issuing one query per row. The repository loads all three with joins in the same
+SELECT as the games.
+
+**List and detail are public.** Like the venue list, browsing games does not need an
+account, which lets a host share a link to a game. Only the host's id and nickname
+are exposed. Posting needs a signed-in user.
+
+## Web app
+
+| Path | Screen |
+| --- | --- |
+| `/` | Game list with sport, area, date and "空きあり" filters |
+| `/games/:id` | Game detail |
+| `/games/new` | Create a game (signed-in users) |
+| `/venues` | Venue list |
+
+Times are shown and entered in Japan time whatever the device's time zone is. An
+end time at or before the start time is read as running past midnight.
+
+## Next steps
+
+- Venue overlap warning on creation: when overlapping games at a venue reach its
+  `court_count` (or within 100 m of a pin), show them and offer to join instead.
+- Pick a pinned spot on a map instead of typing coordinates.
+- Hide games hosted by users the viewer has blocked.
