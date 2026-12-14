@@ -96,4 +96,5 @@ See [docs/database.md](docs/database.md) for the schema and
 [docs/concurrency.md](docs/concurrency.md) for how seats are kept within capacity under load, and
 [docs/waitlist.md](docs/waitlist.md) for how a freed seat reaches the waitlist, and
 [docs/social.md](docs/social.md) for friend requests and blocks, and
-[docs/attendance.md](docs/attendance.md) for check-in and how attendance is decided.
+[docs/attendance.md](docs/attendance.md) for check-in and how attendance is decided, and
+[docs/host-transfer.md](docs/host-transfer.md) for handing a game to another player.

@@ -12,10 +12,18 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Text,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.domain.enums import BookingStatus, CancelReason, GameStatus, JoinPolicy, SkillLevel
+from app.domain.enums import (
+    BookingStatus,
+    CancelReason,
+    GameStatus,
+    HostTransferStatus,
+    JoinPolicy,
+    SkillLevel,
+)
 from app.models._types import geography_point, pg_enum
 from app.models.base import Base, TimestampMixin
 from app.models.sport import Sport
@@ -92,3 +100,29 @@ class Game(TimestampMixin, Base):
     @property
     def remaining(self) -> int:
         return self.capacity - self.current_count
+
+
+class HostTransfer(TimestampMixin, Base):
+    """The host asking a seated player to take the game over. Takes effect on acceptance."""
+
+    __tablename__ = "host_transfers"
+    __table_args__ = (
+        # One open request per game.
+        Index(
+            "uq_host_transfers_pending_game",
+            "game_id",
+            unique=True,
+            postgresql_where=text("status = 'PENDING'"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    game_id: Mapped[int] = mapped_column(ForeignKey("games.id", ondelete="CASCADE"))
+    from_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    to_user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    status: Mapped[HostTransferStatus] = mapped_column(
+        pg_enum(HostTransferStatus, "host_transfer_status"), default=HostTransferStatus.PENDING
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    to_user: Mapped[User] = relationship(lazy="raise", foreign_keys=[to_user_id])

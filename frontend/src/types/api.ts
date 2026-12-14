@@ -145,6 +145,8 @@ export type AttendanceSheet = {
   players: PlayerAttendance[];
 };
 
+export type HostTransfer = { from_user_id: number; to_user: Member; created_at: string };
+
 export type FriendRequests = { incoming: Member[]; outgoing: Member[] };
 
 export type Participation = {

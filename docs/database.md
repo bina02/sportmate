@@ -4,7 +4,8 @@ PostgreSQL 17 with PostGIS. Thirteen tables are created by the initial Alembic m
 game title, end time, area, fee and notes columns, `0003` the waitlist sequence, `0004`
 `games.cancel_reason` and `games.min_players_checked_at` for the minimum-players check, and
 `0005` the `notification_outbox` table and the one-open-offer index on `seat_offers`, and
-`0006` `attendance_confirmations.attended` and `participations.late_cancel_waived`.
+`0006` `attendance_confirmations.attended` and `participations.late_cancel_waived`, and
+`0007` the `host_transfers` table.
 
 | Table | Purpose | Key constraints |
 | --- | --- | --- |
@@ -15,6 +16,7 @@ game title, end time, area, fee and notes columns, `0003` the waitlist sequence,
 | `games` | A game posted by a host | `current_count <= capacity`, `ends_at > starts_at`, venue or pinned location required |
 | `participations` | A user's place in a game | (`game_id`, `user_id`) unique |
 | `seat_offers` | Freed seat held for a waiting player, with a deadline | One `OFFERED` row per participation (partial unique index) |
+| `host_transfers` | A host asking a seated player to take the game over | One `PENDING` row per game (partial unique index) |
 | `notification_outbox` | Notifications queued with the change they report | `dedupe_key` unique |
 | `attendance_confirmations` | What a checked-in player says about one who did not check in (`attended` true or false) | (`game_id`, `confirmer_id`, `target_id`) unique |
 | `friendships` | Friend requests and friends | PK (`user_id`, `friend_id`), not self |

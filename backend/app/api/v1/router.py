@@ -6,6 +6,7 @@ from app.api.v1.routes import (
     friends,
     games,
     health,
+    host_transfers,
     participations,
     reference,
     users,
@@ -22,3 +23,4 @@ api_router.include_router(venues.router)
 api_router.include_router(games.router)
 api_router.include_router(participations.router)
 api_router.include_router(attendance.router)
+api_router.include_router(host_transfers.router)
