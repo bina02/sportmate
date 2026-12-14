@@ -20,6 +20,7 @@ from app.repositories.game_repository import GameRepository
 from app.repositories.host_transfer_repository import HostTransferRepository
 from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
+from app.repositories.push_subscription_repository import PushSubscriptionRepository
 from app.repositories.schedule_repository import ScheduleRepository
 from app.repositories.seat_offer_repository import SeatOfferRepository
 from app.repositories.sport_repository import SportRepository
@@ -35,6 +36,7 @@ from app.services.participation_service import ParticipationService
 from app.services.social_service import SocialService
 from app.services.user_service import UserService
 from app.services.venue_service import VenueService
+from app.services.web_push import PushSubscriptionService
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 RedisDep = Annotated[Redis, Depends(get_redis)]
@@ -113,6 +115,10 @@ def get_notification_service(session: SessionDep) -> NotificationService:
     return NotificationService(session, NotificationRepository(session))
 
 
+def get_push_subscription_service(session: SessionDep) -> PushSubscriptionService:
+    return PushSubscriptionService(session, PushSubscriptionRepository(session))
+
+
 def get_host_transfer_service(session: SessionDep) -> HostTransferService:
     return HostTransferService(
         session,
@@ -141,6 +147,9 @@ AttendanceServiceDep = Annotated[AttendanceService, Depends(get_attendance_servi
 HostTransferServiceDep = Annotated[HostTransferService, Depends(get_host_transfer_service)]
 ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]
 NotificationServiceDep = Annotated[NotificationService, Depends(get_notification_service)]
+PushSubscriptionServiceDep = Annotated[
+    PushSubscriptionService, Depends(get_push_subscription_service)
+]
 SocialServiceDep = Annotated[SocialService, Depends(get_social_service)]
 GameServiceDep = Annotated[GameService, Depends(get_game_service)]
 ParticipationServiceDep = Annotated[ParticipationService, Depends(get_participation_service)]

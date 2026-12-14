@@ -511,3 +511,16 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
 .dot.read { background: transparent; }
 .strong-text { color: var(--color-text); font-weight: 600; }
 .muted-text { color: var(--color-text); }
+
+/* ---------- Settings ---------- */
+
+.setting-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--color-line-soft); }
+.switch { position: relative; flex: none; width: 52px; height: 32px; cursor: pointer; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: inherit; }
+.switch span { position: absolute; inset: 0; border-radius: 16px; background: var(--color-input); transition: background 0.15s; pointer-events: none; }
+.switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.2); transition: transform 0.15s; }
+.switch input:checked + span { background: var(--color-primary); }
+.switch input:checked + span::after { transform: translateX(20px); }
+.switch input:focus-visible + span { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.switch input:disabled + span { opacity: 0.6; }
+.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; }

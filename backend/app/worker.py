@@ -7,9 +7,12 @@ workers at once, so the process can simply be restarted or scaled.
 import asyncio
 import logging
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.redis import redis_client
+from app.domain.notifications import Notifier
 from app.realtime.hub import RedisEventPublisher
 from app.repositories.attendance_repository import AttendanceRepository
 from app.repositories.capacity_guard import build_capacity_guard
@@ -17,11 +20,13 @@ from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.game_repository import GameRepository
 from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
+from app.repositories.push_subscription_repository import PushSubscriptionRepository
 from app.repositories.seat_offer_repository import SeatOfferRepository
 from app.services.attendance_service import AttendanceService
 from app.services.game_lifecycle_service import GameLifecycleService
 from app.services.notifications import LiveNotifier, NotificationDispatcher
 from app.services.waitlist_service import SeatHandover, WaitlistService
+from app.services.web_push import FanOutNotifier, VapidPushSender, WebPushNotifier
 
 logger = logging.getLogger(__name__)
 
@@ -67,13 +72,28 @@ async def run_jobs() -> None:
             logger.info("made attendance final for %d game(s): %s", len(finished), finished)
 
 
+def build_notifier(session: AsyncSession) -> Notifier:
+    """Open connections always; the users' devices too when Web Push is set up."""
+    live = LiveNotifier(RedisEventPublisher(redis_client))
+    settings = get_settings()
+    if not settings.web_push_enabled:
+        return live
+    assert settings.vapid_private_key and settings.vapid_subject
+    return FanOutNotifier(
+        live,
+        WebPushNotifier(
+            PushSubscriptionRepository(session),
+            GameRepository(session),
+            VapidPushSender(settings.vapid_private_key, settings.vapid_subject),
+        ),
+    )
+
+
 async def deliver_notifications() -> None:
-    """Push everything that is queued to the users' open connections."""
+    """Push everything that is queued to the users' open connections and devices."""
     async with SessionLocal() as session:
         dispatcher = NotificationDispatcher(
-            session,
-            NotificationRepository(session),
-            LiveNotifier(RedisEventPublisher(redis_client)),
+            session, NotificationRepository(session), build_notifier(session)
         )
         while await dispatcher.deliver_pending() == NotificationDispatcher.BATCH_SIZE:
             pass

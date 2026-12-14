@@ -11,6 +11,7 @@ from app.api.v1.routes import (
     my_games,
     notifications,
     participations,
+    push,
     realtime,
     reference,
     users,
@@ -31,4 +32,5 @@ api_router.include_router(attendance.router)
 api_router.include_router(host_transfers.router)
 api_router.include_router(chat.router)
 api_router.include_router(notifications.router)
+api_router.include_router(push.router)
 api_router.include_router(realtime.router)

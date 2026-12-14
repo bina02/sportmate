@@ -50,6 +50,9 @@ class GameRepository:
         stmt = _with_relations(select(Game).where(Game.id == game_id))
         return await self._session.scalar(stmt.execution_options(populate_existing=True))
 
+    async def title(self, game_id: int) -> str | None:
+        return await self._session.scalar(select(Game.title).where(Game.id == game_id))
+
     async def lock(self, game_id: int) -> None:
         """Hold the game row until the transaction ends, so changes to one game queue up.
 

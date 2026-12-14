@@ -14,6 +14,9 @@ All require a bearer token and only ever show the caller's own notifications.
 | GET | `/api/v1/notifications/unread-count` | `{ "count": 3 }` |
 | POST | `/api/v1/notifications/{id}/read` | Mark one read. `204`; `404` if it is not yours |
 | POST | `/api/v1/notifications/read-all` | Mark everything read. `204` |
+| GET | `/api/v1/push/config` | `{ "public_key": "..." }` for `PushManager.subscribe`; `null` when Web Push is not set up. No token needed |
+| PUT | `/api/v1/push/subscriptions` | Register this device for Web Push (`PushSubscription.toJSON()`). `204` |
+| DELETE | `/api/v1/push/subscriptions?endpoint=` | Stop Web Push to this device. `204` |
 | WebSocket | `/api/v1/ws` | `{ "type": "notification", "notification": {...} }` as they are delivered (see [chat.md](chat.md)) |
 
 A notification carries `kind`, `game_id` (when it is about a game) and `data`, the few
@@ -30,6 +33,7 @@ request or worker job
 worker, every NOTIFICATION_INTERVAL_SECONDS (default 2)
   -> SELECT ... WHERE sent_at IS NULL FOR UPDATE SKIP LOCKED
   -> PUBLISH events:user:<id>  (Redis)  -> API process holding the socket -> client
+  -> Web Push to each registered device  -> push service -> service worker
   -> SET sent_at
 ```
 
@@ -45,9 +49,8 @@ worker, every NOTIFICATION_INTERVAL_SECONDS (default 2)
   If the worker stops in between, the next run publishes again; the client treats the
   event as a hint to reload the inbox and the unread count, so a repeat changes nothing.
 - **Several workers.** `SKIP LOCKED` keeps two workers off the same row.
-- **Offline users** get no event. They find the notification in the inbox the next time
-  they open the app. Push to devices that are not connected is a second `Notifier`
-  (`app/domain/notifications.py`) behind the same dispatcher.
+- **Devices without an open app** get it by Web Push when the user turned it on (below).
+  Either way the notification is in the inbox the next time they open the app.
 
 Jobs that run on the clock (expiring offers, the minimum-players check, attendance)
 still run every `WORKER_INTERVAL_SECONDS`; only delivery runs on the short interval.
@@ -79,6 +82,37 @@ Chat messages are not notifications: they have their own unread count and live e
 that have not started. A player seated after the reminder went out gets their own, and
 a worker that was down during the window's first minutes catches up on its next run.
 
+## Web Push
+
+`WebPushNotifier` (`app/services/web_push.py`) runs behind the same dispatcher as the
+WebSocket delivery, as a second `Notifier`. It is on when `VAPID_PUBLIC_KEY`,
+`VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` are set (`python -m scripts.vapid_keys` prints a
+new pair); otherwise `/push/config` answers `null` and the app hides the switch.
+
+- **Devices.** `push_subscriptions` holds one row per browser or installed app:
+  endpoint (unique) and the two keys the payload is encrypted with. A device belongs to
+  the account that registered it last; the app registers it again after every sign-in
+  and removes it on sign-out, so a shared phone never shows another person's
+  notifications.
+- **Endpoints.** The worker posts to the URL a client hands over, so only `https` URLs
+  at the push services in use are accepted (FCM, Mozilla, Apple, Windows;
+  `PUSH_SERVICE_HOSTS` in `app/schemas/push.py`).
+- **Payload.** The inbox entry as JSON (`id`, `kind`, `game_id`, `game_title`, `data`,
+  `created_at`), encrypted with `aes128gcm` and signed with VAPID (`pywebpush`). The
+  service worker (`frontend/src/sw.ts`) builds the text with the same
+  `notificationText.ts` as the app, and a tap opens the screen the notification is
+  about.
+- **Delivery options.** `Urgency: high` for seat offers, check-in reminders and
+  cancellations. `TTL` is 12 hours, and for a seat offer the time left until it
+  expires, so a phone that comes back online late is not told about an offer that is
+  gone.
+- **Failures.** A device the push service reports as gone (`404`/`410`) is deleted.
+  Any other failure is logged and the notification still counts as delivered: it is in
+  the inbox already, and retrying the batch would repeat it on the open connections.
+
+On iPhone and iPad, Safari offers Web Push only to the app added to the home screen
+(iOS 16.4 and later). The profile screen explains this and shows how to add it.
+
 ## Reading
 
 `read_at` is set once and never cleared. Opening the inbox does not mark anything by
@@ -92,9 +126,11 @@ read state, another user's notification is a 404), what applying, approving and
 declining queue for the host, the applicant and friends brought along, the check-in
 reminder being queued once, and a notification reaching an open WebSocket after the
 worker's delivery run. `test_min_players.py` reads the cancellation notices from the
-outbox.
+outbox. `test_push.py` covers registering, moving and removing a device, the endpoint
+check, the notifier (every device, gone ones dropped, a failing one kept, urgency and
+TTL) and the sender against a stand-in push service on localhost (encrypted body,
+VAPID header, `410` reported as gone).
 
 ## Not yet covered
 
-- Push to devices without an open connection (Web Push).
 - Per-kind mute settings and cleaning up old notifications.

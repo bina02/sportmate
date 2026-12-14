@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { GameCard, GameTags } from "../components/GameCard";
+import { PushNudge } from "../components/PushNudge";
 import { Loading, Screen } from "../components/layout/Screen";
 import { useMyGames, type MyGamesTab } from "../hooks/useMyGames";
 import { ATTENDANCE_LABELS } from "../labels";
@@ -35,6 +36,7 @@ export function MyGamesPage() {
         ))}
       </div>
 
+      {tab !== "past" && <PushNudge />}
       {tab !== "past" &&
         offers.map((g) => (
           <Link key={g.game.id} to={`/games/${g.game.id}/offer`} className="card warn">
