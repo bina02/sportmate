@@ -5,6 +5,7 @@ import { errorMessage } from "../api/errors";
 import { socialSignup } from "../api/oauth";
 import { PROVIDER_LABELS } from "../auth/socialFlow";
 import { Screen } from "../components/layout/Screen";
+import { BirthDateInput } from "../components/ui/BirthDateInput";
 import { useAuth } from "../hooks/useAuth";
 import { useReferenceData } from "../hooks/useReferenceData";
 import type { AuthProviderName } from "../types/api";
@@ -85,13 +86,7 @@ function SocialSignupForm({ pending }: { pending: SignupState }) {
         </label>
         <label className="field">
           生年月日(公開されません)
-          <input
-            className="input"
-            type="date"
-            required
-            value={form.birth_date}
-            onChange={(e) => set({ birth_date: e.target.value })}
-          />
+          <BirthDateInput value={form.birth_date} onChange={(birth_date) => set({ birth_date })} />
           <span className="hint">13歳以上の方が登録できます。</span>
         </label>
         <label className="field">
