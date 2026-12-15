@@ -109,9 +109,9 @@ export function useGameForm(sports: Sport[]) {
   };
 
   // A new sport fills in its usual roster size and clears a venue that may not offer it.
-  const setSport = (code: string) => {
+  const setSport = (code: string, sportName = "") => {
     const sport = sports.find((s) => s.code === code);
-    update({ sport: code, venueId: "", capacity: sport ? String(sport.default_capacity) : "", minPlayers: "" });
+    update({ sport: code, sportName, venueId: "", capacity: sport ? String(sport.default_capacity) : "", minPlayers: "" });
   };
 
   const sportMinimum = sports.find((s) => s.code === draft.sport)?.min_players;

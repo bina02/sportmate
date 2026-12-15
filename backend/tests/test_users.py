@@ -132,6 +132,9 @@ async def test_public_profile_hides_private_fields(client, signup, sports):
 
 async def test_reference_lists(client, sports):
     sports_list = (await client.get("/api/v1/sports")).json()
-    assert {s["code"] for s in sports_list} >= {"soccer", "futsal", "tennis"}
+    assert {s["code"] for s in sports_list} >= {"soccer", "futsal", "tennis", "pickleball"}
+    # Featured sports (the game form's buttons) come first.
+    flags = [s["featured"] for s in sports_list]
+    assert flags == sorted(flags, reverse=True) and True in flags and False in flags
     areas = (await client.get("/api/v1/areas")).json()
     assert len(areas) == 41 and "那覇市" in areas

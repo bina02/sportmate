@@ -1,4 +1,4 @@
-from sqlalchemy import SmallInteger, String
+from sqlalchemy import Boolean, SmallInteger, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -12,3 +12,5 @@ class Sport(Base):
     name: Mapped[str] = mapped_column(String(50))
     default_capacity: Mapped[int] = mapped_column(SmallInteger)
     min_players: Mapped[int] = mapped_column(SmallInteger)
+    # Shown as a button on the game form; the others are found by search.
+    featured: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")

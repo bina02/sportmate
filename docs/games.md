@@ -59,6 +59,8 @@ with `data.by_host = true`:
 "member_ids": [12, 31]
 ```
 
+`GET /sports` lists 29 sports plus `other`. Those with `featured: true` come first and are
+the buttons on the game form; the form's その他 button opens a search over the rest.
 For a sport outside the list, send `sport: "other"` (その他) with the host's own name for
 it. Lists and detail pages show that name, and `?sport=other` finds these games. `other` is
 not accepted as a profile sport.

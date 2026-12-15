@@ -1,4 +1,4 @@
-"""game sport name for sport "other"
+"""featured sports, and a game's own sport name for sport "other"
 
 Revision ID: 0011
 Revises: 0010
@@ -18,8 +18,12 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    op.add_column(
+        "sports", sa.Column("featured", sa.Boolean(), server_default="false", nullable=False)
+    )
     op.add_column("games", sa.Column("sport_name", sa.String(length=30), nullable=True))
 
 
 def downgrade() -> None:
     op.drop_column("games", "sport_name")
+    op.drop_column("sports", "featured")

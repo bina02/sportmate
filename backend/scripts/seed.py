@@ -23,16 +23,40 @@ from app.models import Sport, Venue
 
 DEFAULT_VENUES_CSV = Path(__file__).resolve().parent.parent / "data" / "okinawa_venues_seed.csv"
 
-# code, display name (ja), default capacity, minimum players
-SPORTS: list[tuple[str, str, int, int]] = [
-    ("soccer", "サッカー", 22, 14),
-    ("futsal", "フットサル", 10, 8),
-    ("basketball", "バスケットボール", 10, 6),
-    ("volleyball", "バレーボール", 12, 8),
-    ("badminton", "バドミントン", 4, 2),
-    ("tennis", "テニス", 4, 2),
+# code, display name (ja), default capacity, minimum players, featured.
+# Featured sports are the buttons on the game form; the rest are found by search.
+SPORTS: list[tuple[str, str, int, int, bool]] = [
+    ("soccer", "サッカー", 22, 14, True),
+    ("futsal", "フットサル", 10, 8, True),
+    ("basketball", "バスケットボール", 10, 6, True),
+    ("volleyball", "バレーボール", 12, 8, True),
+    ("badminton", "バドミントン", 4, 2, True),
+    ("tennis", "テニス", 4, 2, True),
+    ("table_tennis", "卓球", 4, 2, False),
+    ("baseball", "野球", 18, 12, False),
+    ("softball", "ソフトボール", 18, 12, False),
+    ("basketball_3x3", "3x3バスケ", 6, 6, False),
+    ("beach_volleyball", "ビーチバレー", 4, 4, False),
+    ("beach_soccer", "ビーチサッカー", 10, 8, False),
+    ("soft_tennis", "ソフトテニス", 4, 2, False),
+    ("pickleball", "ピックルボール", 4, 2, False),
+    ("squash", "スカッシュ", 2, 2, False),
+    ("handball", "ハンドボール", 14, 10, False),
+    ("rugby", "ラグビー", 30, 14, False),
+    ("lacrosse", "ラクロス", 20, 12, False),
+    ("ultimate", "アルティメット", 14, 10, False),
+    ("dodgeball", "ドッジボール", 16, 10, False),
+    ("golf", "ゴルフ", 4, 2, False),
+    ("bowling", "ボウリング", 6, 2, False),
+    ("running", "ランニング", 10, 2, False),
+    ("cycling", "サイクリング", 10, 2, False),
+    ("hiking", "ハイキング", 10, 2, False),
+    ("swimming", "水泳", 6, 2, False),
+    ("surfing", "サーフィン", 6, 2, False),
+    ("bouldering", "ボルダリング", 6, 2, False),
+    ("yoga", "ヨガ", 10, 2, False),
     # Any other sport; the host names it on the game (app/domain/sports.py).
-    ("other", "その他", 10, 2),
+    ("other", "その他", 10, 2, False),
 ]
 
 # Municipality values sometimes carry an annotation such as "国頭村(名称から推定)".
@@ -73,8 +97,8 @@ def load_venues(csv_path: Path) -> list[dict[str, Any]]:
 
 async def upsert_sports(session: AsyncSession) -> int:
     rows = [
-        {"code": c, "name": n, "default_capacity": cap, "min_players": mn}
-        for c, n, cap, mn in SPORTS
+        {"code": c, "name": n, "default_capacity": cap, "min_players": mn, "featured": f}
+        for c, n, cap, mn, f in SPORTS
     ]
     stmt = insert(Sport).values(rows)
     stmt = stmt.on_conflict_do_update(
@@ -83,6 +107,7 @@ async def upsert_sports(session: AsyncSession) -> int:
             "name": stmt.excluded.name,
             "default_capacity": stmt.excluded.default_capacity,
             "min_players": stmt.excluded.min_players,
+            "featured": stmt.excluded.featured,
         },
     )
     await session.execute(stmt)

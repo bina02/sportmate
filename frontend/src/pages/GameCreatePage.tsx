@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { gameFormErrorMessage } from "../api/errors";
 import { Screen } from "../components/layout/Screen";
 import { GOOGLE_MAPS_API_KEY } from "../components/place/okinawa";
+import { SportPicker } from "../components/game/SportPicker";
 import { PlacePicker } from "../components/place/PlacePicker";
 import { Avatar } from "../components/ui/Avatar";
 import { useGameForm } from "../hooks/useGameForm";
@@ -103,33 +104,16 @@ export function GameCreatePage() {
       <form className="stack create-form" onSubmit={next}>
         <fieldset className="field">
           <legend>種目</legend>
-          <div className="row wrap">
-            {sports.map((s) => (
-              <button
-                type="button"
-                key={s.code}
-                className="chip"
-                aria-pressed={draft.sport === s.code}
-                onClick={() => form.setSport(s.code)}
-              >
-                {s.name}
-              </button>
-            ))}
-          </div>
-          {/* Keeps the browser's required check on the sport. */}
-          <input className="visually-hidden" tabIndex={-1} aria-hidden="true" required value={draft.sport} onChange={() => {}} />
-          {draft.sport === OTHER_SPORT && (
-            <input
-              className="input"
-              aria-label="種目名"
-              required
-              maxLength={30}
-              autoFocus
-              placeholder="種目名を入力(例: ピックルボール)"
-              value={draft.sportName}
-              onChange={(e) => update({ sportName: e.target.value })}
-            />
-          )}
+          <SportPicker sports={sports} value={draft.sport} customName={draft.sportName} onSelect={form.setSport} />
+          {/* Keeps the browser's required check on the sport (and its name for その他). */}
+          <input
+            className="visually-hidden"
+            tabIndex={-1}
+            aria-hidden="true"
+            required
+            value={draft.sport === OTHER_SPORT ? draft.sportName : draft.sport}
+            onChange={() => {}}
+          />
         </fieldset>
 
         <label className="field">
