@@ -1,1 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#1d5bff"/><circle cx="256" cy="256" r="150" fill="none" stroke="#fff" stroke-width="36"/><path d="M256 106v300M106 256h300" stroke="#fff" stroke-width="28" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a74ff"/>
+      <stop offset="1" stop-color="#1546cc"/>
+    </linearGradient>
+  </defs>
+  <rect id="bg" width="1024" height="1024" rx="228" fill="url(#bg-grad)"/>
+  <g id="art">
+    <!-- A map pin holding a ball: find games and mates near you. -->
+    <path d="M512 196c-150 0-262 112-262 258 0 190 262 392 262 392s262-202 262-392c0-146-112-258-262-258z" fill="#fff"/>
+    <circle cx="512" cy="452" r="150" fill="#1d5bff"/>
+    <path d="M392 362c56 50 56 130 0 180M632 362c-56 50-56 130 0 180" fill="none" stroke="#fff" stroke-width="24" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a74ff"/>
+      <stop offset="1" stop-color="#1546cc"/>
+    </linearGradient>
+  </defs>
+  <rect id="bg" width="1024" height="1024" rx="228" fill="url(#bg-grad)"/>
+  <g id="art">
+    <!-- Two mates holding hands form the M of "Mate"; the ball is the game they share. -->
+    <path d="M252 790 L338 494 L512 668 L686 494 L772 790" fill="none" stroke="#fff" stroke-width="104" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="338" cy="318" r="86" fill="#fff"/>
+    <circle cx="686" cy="318" r="86" fill="#9fbcff"/>
+    <circle cx="512" cy="236" r="56" fill="#ffc531"/>
+  </g>
+</svg>

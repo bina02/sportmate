@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a74ff"/>
+      <stop offset="1" stop-color="#1546cc"/>
+    </linearGradient>
+    <clipPath id="ball"><circle cx="512" cy="512" r="300"/></clipPath>
+  </defs>
+  <rect id="bg" width="1024" height="1024" rx="228" fill="url(#bg-grad)"/>
+  <g id="art">
+    <!-- A ball whose seam is an S for SportMate. -->
+    <circle cx="512" cy="512" r="300" fill="#fff"/>
+    <g clip-path="url(#ball)">
+      <path d="M760 340 C640 200 380 250 420 400 C450 510 620 500 610 640 C600 780 380 800 264 684" fill="none" stroke="#1d5bff" stroke-width="60" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>
