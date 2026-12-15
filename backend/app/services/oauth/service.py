@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import InvalidTokenError, create_purpose_token, decode_purpose_token
 from app.domain.enums import AuthProvider
 from app.models import User, UserIdentity
+from app.repositories.account_key_repository import AccountKeyRepository
 from app.repositories.identity_repository import IdentityRepository
 from app.repositories.user_repository import UserRepository
 from app.services.auth_service import MIN_AGE, AgeRequirementError, age_on, normalize_email
@@ -91,6 +92,7 @@ class OAuthService:
         self._users = users
         self._identities = identities
         self._providers = providers
+        self._keys = AccountKeyRepository(session)
 
     def enabled_providers(self) -> list[str]:
         return sorted(self._providers)
@@ -211,6 +213,10 @@ class OAuthService:
         try:
             # Both unique constraints decide races: the same external account finishing
             # sign-up twice, or an email registered meanwhile.
+            await self._session.flush()
+            if claims["provider"] == AuthProvider.LINE.value:
+                # A LINE account that belonged to a deleted account brings its record.
+                await self._keys.keep_line(user, claims["sub"])
             await self._session.commit()
         except IntegrityError as exc:
             await self._session.rollback()
@@ -239,6 +245,9 @@ class OAuthService:
             )
         )
         try:
+            await self._session.flush()
+            if account.provider == AuthProvider.LINE:
+                await self._keys.keep_line(user, account.subject)
             await self._session.commit()
         except IntegrityError as exc:
             # Raced with another request linking the same account.

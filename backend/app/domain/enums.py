@@ -27,6 +27,8 @@ class GameStatus(StrEnum):
 class CancelReason(StrEnum):
     # Fewer players than `min_players` when the 24-hour check ran.
     NOT_ENOUGH_PLAYERS = "NOT_ENOUGH_PLAYERS"
+    # The host deleted their account before the game took place.
+    HOST_WITHDREW = "HOST_WITHDREW"
 
 
 class JoinPolicy(StrEnum):
@@ -143,3 +145,12 @@ class AuthProvider(StrEnum):
 
     GOOGLE = "google"
     LINE = "line"
+
+
+class AccountKeyKind(StrEnum):
+    """What a kept account key was made from (docs/phone-verification.md)."""
+
+    # A phone number confirmed by SMS (Firebase Authentication).
+    PHONE = "PHONE"
+    # A LINE account. LINE itself only registers accounts with a phone number.
+    LINE = "LINE"

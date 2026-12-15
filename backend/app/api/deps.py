@@ -13,6 +13,7 @@ from app.core.redis import get_redis
 from app.core.security import InvalidTokenError, decode_access_token
 from app.models import User
 from app.realtime.hub import RedisEventPublisher
+from app.repositories.account_key_repository import AccountKeyRepository
 from app.repositories.attendance_repository import AttendanceRepository
 from app.repositories.block_repository import BlockRepository
 from app.repositories.capacity_guard import build_capacity_guard
@@ -29,6 +30,7 @@ from app.repositories.seat_offer_repository import SeatOfferRepository
 from app.repositories.sport_repository import SportRepository
 from app.repositories.user_repository import UserRepository
 from app.repositories.venue_repository import VenueRepository
+from app.services.account_service import AccountService
 from app.services.attendance_service import AttendanceService
 from app.services.auth_service import AuthService
 from app.services.chat_service import ChatService
@@ -39,6 +41,11 @@ from app.services.notifications import NotificationService
 from app.services.oauth.providers import OAuthProvider, build_providers, oauth_http
 from app.services.oauth.service import OAuthService
 from app.services.participation_service import ParticipationService
+from app.services.phone_verification import (
+    FirebasePhoneTokenVerifier,
+    PhoneTokenVerifier,
+    PhoneVerificationService,
+)
 from app.services.profile_photo_service import ProfilePhotoService
 from app.services.social_service import SocialService
 from app.services.user_service import UserService
@@ -131,6 +138,13 @@ def get_participation_service(session: SessionDep, redis: RedisDep) -> Participa
     )
 
 
+def get_account_service(
+    session: SessionDep,
+    participations: Annotated[ParticipationService, Depends(get_participation_service)],
+) -> AccountService:
+    return AccountService(session, UserRepository(session), participations)
+
+
 def get_chat_service(session: SessionDep, redis: RedisDep) -> ChatService:
     return ChatService(
         session,
@@ -172,6 +186,32 @@ def get_attendance_service(session: SessionDep) -> AttendanceService:
     )
 
 
+@lru_cache
+def get_phone_token_verifier() -> PhoneTokenVerifier | None:
+    """Firebase ID token checker, or None when no Firebase project is configured.
+
+    One instance per process so Google's signing keys stay cached. Tests override it.
+    """
+    project_id = get_settings().firebase_project_id
+    return FirebasePhoneTokenVerifier(project_id, oauth_http) if project_id else None
+
+
+def get_phone_verification_service(
+    session: SessionDep,
+    verifier: Annotated[PhoneTokenVerifier | None, Depends(get_phone_token_verifier)],
+) -> PhoneVerificationService:
+    if verifier is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Phone verification is not enabled")
+    return PhoneVerificationService(
+        session, AccountKeyRepository(session), verifier, get_settings().account_key_secret
+    )
+
+
+def phone_verification_required() -> bool:
+    """Whether joining and hosting need a verified phone. Tests override it."""
+    return get_settings().phone_verification_enabled
+
+
 def get_rate_limiter(redis: RedisDep) -> RateLimiter:
     return RateLimiter(redis)
 
@@ -182,12 +222,16 @@ AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 OAuthServiceDep = Annotated[OAuthService, Depends(get_oauth_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 ProfilePhotoServiceDep = Annotated[ProfilePhotoService, Depends(get_profile_photo_service)]
+AccountServiceDep = Annotated[AccountService, Depends(get_account_service)]
 AttendanceServiceDep = Annotated[AttendanceService, Depends(get_attendance_service)]
 HostTransferServiceDep = Annotated[HostTransferService, Depends(get_host_transfer_service)]
 ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]
 NotificationServiceDep = Annotated[NotificationService, Depends(get_notification_service)]
 PushSubscriptionServiceDep = Annotated[
     PushSubscriptionService, Depends(get_push_subscription_service)
+]
+PhoneVerificationServiceDep = Annotated[
+    PhoneVerificationService, Depends(get_phone_verification_service)
 ]
 SocialServiceDep = Annotated[SocialService, Depends(get_social_service)]
 GameServiceDep = Annotated[GameService, Depends(get_game_service)]
@@ -241,3 +285,23 @@ async def get_optional_user(
 
 CurrentUserDep = Annotated[User, Depends(get_current_user)]
 OptionalUserDep = Annotated[User | None, Depends(get_optional_user)]
+
+
+# The `detail` the app looks for to open the phone verification sheet.
+PHONE_VERIFICATION_REQUIRED = "Phone verification required"
+
+
+async def get_verified_user(
+    user: CurrentUserDep, required: Annotated[bool, Depends(phone_verification_required)]
+) -> User:
+    """The signed-in user, who must have verified a phone (or signed up with LINE).
+
+    For joining, hosting and saying yes to a friend's application: the actions whose
+    no-shows would follow the person to a new account (docs/phone-verification.md).
+    """
+    if required and user.identity_verified_at is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, PHONE_VERIFICATION_REQUIRED)
+    return user
+
+
+VerifiedUserDep = Annotated[User, Depends(get_verified_user)]

@@ -15,6 +15,8 @@
 | DELETE | `/api/v1/auth/identities/{provider}` | Bearer | Unlink (refused if it is the only way to log in) |
 | GET | `/api/v1/users/me` | Bearer | Own profile, including email and birth date |
 | PATCH | `/api/v1/users/me` | Bearer | Partial update of nickname, bio, home area |
+| DELETE | `/api/v1/users/me` | Bearer | Delete the account (退会); body `{"password"}`, null for LINE/Google-only accounts |
+| POST | `/api/v1/users/me/phone` | Bearer | Firebase ID token from an SMS sign-in → phone verified ([phone-verification.md](phone-verification.md)) |
 | POST / DELETE | `/api/v1/users/me/avatar` | Bearer | Upload or remove the profile picture ([media.md](media.md)) |
 | POST | `/api/v1/users/me/photos` | Bearer | Add a photo to the self-introduction (up to 6) |
 | DELETE | `/api/v1/users/me/photos/{id}` | Bearer | Remove one of those photos |
@@ -68,6 +70,33 @@ so free text ("那覇", "那覇市", "Naha") would break it. The list lives in
 **Public vs. private profile.** Other players see nickname, area, age group and
 sports. Email and birth date are only in `/users/me`. Profiles are visible to signed-in
 users only. Sign-up is limited to ages 13 and up.
+
+## Deleting an account (退会)
+
+`DELETE /users/me` runs in one transaction, so it happens completely or not at all:
+
+1. **Re-confirm.** An account with a password must send it again (403 if wrong). A
+   LINE/Google-only account has no password; the app asks the user to type 「退会する」.
+2. **Leave upcoming games.** The user's row is locked first (the same lock every
+   application takes, so nobody can add them to a game meanwhile), then each upcoming
+   game in id order: seat lock, then the participation row, as in a normal cancel.
+   Seats freed go to the waitlist through `SeatHandover`. No late cancellation is
+   recorded: there is no account left to judge.
+3. **Hosted games are called off.** Status `CANCELLED`, reason `HOST_WITHDREW`, and a
+   `GAME_CANCELLED` notification to everyone who was in or waiting.
+4. **Anonymise, don't delete.** Games, results, host transfers and chat messages point
+   at the user, and other players' history should not change under them. So the row
+   stays with `deleted_at` set and nickname 退会したユーザー; email, password, birth date,
+   photo, bio, area and sports are wiped. Friendships and blocks (both directions),
+   LINE/Google links, push devices, the inbox and read markers are deleted.
+5. **Gone everywhere at once.** `UserRepository.get` treats a deleted row as missing,
+   so the token, the WebSocket, profiles, search, friend requests and DMs all stop
+   working without checks scattered around the code.
+
+The email and the LINE/Google accounts are free again afterwards, so the same person
+can sign up as a new account. Under Japan's APPI, personal data no longer needed for its
+purpose should be erased without delay (Art. 22); what is kept (messages, game records)
+is no longer tied to an identifiable person.
 
 ## Sign up and log in with LINE or Google
 

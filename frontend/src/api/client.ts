@@ -65,4 +65,4 @@ export const apiUpload = <T>(path: string, file: Blob, filename: string) => {
   form.append("file", file, filename);
   return request<T>("POST", path, { form });
 };
-export const apiDelete = <T = void>(path: string) => request<T>("DELETE", path);
+export const apiDelete = <T = void>(path: string, body?: unknown) => request<T>("DELETE", path, { body });

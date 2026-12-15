@@ -1,10 +1,19 @@
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import lazyload
 
-from app.models import Block, User
+from app.models import (
+    Block,
+    ConversationRead,
+    Friendship,
+    NotificationOutbox,
+    PushSubscription,
+    User,
+    UserIdentity,
+    UserSport,
+)
 
 
 class UserRepository:
@@ -12,10 +21,28 @@ class UserRepository:
         self._session = session
 
     async def get(self, user_id: int) -> User | None:
-        return await self._session.get(User, user_id)
+        """An account that exists and has not been deleted.
+
+        A deleted account keeps its row for the games and messages that point at it,
+        but to everything that looks a user up (sign-in, profiles, friends, DMs) it is
+        gone.
+        """
+        user = await self._session.get(User, user_id)
+        return None if user is None or user.is_deleted else user
 
     async def get_by_email(self, email: str) -> User | None:
+        # A deleted account has no email, so it is never found here.
         return await self._session.scalar(select(User).where(User.email == email))
+
+    async def lock(self, user_id: int) -> None:
+        """Hold the user's row until the transaction ends (`FOR NO KEY UPDATE`).
+
+        The same lock `ScheduleRepository.lock` takes, so a deletion waits for, and
+        then shuts out, any application that is putting this user into a game.
+        """
+        await self._session.execute(
+            select(User.id).where(User.id == user_id).with_for_update(key_share=True)
+        )
 
     def add(self, user: User) -> None:
         self._session.add(user)
@@ -29,6 +56,7 @@ class UserRepository:
             .where(
                 User.nickname.icontains(text, autoescape=True),
                 User.id != viewer_id,
+                User.deleted_at.is_(None),
                 User.id.not_in(blocked),
                 User.id.not_in(blocked_by),
             )
@@ -37,3 +65,23 @@ class UserRepository:
             .limit(limit)
         )
         return (await self._session.scalars(stmt)).all()
+
+    async def delete_links(self, user_id: int) -> None:
+        """Delete the rows that tie a deleted account to people, devices and logins.
+
+        Friendships and blocks in both directions, LINE/Google links (so the same
+        LINE or Google account can sign up afresh), push devices, the notification
+        inbox, read markers and sports. Games, results and messages stay.
+        """
+        for stmt in (
+            delete(Friendship).where(
+                or_(Friendship.user_id == user_id, Friendship.friend_id == user_id)
+            ),
+            delete(Block).where(or_(Block.blocker_id == user_id, Block.blocked_id == user_id)),
+            delete(UserIdentity).where(UserIdentity.user_id == user_id),
+            delete(PushSubscription).where(PushSubscription.user_id == user_id),
+            delete(NotificationOutbox).where(NotificationOutbox.user_id == user_id),
+            delete(ConversationRead).where(ConversationRead.user_id == user_id),
+            delete(UserSport).where(UserSport.user_id == user_id),
+        ):
+            await self._session.execute(stmt.execution_options(synchronize_session=False))

@@ -3,6 +3,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator
 
+from app.core.config import get_settings
 from app.domain.areas import OKINAWA_MUNICIPALITIES
 from app.domain.enums import AgeGroup, Attendance, FriendshipState, SkillLevel
 from app.domain.school import age_group
@@ -122,10 +123,31 @@ class MyProfile(PublicProfile):
 
     email: EmailStr | None
     birth_date: date
+    identity_verified: bool = Field(
+        description="Verified a phone number by SMS, or signed up / linked with LINE"
+    )
+    phone_verification_required: bool = Field(
+        description="Must verify a phone number before joining or hosting a game"
+    )
 
     @classmethod
     def from_user(cls, user: User) -> "MyProfile":
-        return cls(**_profile_fields(user), email=user.email, birth_date=user.birth_date)
+        verified = user.identity_verified_at is not None
+        return cls(
+            **_profile_fields(user),
+            email=user.email,
+            birth_date=user.birth_date,
+            identity_verified=verified,
+            phone_verification_required=(
+                get_settings().phone_verification_enabled and not verified
+            ),
+        )
+
+
+class PhoneVerification(BaseModel):
+    id_token: str = Field(
+        min_length=1, max_length=4096, description="Firebase ID token from a phone sign-in"
+    )
 
 
 def _sport_item(row: UserSport) -> UserSportItem:
@@ -143,3 +165,9 @@ def _profile_fields(user: User) -> dict[str, object]:
         "sports": [_sport_item(row) for row in user.sports],
         "photos": [ProfilePhoto(id=p.id, url=p.url) for p in user.photos],
     }
+
+
+class AccountDeletion(BaseModel):
+    # Required for accounts that have a password; accounts made with LINE or Google
+    # and no password leave it out.
+    password: str | None = Field(default=None, max_length=128)

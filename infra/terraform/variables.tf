@@ -66,3 +66,9 @@ variable "vapid_subject" {
   type        = string
   default     = ""
 }
+
+variable "firebase_project_id" {
+  description = "Firebase project whose Authentication sends phone verification SMS. Empty turns verification off."
+  type        = string
+  default     = ""
+}
