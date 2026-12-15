@@ -1,0 +1,12 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+
+# The project's region from AWS Settings > Project > Additional info.
+region = "ap-southeast-2"
+
+alert_email        = "you@example.com"
+monthly_budget_usd = 45
+
+# docker compose run --rm api python -m scripts.vapid_keys
+vapid_public_key  = ""
+vapid_private_key = ""
+vapid_subject     = "mailto:you@example.com"

@@ -18,6 +18,7 @@ app store.
 | Web | React, TypeScript, Vite, TanStack Query, vite-plugin-pwa |
 | Local env | Docker Compose |
 | CI | GitHub Actions |
+| Hosting | AWS: CloudFront, S3, EC2 (Docker), RDS, Terraform ([docs/deployment.md](docs/deployment.md)) |
 
 ## Repository layout
 
@@ -45,6 +46,7 @@ frontend/           React PWA
   src/pages/        Screen components
   src/styles/       Design tokens and component styles
 docs/               Design notes
+infra/              AWS: Terraform, production compose file, deploy script
 ```
 
 ## Getting started
@@ -144,4 +146,5 @@ See [docs/database.md](docs/database.md) for the schema and
 [docs/attendance.md](docs/attendance.md) for check-in and how attendance is decided, and
 [docs/host-transfer.md](docs/host-transfer.md) for handing a game to another player, and
 [docs/chat.md](docs/chat.md) for direct messages, game chats and live delivery, and
-[docs/notifications.md](docs/notifications.md) for the notification inbox and how notifications are delivered.
+[docs/notifications.md](docs/notifications.md) for the notification inbox and how notifications are delivered, and
+[docs/deployment.md](docs/deployment.md) for the AWS setup, costs, monitoring and runbook.

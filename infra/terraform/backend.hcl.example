@@ -1,0 +1,4 @@
+# Copy to backend.hcl (git-ignored) after applying bootstrap/, then:
+#   terraform init -backend-config=backend.hcl
+bucket = "sportmate-tfstate-<account id>"
+region = "ap-southeast-2"
