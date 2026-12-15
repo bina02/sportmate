@@ -98,7 +98,7 @@ export function FriendsPage() {
         </section>
       )}
 
-      <Link to="/?friends=1" className="card soft">
+      <Link to="/search?friends=1" className="card soft">
         <div className="card-title">友達の試合</div>
         <p className="muted">友達が作成・参加している試合をホームでまとめて見られます。</p>
       </Link>
