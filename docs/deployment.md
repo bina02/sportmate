@@ -48,7 +48,7 @@ and HTTPS (required for Web Push and home-screen install) comes from CloudFront'
 default certificate before there is a custom domain.
 
 **Managed database, self-run app server.** The data that matters is in PostgreSQL, so
-that part gets automated backups (7 days, point-in-time restore), encrypted storage
+that part gets automated backups with point-in-time restore (1 day: the free plan refuses longer retention; 7 after an upgrade), encrypted storage
 and patching from RDS. The API, worker and Redis are stateless or rebuildable, so they
 share one small instance. Redis keeps no data on disk: it carries live events, locks
 and counters that PostgreSQL can rebuild.

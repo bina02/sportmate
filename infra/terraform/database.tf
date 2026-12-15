@@ -27,7 +27,7 @@ resource "aws_db_instance" "main" {
   publicly_accessible    = false
   multi_az               = false # single-AZ for the beta; see docs/deployment.md
 
-  backup_retention_period    = 7
+  backup_retention_period    = var.db_backup_retention_days
   backup_window              = "18:00-19:00" # 03:00-04:00 JST
   maintenance_window         = "sun:19:00-sun:20:00"
   auto_minor_version_upgrade = true
