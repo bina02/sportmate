@@ -3,7 +3,7 @@ import { createContext, useCallback, useEffect, useMemo, useState, type ReactNod
 import * as authApi from "../api/auth";
 import { setUnauthorizedHandler } from "../api/client";
 import { getMe } from "../api/users";
-import type { MyProfile, SignupInput, TokenResponse } from "../types/api";
+import type { MyProfile, TokenResponse } from "../types/api";
 import { forgetPushDevice, syncPushDevice } from "../pwa";
 import { tokenStorage } from "./tokenStorage";
 
@@ -11,8 +11,8 @@ type AuthState = {
   user: MyProfile | undefined;
   /** True while a stored token is being checked against the API on startup. */
   isLoading: boolean;
+  /** Email + password, for accounts made before sign-up became LINE/Google only. */
   login: (email: string, password: string) => Promise<void>;
-  signup: (input: SignupInput) => Promise<void>;
   /** Sign in with a session the API already issued (LINE/Google sign-in). */
   acceptSession: (response: TokenResponse) => void;
   /** Sign out. `accountDeleted`: the account was just deleted (退会); the login page says so. */
@@ -65,7 +65,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: hasToken ? me.data : undefined,
       isLoading: hasToken && me.isPending,
       login: async (email, password) => accept(await authApi.login(email, password)),
-      signup: async (input) => accept(await authApi.signup(input)),
       acceptSession: accept,
       logout,
       accountDeleted,

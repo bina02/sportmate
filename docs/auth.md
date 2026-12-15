@@ -4,8 +4,7 @@
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
-| POST | `/api/v1/auth/signup` | – | Create an account; returns a token so the user is signed in right away |
-| POST | `/api/v1/auth/login` | – | Email + password → access token |
+| POST | `/api/v1/auth/login` | – | Email + password → access token (only accounts made before sign-up became LINE/Google only) |
 | GET | `/api/v1/auth/oauth/providers` | – | LINE/Google providers configured on this server |
 | POST | `/api/v1/auth/oauth/{provider}/start` | – | Authorize URL + signed flow token (`purpose`: `login` or `link`) |
 | POST | `/api/v1/auth/oauth/{provider}/callback` | – | Code from the provider → signed in, or a sign-up token for a new account |
@@ -25,10 +24,22 @@
 | GET | `/api/v1/sports` | – | Sport master, for pickers |
 | GET | `/api/v1/areas` | – | The 41 Okinawa municipalities accepted as a home area |
 
-In Swagger (`/docs`), sign up or log in, copy `access_token`, and paste it into
-**Authorize**.
+In Swagger (`/docs`), log in (locally, with a demo account from `scripts.demo_data`),
+copy `access_token`, and paste it into **Authorize**.
 
 ## Design decisions
+
+**Sign-up is LINE or Google only.** Hardly anyone signs up for a new app with an email
+and a password any more, and one less form means one less place for weak or reused
+passwords, unverified addresses and a password-reset flow that would have to be built.
+LINE also covers the phone check for free ([phone-verification.md](phone-verification.md)).
+`POST /auth/signup` is gone. Accounts made by email before that keep working:
+`POST /auth/login` stays, and the login screen hides its form behind
+「メールアドレスでログイン（以前に登録した方）」. Those users can link LINE or Google under
+Profile → ログイン方法 and log in that way from then on. Tests and the local demo data
+still make email + password accounts, directly through `AuthService`, so they don't
+need a LINE/Google round trip for every player. Sign in with Apple is planned for the
+App Store release.
 
 **Stateless JWT access tokens (HS256).** The API reads only the user id from the
 token (`sub`), so any instance can verify a request without a session store. The
@@ -45,9 +56,7 @@ following NIST SP 800-63B.
 body, and an unknown email is still checked against a dummy hash so both take the same
 time.
 
-**The unique constraint decides duplicate emails.** Signup does not check "does this
-email exist?" first: two concurrent signups would both pass that check. It inserts and
-turns the `IntegrityError` into 409. Emails are lowercased before storage and lookup.
+**Emails are lowercased** before storage and lookup, so login is case-insensitive.
 
 **Profile writes split by meaning.** Profile fields are a `PATCH` (only sent fields
 change; `null` clears an optional field). Sports are a `PUT` of the whole list, which
@@ -142,17 +151,17 @@ signature check (no JWKS fetch needed).
 belongs to one user, and a user links at most one account per provider. Emails change
 and can be reused; `sub` does not.
 
-**Same email as an existing account: no automatic merge.** Email sign-up does not
-verify addresses, so an existing account with `taro@gmail.com` may have been made by
-someone else, waiting for the real owner to sign in with Google and be merged in
+**Same email as an existing account: no automatic merge.** Email sign-up (as it was
+before it was removed) did not verify addresses, so an existing account with
+`taro@gmail.com` may have been made by someone else, waiting for the real owner to sign in with Google and be merged in
 (pre-account takeover). The callback answers 409 `email_in_use` and the app asks the
-user to log in with the password and link Google under Profile → ログイン方法, which
+user to log in with the password (the folded email login) and link Google under Profile → ログイン方法, which
 proves control of both.
 
 **New users fill in a short profile.** The provider proves identity but not age, so a
 new LINE/Google user gets a 30-minute sign-up token and a form for nickname (prefilled
-with the provider's name), birth date (13+ check) and area. Then, as with
-email sign-up, the profile screen prompts for sports. The provider's picture becomes
+with the provider's name), birth date (13+ check) and area. Then the profile
+screen prompts for sports. The provider's picture becomes
 the avatar.
 
 **Which email the account gets.** Google's email is used when `email_verified` is
@@ -211,9 +220,8 @@ Trade-off: a script injected into the page (XSS) could read `localStorage`.
 
 - Refresh tokens in an httpOnly, SameSite cookie with a short-lived in-memory access
   token, and server-side revocation (logout everywhere).
-- Rate limiting on `/auth/login` (Redis counter per IP and email).
-- Email verification and password reset. With verified emails, a matching email
-  could be linked automatically after the user confirms.
-- Setting a password on an account made with LINE/Google.
+- Rate limiting on `/auth/login` (Redis counter per IP and email), while it exists.
+- Once the older email accounts have linked LINE/Google (or a deadline passes),
+  remove `/auth/login` and the password column.
 - Sign in with Apple when the app ships to the App Store (required there when other
   social logins are offered).

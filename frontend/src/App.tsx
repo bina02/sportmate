@@ -10,6 +10,7 @@ import { FriendsPage } from "./pages/FriendsPage";
 import { GameCreatePage } from "./pages/GameCreatePage";
 import { GameDetailPage } from "./pages/GameDetailPage";
 import { GameList } from "./pages/GameList";
+import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { MessagesPage } from "./pages/MessagesPage";
 import { MyGamesPage } from "./pages/MyGamesPage";
@@ -18,7 +19,6 @@ import { NotificationsPage } from "./pages/NotificationsPage";
 import { ProfileEditPage } from "./pages/ProfileEditPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { SeatOfferPage } from "./pages/SeatOfferPage";
-import { SignupPage } from "./pages/SignupPage";
 import { SocialSignupPage } from "./pages/SocialSignupPage";
 import { UserPage } from "./pages/UserPage";
 
@@ -31,16 +31,18 @@ export function App() {
         <PhoneVerificationProvider>
         <Routes>
           <Route element={<AppShell />}>
-            {/* The four tabs */}
+            {/* The tabs; 試合を作る in the middle opens its own screen */}
             <Route element={<TabLayout />}>
-              <Route index element={<AppStartGate><GameList /></AppStartGate>} />
+              <Route index element={<AppStartGate><HomePage /></AppStartGate>} />
+              <Route path="search" element={<GameList />} />
               <Route path="my-games" element={signedIn(<MyGamesPage />)} />
               <Route path="messages" element={signedIn(<MessagesPage />)} />
               <Route path="profile" element={signedIn(<ProfilePage />)} />
             </Route>
 
             <Route path="login" element={<LoginPage />} />
-            <Route path="signup" element={<SignupPage />} />
+            {/* Email sign-up was removed; old links land on the login page. */}
+            <Route path="signup" element={<Navigate to="/login" replace />} />
             <Route path="signup/social" element={<SocialSignupPage />} />
             <Route path="auth/callback/:provider" element={<OAuthCallbackPage />} />
             <Route path="games/:id" element={<GameDetailPage />} />

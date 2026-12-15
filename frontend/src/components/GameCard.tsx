@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { GAME_STATUS_LABELS, JOIN_POLICY_SHORT, SKILL_LEVEL_LABELS } from "../labels";
 import { formatGameTime } from "../time";
 import type { GameSummary } from "../types/api";
+import { SportCover } from "./ui/SportCover";
 
 /** "10人中7人参加" and what is left, as shown on lists and the detail page. */
 export function seatSummary(game: Pick<GameSummary, "capacity" | "current_count" | "remaining" | "status">) {
@@ -28,23 +29,52 @@ export function GameTags({ game, extra }: { game: GameSummary; extra?: ReactNode
   );
 }
 
-/** A game in a list. `tags` replaces the default tags; `children` adds a footer row. */
-export function GameCard({ game, tags, children }: { game: GameSummary; tags?: ReactNode; children?: ReactNode }) {
-  const seats = seatSummary(game);
-  const body = (
-    <>
-      {tags ?? <GameTags game={game} />}
-      <div className="title">{game.title}</div>
-      <div className="muted">
-        {formatGameTime(game.starts_at, game.ends_at)}・{game.place_name}
-      </div>
-      {!children && (
-        <div className="row between">
-          <span className="count">{seats.count}</span>
-          {seats.left && <span className={seats.full ? "seats full" : "seats"}>{seats.left}</span>}
-        </div>
+/** On a list only what is out of the ordinary: full, cancelled, needs approval. */
+function ListTags({ game }: { game: GameSummary }) {
+  const ended = game.status === "CANCELLED" || game.status === "FINISHED";
+  if (!ended && game.remaining > 0 && game.join_policy === "FREE") return null;
+  return (
+    <div className="row wrap">
+      {ended ? (
+        <span className="tag danger">{GAME_STATUS_LABELS[game.status]}</span>
+      ) : (
+        game.remaining === 0 && <span className="tag warn">満員・キャンセル待ち</span>
       )}
-    </>
+      {!ended && game.join_policy === "APPROVAL" && <span className="tag gray">{JOIN_POLICY_SHORT[game.join_policy]}</span>}
+    </div>
+  );
+}
+
+/** How full the game is, as a thin bar. */
+export function SeatBar({ game }: { game: Pick<GameSummary, "capacity" | "current_count" | "remaining"> }) {
+  const pct = Math.min(100, Math.round((game.current_count / Math.max(1, game.capacity)) * 100));
+  return (
+    <div className={game.remaining === 0 ? "seat-bar full" : "seat-bar"} aria-hidden>
+      <i style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+/** A game in a list: its picture, then time, title and seats. `tags` replaces the
+ * default tags; `children` adds a footer row. */
+export function GameCard({ game, tags, children }: { game: GameSummary; tags?: ReactNode; children?: ReactNode }) {
+  const body = (
+    <div className="game-row">
+      <SportCover sport={game.sport} variant="thumb" />
+      <div className="grow stack tight game-text">
+        <span className="when">{formatGameTime(game.starts_at, game.ends_at)}</span>
+        <div className="title">{game.title}</div>
+        <div className="meta-line">
+          <span className="ellipsis">{game.place_name}</span>
+          <span className="nowrap">{SKILL_LEVEL_LABELS[game.skill_level]}</span>
+          <span className="nowrap">
+            {game.current_count}/{game.capacity}人
+          </span>
+        </div>
+        {tags ?? <ListTags game={game} />}
+        {!children && <SeatBar game={game} />}
+      </div>
+    </div>
   );
   if (children) {
     return (
@@ -59,6 +89,31 @@ export function GameCard({ game, tags, children }: { game: GameSummary; tags?: R
   return (
     <Link to={`/games/${game.id}`} className="card game-card">
       {body}
+    </Link>
+  );
+}
+
+/** A big picture card for the top of home. */
+export function FeaturedGameCard({ game }: { game: GameSummary }) {
+  const seats = seatSummary(game);
+  return (
+    <Link to={`/games/${game.id}`} className="featured-card">
+      <SportCover sport={game.sport} variant="card">
+        <div className="featured-text">
+          <div className="row wrap">
+            <span className="tag on-photo strong-tag">{game.sport.name}</span>
+            <span className="tag on-photo">{SKILL_LEVEL_LABELS[game.skill_level]}</span>
+          </div>
+          <div className="featured-title">{game.title}</div>
+          <div className="featured-meta">
+            {formatGameTime(game.starts_at, game.ends_at)}・{game.place_name}
+          </div>
+          <div className="row between">
+            <span className="featured-seats">{seats.count}</span>
+            {seats.left && <span className="featured-left">{seats.left}</span>}
+          </div>
+        </div>
+      </SportCover>
     </Link>
   );
 }

@@ -16,7 +16,7 @@ const PERIODS: { value: Period; label: string }[] = [
   { value: "week", label: "7日以内" },
 ];
 
-/** Home: find a game by sport, area and day. */
+/** さがす: find a game by sport, area and day. */
 export function GameList() {
   const { sports, areas } = useReferenceData();
   const { filters, update, games } = useGameSearch();
@@ -36,14 +36,8 @@ export function GameList() {
 
   return (
     <Screen
-      title="試合を探す"
+      title="さがす"
       actions={actions}
-      footer={
-        <Link to="/games/new" className="btn">
-          <Icon name="plus" size={20} />
-          試合を作成
-        </Link>
-      }
     >
       <div className="chips" role="group" aria-label="種目">
         {[{ code: "", name: "すべて" }, ...sports].map((s) => (
@@ -104,3 +98,4 @@ export function GameList() {
     </Screen>
   );
 }
+
