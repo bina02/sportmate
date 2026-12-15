@@ -6,6 +6,7 @@ import { SportCover } from "../components/ui/SportCover";
 import { GameTabs } from "../components/game/GameTabs";
 import { HostRequests } from "../components/game/HostRequests";
 import { JoinSheet } from "../components/game/JoinSheet";
+import { LineMark } from "../components/ui/LineMark";
 import { MyStatus } from "../components/game/MyStatus";
 import { RemovePlayer } from "../components/game/RemovePlayer";
 import { HostTransferPanel } from "../components/HostTransferPanel";
@@ -295,15 +296,6 @@ function PublishedCard({ game }: { game: GameDetail }) {
         </button>
       </div>
     </div>
-  );
-}
-
-function LineMark() {
-  return (
-    <svg width="22" height="20" viewBox="0 0 30 28" aria-hidden="true">
-      <path d="M15 1C7.3 1 1 6 1 12.2c0 5.5 4.9 10.1 11.6 11-.3 1.3-1 3-1.9 3.9 2.6-.3 7-2.6 10.5-5.6 3.8-2 6.8-5.4 6.8-9.3C29 6 22.7 1 15 1z" fill="#fff" />
-      <text x="15" y="15.6" textAnchor="middle" fontWeight="900" fontSize="7.6" fill="#06C755">LINE</text>
-    </svg>
   );
 }
 

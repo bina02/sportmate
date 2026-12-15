@@ -55,6 +55,15 @@ SPORTS: list[tuple[str, str, int, int, bool]] = [
     ("surfing", "サーフィン", 6, 2, False),
     ("bouldering", "ボルダリング", 6, 2, False),
     ("yoga", "ヨガ", 10, 2, False),
+    ("american_football", "アメフト", 22, 10, False),
+    ("sup", "SUP(サップ)", 8, 2, False),
+    ("kayak", "カヤック", 8, 2, False),
+    ("diving", "ダイビング", 6, 2, False),
+    ("fitness", "フィットネス", 10, 2, False),
+    ("boxing", "ボクシング", 6, 2, False),
+    ("karate", "空手", 10, 2, False),
+    ("dance", "ダンス", 10, 2, False),
+    ("skateboard", "スケートボード", 8, 2, False),
     # Any other sport; the host names it on the game (app/domain/sports.py).
     ("other", "その他", 10, 2, False),
 ]
