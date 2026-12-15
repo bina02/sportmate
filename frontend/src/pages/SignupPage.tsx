@@ -39,7 +39,6 @@ export function SignupPage() {
   return (
     <Screen title="新規登録" back="/login">
       <form className="stack auth" onSubmit={onSubmit}>
-        <SocialButtons returnTo="/" />
         <label className="field">
           メールアドレス
           <input
@@ -101,6 +100,7 @@ export function SignupPage() {
         <button className="btn" disabled={submitting}>
           {submitting ? "登録中…" : "登録する"}
         </button>
+        <SocialButtons returnTo="/" />
         <p className="muted center">
           すでにアカウントをお持ちの方は <Link to="/login">ログイン</Link>
         </p>
