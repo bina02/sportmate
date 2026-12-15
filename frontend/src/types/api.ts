@@ -60,13 +60,6 @@ export type TokenResponse = {
   user: MyProfile;
 };
 
-export type SignupInput = {
-  email: string;
-  password: string;
-  nickname: string;
-  birth_date: string;
-  home_area?: string | null;
-};
 
 export type AuthProviderName = "google" | "line";
 
@@ -74,7 +67,12 @@ export type OAuthResult =
   | { result: "signed_in"; session: TokenResponse }
   | { result: "signup_required"; signup_token: string; email: string | null; nickname: string | null };
 
-export type SocialSignupInput = Omit<SignupInput, "email" | "password"> & { signup_token: string };
+export type SocialSignupInput = {
+  signup_token: string;
+  nickname: string;
+  birth_date: string;
+  home_area?: string | null;
+};
 
 export type LoginMethods = {
   has_password: boolean;

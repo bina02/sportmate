@@ -78,7 +78,7 @@ export function OAuthCallbackPage() {
 
 function loginErrorMessage(err: unknown, provider: AuthProviderName): string {
   if (err instanceof ApiError && err.detail === "email_in_use") {
-    return `この${PROVIDER_LABELS[provider]}アカウントのメールアドレスで登録済みのアカウントがあります。メールアドレスとパスワードでログインしてから、プロフィール編集の「ログイン方法」で${PROVIDER_LABELS[provider]}を連携してください。`;
+    return `この${PROVIDER_LABELS[provider]}アカウントのメールアドレスで登録済みのアカウントがあります。ログイン画面の「メールアドレスでログイン」から入ってから、プロフィール編集の「ログイン方法」で${PROVIDER_LABELS[provider]}を連携してください。`;
   }
   if (err instanceof ApiError && err.status === 404) return "このログイン方法は現在利用できません。";
   return "ログインできませんでした。もう一度お試しください。";

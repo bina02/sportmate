@@ -11,8 +11,8 @@ export const useOAuthProviders = () =>
   useQuery({ queryKey: ["oauth-providers"], queryFn: getProviders, staleTime: Infinity, select: (d) => d.providers });
 
 /**
- * "Continue with LINE / Google", placed under the email form's submit button
- * behind an 「または」 divider. Shows only the providers the server has keys for.
+ * "Continue with LINE / Google": the way to sign up and log in. Shows only the
+ * providers the server has keys for.
  */
 export function SocialButtons({ returnTo }: { returnTo: string }) {
   const { data: providers = [] } = useOAuthProviders();
@@ -33,9 +33,6 @@ export function SocialButtons({ returnTo }: { returnTo: string }) {
 
   return (
     <div className="stack social">
-      <div className="divider">
-        <span>または</span>
-      </div>
       {ORDER.filter((p) => providers.includes(p)).map((p) => (
         <button key={p} type="button" className={`btn social-btn ${p}`} disabled={pending !== null} onClick={() => go(p)}>
           <span className="social-mark" aria-hidden="true">
