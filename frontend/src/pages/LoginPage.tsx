@@ -1,10 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { errorMessage } from "../api/errors";
 import { SocialButtons, useOAuthProviders } from "../components/SocialButtons";
-import { Sheet } from "../components/ui/Sheet";
 import { useAuth } from "../hooks/useAuth";
-import { isStandalone } from "../pwa";
 
 // One photo per sport, shown in this order. Credits: public/login/CREDITS.md
 const SLIDES = ["soccer", "surfing", "tennis", "basketball", "volleyball", "baseball", "badminton", "running", "golf"];
@@ -14,10 +12,9 @@ export function LoginPage() {
   const { accountDeleted } = useAuth();
   const from = (useLocation().state as { from?: string } | null)?.from ?? "/";
   const { data: providers, isPending: providersPending } = useOAuthProviders();
-  // Email login is only for accounts made before sign-up became LINE/Google only, so it
-  // sits behind a small link. A server with no LINE/Google keys (local dev) opens it.
+  // LINE and Google are the only way in. A server without their keys (local development)
+  // falls back to the email form so the app can still be tried.
   const noProviders = !providersPending && (providers?.length ?? 0) === 0;
-  const [emailOpen, setEmailOpen] = useState(false);
   const slide = useSlideshow(SLIDES.length);
 
   return (
@@ -53,26 +50,7 @@ export function LoginPage() {
         )}
         <SocialButtons returnTo={from} />
         {noProviders && <EmailLogin from={from} />}
-        <div className="login-links">
-          {!noProviders && (
-            <button type="button" className="text-btn" onClick={() => setEmailOpen(true)}>
-              以前メールアドレスで登録した方
-            </button>
-          )}
-          {/* Browsing without an account is for the website; the installed app starts here. */}
-          {!isStandalone() && (
-            <Link to="/" className="text-btn">
-              ログインせずに試合を見る
-            </Link>
-          )}
-        </div>
       </div>
-
-      {emailOpen && (
-        <Sheet title="メールアドレスでログイン" onClose={() => setEmailOpen(false)}>
-          <EmailLogin from={from} />
-        </Sheet>
-      )}
     </div>
   );
 }
