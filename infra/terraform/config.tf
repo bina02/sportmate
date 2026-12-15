@@ -23,6 +23,8 @@ locals {
     CAPACITY_GUARD   = "conditional_update"
     VAPID_PUBLIC_KEY = var.vapid_public_key
     VAPID_SUBJECT    = var.vapid_subject
+    MEDIA_STORAGE    = "s3"
+    MEDIA_BUCKET     = aws_s3_bucket.media.bucket
   }
 }
 

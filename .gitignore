@@ -29,3 +29,6 @@ dev-dist/
 # Load-test output (the measured summary is kept in docs/)
 backend/loadtest/results/
 dump.rdb
+
+# Uploaded pictures on a developer machine
+backend/var/

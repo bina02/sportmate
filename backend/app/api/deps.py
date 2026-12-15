@@ -1,3 +1,4 @@
+from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
@@ -33,10 +34,12 @@ from app.services.auth_service import AuthService
 from app.services.chat_service import ChatService
 from app.services.game_service import GameService
 from app.services.host_transfer_service import HostTransferService
+from app.services.media_storage import MediaStorage, build_media_storage
 from app.services.notifications import NotificationService
 from app.services.oauth.providers import OAuthProvider, build_providers, oauth_http
 from app.services.oauth.service import OAuthService
 from app.services.participation_service import ParticipationService
+from app.services.profile_photo_service import ProfilePhotoService
 from app.services.social_service import SocialService
 from app.services.user_service import UserService
 from app.services.venue_service import VenueService
@@ -75,6 +78,18 @@ def get_user_service(session: SessionDep) -> UserService:
         BlockRepository(session),
         AttendanceRepository(session),
     )
+
+
+@lru_cache
+def get_media_storage() -> MediaStorage:
+    """One storage client per process (the S3 client keeps its connection pool)."""
+    return build_media_storage(get_settings())
+
+
+def get_profile_photo_service(
+    session: SessionDep, storage: Annotated[MediaStorage, Depends(get_media_storage)]
+) -> ProfilePhotoService:
+    return ProfilePhotoService(session, storage, get_settings().media_base_url)
 
 
 def get_social_service(session: SessionDep) -> SocialService:
@@ -166,6 +181,7 @@ VenueServiceDep = Annotated[VenueService, Depends(get_venue_service)]
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 OAuthServiceDep = Annotated[OAuthService, Depends(get_oauth_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+ProfilePhotoServiceDep = Annotated[ProfilePhotoService, Depends(get_profile_photo_service)]
 AttendanceServiceDep = Annotated[AttendanceService, Depends(get_attendance_service)]
 HostTransferServiceDep = Annotated[HostTransferService, Depends(get_host_transfer_service)]
 ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]

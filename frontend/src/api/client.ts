@@ -25,7 +25,11 @@ export function setUnauthorizedHandler(handler: () => void) {
   onUnauthorized = handler;
 }
 
-async function request<T>(method: string, path: string, options: { params?: Params; body?: unknown } = {}): Promise<T> {
+async function request<T>(
+  method: string,
+  path: string,
+  options: { params?: Params; body?: unknown; form?: FormData } = {},
+): Promise<T> {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(options.params ?? {})) {
     if (value !== undefined && value !== "") query.set(key, String(value));
@@ -33,6 +37,7 @@ async function request<T>(method: string, path: string, options: { params?: Para
   const qs = query.toString();
 
   const headers: Record<string, string> = { Accept: "application/json" };
+  // FormData sets its own multipart Content-Type with the boundary.
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   const token = tokenStorage.get();
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -40,7 +45,7 @@ async function request<T>(method: string, path: string, options: { params?: Para
   const response = await fetch(`${BASE_URL}${path}${qs ? `?${qs}` : ""}`, {
     method,
     headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    body: options.form ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
   });
   const body = await response.json().catch(() => null);
   if (!response.ok) {
@@ -54,4 +59,10 @@ export const apiGet = <T>(path: string, params?: Params) => request<T>("GET", pa
 export const apiPost = <T>(path: string, body?: unknown) => request<T>("POST", path, { body });
 export const apiPatch = <T>(path: string, body: unknown) => request<T>("PATCH", path, { body });
 export const apiPut = <T>(path: string, body: unknown) => request<T>("PUT", path, { body });
+/** POST one file as multipart/form-data, in the `file` field. */
+export const apiUpload = <T>(path: string, file: Blob, filename: string) => {
+  const form = new FormData();
+  form.append("file", file, filename);
+  return request<T>("POST", path, { form });
+};
 export const apiDelete = <T = void>(path: string) => request<T>("DELETE", path);

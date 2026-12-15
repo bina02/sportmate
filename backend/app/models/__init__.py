@@ -9,7 +9,7 @@ from app.models.participation import AttendanceConfirmation, Participation, Seat
 from app.models.push import PushSubscription
 from app.models.social import Block, Friendship
 from app.models.sport import Sport
-from app.models.user import User, UserSport
+from app.models.user import User, UserPhoto, UserSport
 from app.models.venue import Venue
 
 __all__ = [
@@ -30,6 +30,7 @@ __all__ = [
     "Sport",
     "User",
     "UserIdentity",
+    "UserPhoto",
     "UserSport",
     "Venue",
 ]

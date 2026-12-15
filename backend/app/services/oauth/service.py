@@ -197,6 +197,7 @@ class OAuthService:
             home_area=profile.home_area,
             avatar_url=picture,
             sports=[],
+            photos=[],
         )
         self._users.add(user)
         self._identities.add(
