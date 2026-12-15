@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a74ff"/>
+      <stop offset="1" stop-color="#1546cc"/>
+    </linearGradient>
+  </defs>
+  <rect id="bg" width="1024" height="1024" rx="228" fill="url(#bg-grad)"/>
+  <g id="art">
+    <!-- A calendar page with the game day circled by a ball. -->
+    <rect x="236" y="268" width="552" height="520" rx="72" fill="#fff"/>
+    <path d="M236 340a72 72 0 0 1 72-72h408a72 72 0 0 1 72 72v58H236z" fill="#9fbcff"/>
+    <rect x="352" y="212" width="48" height="120" rx="24" fill="#fff"/>
+    <rect x="624" y="212" width="48" height="120" rx="24" fill="#fff"/>
+    <g fill="#d6e1ff"><circle cx="332" cy="488" r="26"/><circle cx="448" cy="488" r="26"/><circle cx="576" cy="488" r="26"/><circle cx="692" cy="488" r="26"/><circle cx="332" cy="612" r="26"/><circle cx="448" cy="612" r="26"/><circle cx="692" cy="612" r="26"/></g>
+    <circle cx="576" cy="626" r="76" fill="#1d5bff"/>
+    <path d="M524 580c30 28 30 64 0 92M628 580c-30 28-30 64 0 92" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round"/>
+  </g>
+</svg>

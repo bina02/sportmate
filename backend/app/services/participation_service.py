@@ -11,6 +11,7 @@ from app.domain.attendance import BLOCK_WAIVER_LIMIT, BLOCK_WAIVER_PERIOD, LATE_
 from app.domain.capacity import CapacityGuard
 from app.domain.enums import (
     Attendance,
+    CancelReason,
     GameStatus,
     JoinPolicy,
     NotificationKind,
@@ -316,6 +317,57 @@ class ParticipationService:
             await self._session.flush()
             await self._handover.pass_on(game_id, freed)
         await self._session.commit()
+
+    async def leave_all_upcoming(self, user: User, now: datetime | None = None) -> list[int]:
+        """Take a user who is deleting their account out of every game that is still to come.
+
+        Seats they held go to the waitlist as with `cancel`, but no late cancellation
+        is recorded: there is no account left to record it on. Games they host are
+        called off (HOST_WITHDREW) and everyone in them is told. Returns the ids of the
+        games called off. Does not commit: the caller deletes the account in the same
+        transaction, so either all of it happens or none of it does.
+
+        The caller holds the user's row lock, so no application can add them to a game
+        while this runs. Seat locks are then taken one game at a time in id order,
+        after the user lock as on every other path, and each is held to the commit.
+        """
+        now = now or datetime.now(UTC)
+        called_off: list[int] = []
+        for game_id in await self._participations.upcoming_game_ids_of(user.id, now):
+            await self._games.lock_seats(game_id, exclusive=True)
+            state = await self._games.seat_state(game_id)
+            if state is None or state.status not in (GameStatus.OPEN, GameStatus.CONFIRMED):
+                continue
+            if state.host_id == user.id:
+                if await self._games.cancel(game_id, CancelReason.HOST_WITHDREW):
+                    await self._transfers.cancel_pending(game_id, now)
+                    called_off.append(game_id)
+                continue
+            row = (await self._participations.lock_for_users(game_id, [user.id])).get(user.id)
+            if row is None or not row.is_active:
+                continue
+            inviter = row.invited_by_id if row.awaiting_confirmation else None
+            freed = await self._vacate(game_id, row)
+            if inviter is not None:
+                await self._notify_companion_left(game_id, row, inviter, "DECLINED")
+            if freed:
+                await self._session.flush()
+                await self._handover.pass_on(game_id, freed, now)
+
+        recipients = await self._participations.active_user_ids(called_off)
+        await self._notifications.enqueue(
+            Notification(
+                user_id=user_id,
+                kind=NotificationKind.GAME_CANCELLED,
+                game_id=game_id,
+                dedupe_key=f"game-cancelled:{game_id}:{user_id}",
+                data={"reason": CancelReason.HOST_WITHDREW.value},
+            )
+            for game_id in called_off
+            for user_id in recipients[game_id]
+            if user_id != user.id
+        )
+        return called_off
 
     async def confirm(self, game_id: int, user: User) -> None:
         """Say yes to a friend who applied with this player. Their place stops being on hold.

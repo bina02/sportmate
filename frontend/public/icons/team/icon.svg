@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a74ff"/>
+      <stop offset="1" stop-color="#1546cc"/>
+    </linearGradient>
+  </defs>
+  <rect id="bg" width="1024" height="1024" rx="228" fill="url(#bg-grad)"/>
+  <g id="art">
+    <!-- Mates gathered in a circle around the ball: a team forming. -->
+    <circle cx="512" cy="512" r="112" fill="#ffc531"/>
+    <g fill="#fff"><circle cx="512" cy="248" r="72"/><circle cx="776" cy="512" r="72"/><circle cx="512" cy="776" r="72"/><circle cx="248" cy="512" r="72"/></g>
+    <g fill="#9fbcff"><circle cx="699" cy="325" r="44"/><circle cx="699" cy="699" r="44"/><circle cx="325" cy="699" r="44"/><circle cx="325" cy="325" r="44"/></g>
+  </g>
+</svg>

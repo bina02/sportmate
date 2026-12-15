@@ -1,10 +1,17 @@
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 
-from app.api.deps import CurrentUserDep, UserServiceDep
+from app.api.deps import AccountServiceDep, CurrentUserDep, UserServiceDep
 from app.schemas.participation import Member
-from app.schemas.user import MyProfile, ProfileUpdate, UserProfile, UserSportsUpdate
+from app.schemas.user import (
+    AccountDeletion,
+    MyProfile,
+    ProfileUpdate,
+    UserProfile,
+    UserSportsUpdate,
+)
+from app.services.account_service import PasswordMismatchError
 from app.services.user_service import UnknownSportError, UserNotFoundError
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -31,6 +38,24 @@ async def update_me(
     body: ProfileUpdate, user: CurrentUserDep, service: UserServiceDep
 ) -> MyProfile:
     return MyProfile.from_user(await service.update_profile(user, body))
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_me(
+    body: AccountDeletion, user: CurrentUserDep, service: AccountServiceDep
+) -> Response:
+    """Delete the account (退会). Cannot be undone.
+
+    Leaves every upcoming game (seats go to the waitlist), calls off upcoming games the
+    user hosts and tells their players, and wipes personal data. Past games and chat
+    messages stay, shown as 退会したユーザー. The token stops working at once.
+    403 when the password is wrong.
+    """
+    try:
+        await service.delete(user, body.password)
+    except PasswordMismatchError:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Incorrect password") from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.put("/me/sports", response_model=MyProfile)

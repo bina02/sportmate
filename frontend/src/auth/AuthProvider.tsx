@@ -15,7 +15,10 @@ type AuthState = {
   signup: (input: SignupInput) => Promise<void>;
   /** Sign in with a session the API already issued (LINE/Google sign-in). */
   acceptSession: (response: TokenResponse) => void;
-  logout: () => void;
+  /** Sign out. `accountDeleted`: the account was just deleted (退会); the login page says so. */
+  logout: (options?: { accountDeleted?: boolean }) => void;
+  /** The last sign-out was because the account was deleted. */
+  accountDeleted: boolean;
 };
 
 export const AuthContext = createContext<AuthState | null>(null);
@@ -25,12 +28,15 @@ export const ME_KEY = ["me"] as const;
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [hasToken, setHasToken] = useState(() => tokenStorage.get() !== null);
+  const [accountDeleted, setAccountDeleted] = useState(false);
 
   const me = useQuery({ queryKey: ME_KEY, queryFn: getMe, enabled: hasToken, retry: false });
 
-  const logout = useCallback(() => {
+  const logout = useCallback((options?: { accountDeleted?: boolean }) => {
     // Sent with the token still set; the device stops getting this account's pushes.
-    forgetPushDevice();
+    // A deleted account's devices are already gone on the server.
+    if (!options?.accountDeleted) forgetPushDevice();
+    setAccountDeleted(options?.accountDeleted ?? false);
     tokenStorage.clear();
     setHasToken(false);
     queryClient.removeQueries({ queryKey: ME_KEY });
@@ -42,11 +48,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId]);
 
   // A 401 on any request means the token expired or the account is gone.
-  useEffect(() => setUnauthorizedHandler(logout), [logout]);
+  useEffect(() => setUnauthorizedHandler(() => logout()), [logout]);
 
   const accept = useCallback(
     (response: TokenResponse) => {
       tokenStorage.set(response.access_token);
+      setAccountDeleted(false);
       queryClient.setQueryData(ME_KEY, response.user);
       setHasToken(true);
     },
@@ -61,8 +68,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signup: async (input) => accept(await authApi.signup(input)),
       acceptSession: accept,
       logout,
+      accountDeleted,
     }),
-    [hasToken, me.data, me.isPending, accept, logout],
+    [hasToken, me.data, me.isPending, accept, logout, accountDeleted],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
