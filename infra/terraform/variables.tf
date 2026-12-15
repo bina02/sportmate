@@ -26,6 +26,12 @@ variable "db_allocated_storage_gb" {
   default = 20
 }
 
+variable "db_backup_retention_days" {
+  description = "Automated backup retention. The free plan refuses more than 1 day; raise it after upgrading."
+  type        = number
+  default     = 1
+}
+
 variable "db_deletion_protection" {
   description = "Set to false only when tearing the environment down on purpose."
   type        = bool
