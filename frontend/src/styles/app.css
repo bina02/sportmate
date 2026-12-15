@@ -287,6 +287,9 @@ span.chip { cursor: default; }
   text-decoration: none;
 }
 .text-btn.muted { color: var(--color-muted); }
+.text-btn.danger { color: var(--color-danger); }
+.btn.danger { background: var(--color-danger); }
+.btn.danger:disabled { background: var(--color-danger-soft); color: var(--color-danger); }
 
 /* Forms */
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--color-muted); }
@@ -523,6 +526,7 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
 .switch input:checked + span::after { transform: translateX(20px); }
 .switch input:focus-visible + span { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .switch input:disabled + span { opacity: 0.6; }
+.notes { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 .steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
 
 /* Host's member list: the player's row with a "外す" action beside it. */

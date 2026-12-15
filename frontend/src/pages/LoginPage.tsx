@@ -6,7 +6,7 @@ import { useAuth } from "../hooks/useAuth";
 import { isStandalone } from "../pwa";
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, accountDeleted } = useAuth();
   const navigate = useNavigate();
   const from = (useLocation().state as { from?: string } | null)?.from ?? "/";
   const [email, setEmail] = useState("");
@@ -33,6 +33,11 @@ export function LoginPage() {
       <form className="body centered auth" onSubmit={onSubmit}>
         <h1 className="brand">SportMate</h1>
         <p className="tagline">沖縄で一緒にプレーする仲間を探そう</p>
+        {accountDeleted && (
+          <p className="alert success" role="status">
+            退会しました。ご利用ありがとうございました。
+          </p>
+        )}
         <SocialButtons returnTo={from} />
         <label className="field">
           メールアドレス

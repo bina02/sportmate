@@ -1,6 +1,6 @@
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import BigInteger, Date, ForeignKey, String, Text
+from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.domain.enums import SkillLevel
@@ -22,7 +22,15 @@ class User(TimestampMixin, Base):
     avatar_url: Mapped[str | None] = mapped_column(String(500))
     bio: Mapped[str | None] = mapped_column(Text)
     home_area: Mapped[str | None] = mapped_column(String(50))
-    birth_date: Mapped[date] = mapped_column(Date)
+    # None only for a deleted account.
+    birth_date: Mapped[date | None] = mapped_column(Date)
+    # Set when the user deleted their account. The row stays so that games, results and
+    # chat messages keep pointing at someone; everything personal in it is wiped.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def is_deleted(self) -> bool:
+        return self.deleted_at is not None
 
     # Loaded with the user (one extra SELECT) because every profile response shows them.
     sports: Mapped[list["UserSport"]] = relationship(

@@ -134,3 +134,9 @@ def _profile_fields(user: User) -> dict[str, object]:
         "age_group": age_group(user.birth_date),
         "sports": [_sport_item(row) for row in user.sports],
     }
+
+
+class AccountDeletion(BaseModel):
+    # Required for accounts that have a password; accounts made with LINE or Google
+    # and no password leave it out.
+    password: str | None = Field(default=None, max_length=128)

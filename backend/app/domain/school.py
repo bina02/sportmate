@@ -19,7 +19,10 @@ def school_year_start(today: date) -> date:
     return date(year, 4, 1)
 
 
-def age_group(birth_date: date, today: date | None = None) -> AgeGroup:
+def age_group(birth_date: date | None, today: date | None = None) -> AgeGroup:
+    if birth_date is None:
+        # Only a deleted account has no birth date; it is shown without a minor's tag.
+        return AgeGroup.ADULT
     april_1 = school_year_start(today or date.today())
     # Born on April 1: legally a year older that day, so in the older grade.
     had_birthday = (april_1.month, april_1.day) >= (birth_date.month, birth_date.day)
