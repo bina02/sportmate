@@ -55,7 +55,7 @@ Every other player applies for their own seat. Bringing friends along (`member_i
 applying together (`allow_companions`) were removed; the API ignores those fields if an
 older app still sends them, and every new game has `allow_companions: false`.
 
-`GET /sports` lists 29 sports plus `other`. Those with `featured: true` come first and are
+`GET /sports` lists 38 sports plus `other`. Those with `featured: true` come first and are
 the buttons on the game form; the form's その他 button opens a search over the rest.
 For a sport outside the list, send `sport: "other"` (その他) with the host's own name for
 it. Lists and detail pages show that name, and `?sport=other` finds these games. `other` is

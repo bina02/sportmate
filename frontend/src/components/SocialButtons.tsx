@@ -3,6 +3,7 @@ import { useState } from "react";
 import { getProviders } from "../api/oauth";
 import { beginSocialSignIn } from "../auth/socialFlow";
 import type { AuthProviderName } from "../types/api";
+import { LineMark } from "./ui/LineMark";
 
 const ORDER: AuthProviderName[] = ["line", "google"];
 const LABELS: Record<AuthProviderName, string> = { line: "LINEで続ける", google: "Googleで続ける" };
@@ -36,7 +37,7 @@ export function SocialButtons({ returnTo }: { returnTo: string }) {
       {ORDER.filter((p) => providers.includes(p)).map((p) => (
         <button key={p} type="button" className={`btn social-btn ${p}`} disabled={pending !== null} onClick={() => go(p)}>
           <span className="social-mark" aria-hidden="true">
-            {p === "line" ? "LINE" : <GoogleG />}
+            {p === "line" ? <LineMark size={28} /> : <GoogleG />}
           </span>
           {pending === p ? "移動中…" : LABELS[p]}
         </button>

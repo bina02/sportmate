@@ -51,8 +51,8 @@ function SocialSignupForm({ pending }: { pending: SignupState }) {
         signup_token: pending.signup_token,
       });
       acceptSession(session);
-      // Same next step as an email sign-up: choose sports and skill levels.
-      navigate("/profile", { replace: true, state: { welcome: true } });
+      // Next: the sports they are into, then a short profile, then the practice game.
+      navigate("/welcome/sports", { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.status === 400) {
         setError("登録の有効期限(30分)が切れました。ログイン画面からもう一度お試しください。");

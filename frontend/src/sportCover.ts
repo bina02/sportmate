@@ -27,6 +27,15 @@ const PHOTOS: Record<string, string> = {
   surfing: "surfing",
   bouldering: "bouldering",
   yoga: "yoga",
+  american_football: "americanfootball",
+  sup: "sup",
+  kayak: "kayak",
+  diving: "diving",
+  fitness: "fitness",
+  boxing: "boxing",
+  karate: "karate",
+  dance: "dance",
+  skateboard: "skateboard",
 };
 
 const EMOJI: Record<string, string> = {
@@ -35,7 +44,8 @@ const EMOJI: Record<string, string> = {
   table_tennis: "🏓", pickleball: "🏓", squash: "🎾", baseball: "⚾", softball: "🥎",
   handball: "🤾", rugby: "🏉", lacrosse: "🥍", ultimate: "🥏", dodgeball: "🔴", golf: "⛳",
   bowling: "🎳", running: "🏃", cycling: "🚴", hiking: "🥾", swimming: "🏊", surfing: "🏄",
-  bouldering: "🧗", yoga: "🧘",
+  bouldering: "🧗", yoga: "🧘", american_football: "🏈", sup: "🏄", kayak: "🛶", diving: "🤿",
+  fitness: "🏋️", boxing: "🥊", karate: "🥋", dance: "💃", skateboard: "🛹",
 };
 
 const GRADIENTS = [
