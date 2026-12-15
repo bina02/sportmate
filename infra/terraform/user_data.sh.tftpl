@@ -1,0 +1,55 @@
+#!/bin/bash
+# First-boot setup for the app server: Docker, Compose, and the two scripts that
+# infra/scripts/deploy.sh calls through SSM. The containers themselves start on the
+# first deploy, once an image exists in ECR.
+set -euxo pipefail
+
+dnf install -y docker amazon-ecr-credential-helper
+systemctl enable --now docker
+
+arch=$(uname -m)
+mkdir -p /usr/libexec/docker/cli-plugins
+curl -fsSL -o /usr/libexec/docker/cli-plugins/docker-compose \
+  "https://github.com/docker/compose/releases/download/v2.32.4/docker-compose-linux-$${arch}"
+chmod +x /usr/libexec/docker/cli-plugins/docker-compose
+
+# Pull from ECR with the instance role, no docker login.
+mkdir -p /root/.docker
+echo '{"credsStore": "ecr-login"}' > /root/.docker/config.json
+
+mkdir -p /opt/sportmate/bin
+
+# Write /opt/sportmate/.env from SSM Parameter Store.
+cat > /opt/sportmate/bin/fetch-env <<'SCRIPT'
+#!/bin/bash
+set -euo pipefail
+export AWS_REGION=${region}
+tmp=$(mktemp)
+aws ssm get-parameters-by-path --path "${param_path}" --with-decryption \
+  --query 'Parameters[].[Name,Value]' --output text \
+  | awk -F'\t' '{ n = $1; sub(/.*\//, "", n); print n "=" $2 }' > "$tmp"
+echo "AWS_REGION=${region}" >> "$tmp"
+install -m 600 "$tmp" /opt/sportmate/.env
+rm -f "$tmp"
+SCRIPT
+
+# deploy <image tag>: fetch config and compose file, migrate, restart.
+cat > /opt/sportmate/bin/deploy <<'SCRIPT'
+#!/bin/bash
+set -euo pipefail
+tag=$${1:?image tag}
+export AWS_REGION=${region}
+cd /opt/sportmate
+aws s3 cp "s3://${ops_bucket}/docker-compose.yml" docker-compose.yml
+/opt/sportmate/bin/fetch-env
+echo "API_IMAGE=${image_repo}:$tag" >> .env
+docker compose pull --quiet
+docker compose run --rm --no-deps api alembic upgrade head
+docker compose up -d --remove-orphans --wait --wait-timeout 120
+docker image prune -af --filter "until=168h" >/dev/null
+curl -fsS http://127.0.0.1/api/v1/health
+echo
+echo "deployed $tag"
+SCRIPT
+
+chmod 755 /opt/sportmate/bin/*

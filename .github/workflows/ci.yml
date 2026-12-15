@@ -79,3 +79,27 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+
+  infra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.3
+      - name: Format
+        run: terraform fmt -check -recursive infra/terraform
+      - name: Validate
+        run: |
+          for dir in infra/terraform infra/terraform/bootstrap; do
+            terraform -chdir=$dir init -backend=false -input=false
+            terraform -chdir=$dir validate
+          done
+      - name: Deploy script
+        run: shellcheck infra/scripts/deploy.sh
+      - name: Production compose file
+        working-directory: infra
+        run: |
+          cp docker-compose.prod.yml docker-compose.yml
+          printf 'API_IMAGE=example:1\nAWS_REGION=ap-southeast-2\nAPP_ENV=prod\n' > .env
+          docker compose config --quiet

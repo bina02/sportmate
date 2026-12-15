@@ -1,0 +1,63 @@
+# Runs on the app server (/opt/sportmate). The deploy script uploads this file to S3;
+# the server writes .env from SSM Parameter Store and appends API_IMAGE.
+name: sportmate
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: always
+    # Live events, locks and counters only; PostgreSQL is the source of truth.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION}
+        awslogs-group: /sportmate/${APP_ENV}/redis
+
+  api:
+    image: ${API_IMAGE}
+    restart: always
+    env_file: .env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "80:8000"
+    # CloudFront is the only client (security group); trust its X-Forwarded-* headers.
+    command: >
+      uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
+      --proxy-headers --forwarded-allow-ips=*
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION}
+        awslogs-group: /sportmate/${APP_ENV}/api
+
+  worker:
+    image: ${API_IMAGE}
+    restart: always
+    env_file: .env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    command: ["python", "-m", "app.worker"]
+    depends_on:
+      redis:
+        condition: service_healthy
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION}
+        awslogs-group: /sportmate/${APP_ENV}/worker
