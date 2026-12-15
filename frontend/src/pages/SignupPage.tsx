@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { errorMessage } from "../api/errors";
 import { Screen } from "../components/layout/Screen";
+import { BirthDateInput } from "../components/ui/BirthDateInput";
 import { SocialButtons } from "../components/SocialButtons";
 import { useAuth } from "../hooks/useAuth";
 import { useReferenceData } from "../hooks/useReferenceData";
@@ -75,13 +76,7 @@ export function SignupPage() {
         </label>
         <label className="field">
           生年月日(公開されません)
-          <input
-            className="input"
-            type="date"
-            required
-            value={form.birth_date}
-            onChange={(e) => set({ birth_date: e.target.value })}
-          />
+          <BirthDateInput value={form.birth_date} onChange={(birth_date) => set({ birth_date })} />
         </label>
         <label className="field">
           活動エリア(任意)
