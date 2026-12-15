@@ -150,6 +150,16 @@ class GameRepository:
         )
         return result.rowcount == 1
 
+    async def cancel(self, game_id: int, reason: CancelReason) -> bool:
+        """Call off a live game. False if it was no longer live."""
+        result = await self._session.execute(
+            update(Game)
+            .where(Game.id == game_id, Game.status.in_(LIVE_GAME_STATUSES))
+            .values(status=GameStatus.CANCELLED, cancel_reason=reason, version=Game.version + 1)
+            .execution_options(synchronize_session=False)
+        )
+        return result.rowcount == 1
+
     async def confirm_if_full(self, game_id: int) -> bool:
         """OPEN -> CONFIRMED once every seat is taken. True if this call confirmed it."""
         result = await self._session.execute(

@@ -260,6 +260,25 @@ class ParticipationRepository:
         )
         return [tuple(row) for row in await self._session.execute(stmt)]
 
+    async def upcoming_game_ids_of(self, user_id: int, now: datetime) -> list[int]:
+        """Live games that have not started where the user hosts, plays or waits.
+
+        In id order, which is the order a caller locks them in.
+        """
+        playing = select(Participation.game_id).where(
+            Participation.user_id == user_id, Participation.status.in_(ACTIVE_STATUSES)
+        )
+        stmt = (
+            select(Game.id)
+            .where(
+                Game.status.in_(LIVE_GAME_STATUSES),
+                Game.starts_at > now,
+                (Game.host_id == user_id) | Game.id.in_(playing),
+            )
+            .order_by(Game.id)
+        )
+        return list((await self._session.scalars(stmt)).all())
+
     async def active_user_ids(self, game_ids: Collection[int]) -> dict[int, list[int]]:
         """Users joined, waiting or pending in each game, keyed by game id."""
         if not game_ids:

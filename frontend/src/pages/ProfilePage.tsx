@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router";
 import { AppSettings } from "../components/AppSettings";
 import { AttendanceCard, isMinorStudent } from "../components/AttendanceCard";
+import { DeleteAccount } from "../components/DeleteAccount";
 import { Loading, Screen } from "../components/layout/Screen";
 import { Avatar } from "../components/ui/Avatar";
 import { useAuth } from "../hooks/useAuth";
@@ -71,9 +72,10 @@ export function ProfilePage() {
       </Link>
       <AppSettings />
       <div className="stack settings">
-        <button className="text-btn muted self-start" onClick={logout}>
+        <button className="text-btn muted self-start" onClick={() => logout()}>
           ログアウト
         </button>
+        <DeleteAccount />
       </div>
     </Screen>
   );

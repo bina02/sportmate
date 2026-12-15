@@ -1,8 +1,10 @@
 import type { Member, MyProfile, ProfileUpdate, PublicProfile, UserSport } from "../types/api";
-import { apiGet, apiPatch, apiPut } from "./client";
+import { apiDelete, apiGet, apiPatch, apiPut } from "./client";
 
 export const getMe = () => apiGet<MyProfile>("/users/me");
 export const updateMe = (changes: ProfileUpdate) => apiPatch<MyProfile>("/users/me", changes);
 export const replaceMySports = (sports: UserSport[]) => apiPut<MyProfile>("/users/me/sports", { sports });
 export const getUser = (id: number) => apiGet<PublicProfile>(`/users/${id}`);
 export const listMyFriends = () => apiGet<Member[]>("/users/me/friends");
+/** 退会. `password` is required when the account has one. */
+export const deleteMe = (password: string | null) => apiDelete("/users/me", { password });

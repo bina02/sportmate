@@ -45,5 +45,14 @@ class HostTransferRepository:
             .execution_options(synchronize_session=False)
         )
 
+    async def cancel_pending(self, game_id: int, now: datetime) -> None:
+        """Close the game's open request, if there is one (the game was called off)."""
+        await self._session.execute(
+            update(HostTransfer)
+            .where(HostTransfer.game_id == game_id, HostTransfer.status == _PENDING)
+            .values(status=HostTransferStatus.CANCELLED, resolved_at=now)
+            .execution_options(synchronize_session=False)
+        )
+
 
 _PENDING = HostTransferStatus.PENDING

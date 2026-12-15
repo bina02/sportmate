@@ -28,6 +28,7 @@ from app.repositories.seat_offer_repository import SeatOfferRepository
 from app.repositories.sport_repository import SportRepository
 from app.repositories.user_repository import UserRepository
 from app.repositories.venue_repository import VenueRepository
+from app.services.account_service import AccountService
 from app.services.attendance_service import AttendanceService
 from app.services.auth_service import AuthService
 from app.services.chat_service import ChatService
@@ -116,6 +117,13 @@ def get_participation_service(session: SessionDep, redis: RedisDep) -> Participa
     )
 
 
+def get_account_service(
+    session: SessionDep,
+    participations: Annotated[ParticipationService, Depends(get_participation_service)],
+) -> AccountService:
+    return AccountService(session, UserRepository(session), participations)
+
+
 def get_chat_service(session: SessionDep, redis: RedisDep) -> ChatService:
     return ChatService(
         session,
@@ -166,6 +174,7 @@ VenueServiceDep = Annotated[VenueService, Depends(get_venue_service)]
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 OAuthServiceDep = Annotated[OAuthService, Depends(get_oauth_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+AccountServiceDep = Annotated[AccountService, Depends(get_account_service)]
 AttendanceServiceDep = Annotated[AttendanceService, Depends(get_attendance_service)]
 HostTransferServiceDep = Annotated[HostTransferService, Depends(get_host_transfer_service)]
 ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]
