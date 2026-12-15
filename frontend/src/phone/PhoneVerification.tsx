@@ -5,7 +5,7 @@ import { verifyPhone } from "../api/users";
 import { ME_KEY } from "../auth/AuthProvider";
 import { Sheet } from "../components/ui/Sheet";
 import { useAuth } from "../hooks/useAuth";
-import { firebaseConfigured, firebaseErrorMessage, forgetFirebaseUser, sendCode, toJapaneseMobile } from "./firebase";
+import { firebaseConfigured, firebaseErrorMessage, forgetFirebaseUser, sendCode, toE164, type Country } from "./firebase";
 
 type PhoneGate = {
   /** Run `then` now if the user may join and host, or after they verify a phone number. */
@@ -49,6 +49,7 @@ export function PhoneVerificationProvider({ children }: { children: ReactNode })
 
 function PhoneVerificationSheet({ onClose, onVerified }: { onClose: () => void; onVerified: () => void }) {
   const queryClient = useQueryClient();
+  const [country, setCountry] = useState<Country>("JP");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [confirmCode, setConfirmCode] = useState<((code: string) => Promise<string>) | null>(null);
@@ -58,9 +59,13 @@ function PhoneVerificationSheet({ onClose, onVerified }: { onClose: () => void; 
 
   const send = async (e: FormEvent) => {
     e.preventDefault();
-    const e164 = toJapaneseMobile(phone);
+    const e164 = toE164(phone, country);
     if (!e164) {
-      setError("日本の携帯電話番号(070・080・090など)を入力してください。");
+      setError(
+        country === "JP"
+          ? "日本の携帯電話番号(070・080・090など)を入力してください。"
+          : "アメリカの電話番号(10桁)を入力してください。 Enter a 10-digit US number.",
+      );
       return;
     }
     setBusy(true);
@@ -109,18 +114,28 @@ function PhoneVerificationSheet({ onClose, onVerified }: { onClose: () => void; 
           <p className="muted">
             試合への参加・作成の前に、一度だけSMSで電話番号を確認します。ドタキャンや無断欠席の記録を守り、安心して遊べる場にするためです。
           </p>
+          {country === "US" && (
+            <p className="muted">We text you a code once before your first game, to keep no-show records honest. Your number is never shown to others.</p>
+          )}
           <ul className="notes">
             <li>電話番号はほかの人には表示されません。SportMateには番号そのものではなく、復元できない形(ハッシュ)だけを保存します。</li>
             <li>1つの番号は1つのアカウントでのみ使えます。</li>
           </ul>
           <label className="field">
-            携帯電話番号
+            国・地域 / Country
+            <select className="select" value={country} onChange={(e) => setCountry(e.target.value as Country)}>
+              <option value="JP">日本 (+81)</option>
+              <option value="US">アメリカ / United States (+1)</option>
+            </select>
+          </label>
+          <label className="field">
+            {country === "JP" ? "携帯電話番号" : "電話番号 / Phone number"}
             <input
               className="input"
               type="tel"
               inputMode="tel"
               autoComplete="tel-national"
-              placeholder="090-1234-5678"
+              placeholder={country === "JP" ? "090-1234-5678" : "(202) 555-0123"}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
             />
@@ -136,7 +151,7 @@ function PhoneVerificationSheet({ onClose, onVerified }: { onClose: () => void; 
         </form>
       ) : (
         <form className="stack" onSubmit={check}>
-          <p className="muted">{phone} にSMSで届いた6桁の確認コードを入力してください。</p>
+          <p className="muted">{phone} にSMSで届いた6桁の確認コードを入力してください。{country === "US" && " Enter the 6-digit code we texted you."}</p>
           <label className="field">
             確認コード
             <input
@@ -181,7 +196,7 @@ function verifyErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.detail === "Phone number in use") return "この電話番号はすでに別のアカウントで使われています。";
     if (error.detail === "Another phone number is already verified") return "このアカウントは別の電話番号で確認済みです。";
-    if (error.status === 422) return "日本の携帯電話番号のみ利用できます。";
+    if (error.status === 422) return "日本の携帯電話番号かアメリカの電話番号のみ利用できます。";
     if (error.status === 429) return "試行回数が多すぎます。しばらくしてからお試しください。";
     if (error.status === 401) return "確認に時間がかかりすぎました。もう一度コードを送信してください。";
   }

@@ -13,7 +13,7 @@ from sqlalchemy import update
 
 from app.api.deps import get_phone_token_verifier, phone_verification_required
 from app.core.database import SessionLocal
-from app.domain.account_keys import UnsupportedPhoneError, normalize_jp_mobile
+from app.domain.account_keys import UnsupportedPhoneError, normalize_phone
 from app.domain.enums import Attendance, AuthProvider
 from app.main import app
 from app.models import Participation
@@ -101,13 +101,21 @@ async def no_shows(client, host: dict, player: dict, count: int) -> None:
 )
 def test_japanese_mobile_numbers_are_normalised(raw):
     # E.164 drops the domestic leading 0.
-    assert normalize_jp_mobile(raw) == "+819012345678"
+    assert normalize_phone(raw) == "+819012345678"
 
 
-@pytest.mark.parametrize("raw", ["03-1234-5678", "+12025550123", "0901234567", "hello"])
-def test_landlines_and_foreign_numbers_are_refused(raw):
+@pytest.mark.parametrize("raw", ["+1 (202) 555-0123", "+1 202.555.0123", "+12025550123"])
+def test_us_numbers_are_accepted(raw):
+    assert normalize_phone(raw) == "+12025550123"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["03-1234-5678", "+442071234567", "+1 012 555 0123", "2025550123", "0901234567", "hello"],
+)
+def test_landlines_and_other_countries_are_refused(raw):
     with pytest.raises(UnsupportedPhoneError):
-        normalize_jp_mobile(raw)
+        normalize_phone(raw)
 
 
 # --- Gate -------------------------------------------------------------------------
@@ -175,7 +183,7 @@ async def test_bad_tokens_and_numbers_are_refused(client, signup, phone_required
         f"{ME}/phone", headers=bearer(user["access_token"]), json={"id_token": "forged"}
     )
     assert response.status_code == 401
-    assert (await verify(client, user, "+12025550123")).status_code == 422
+    assert (await verify(client, user, "+442071234567")).status_code == 422
     assert (await verify(client, user, "03-1234-5678")).status_code == 422
 
 
@@ -246,6 +254,18 @@ async def test_no_shows_come_back_with_the_same_line_account(
     )
     assert r.status_code == 201, r.text
     assert (await record_of(client, viewer, r.json()["user"]["id"]))["no_show"] == 2
+
+
+async def test_us_number_follows_the_record_too(client, signup, phone_required):
+    old, new = await signup(), await signup()
+    number = f"+1 (671) 555-{random.randrange(10**4):04d}"
+    await verified_ok(client, old, number)
+    # Written another way, it is the same number.
+    assert (
+        await verify(client, new, number.replace(" ", "").replace("(", "").replace(")", ""))
+    ).status_code == 409
+    await deleted_ok(client, old)
+    await verified_ok(client, new, number)
 
 
 async def test_a_number_from_a_deleted_account_can_be_used_again(client, signup, phone_required):

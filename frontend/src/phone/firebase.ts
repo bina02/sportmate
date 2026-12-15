@@ -50,9 +50,20 @@ export async function forgetFirebaseUser(): Promise<void> {
   await authModule.deleteUser(user).catch(() => authModule.signOut(auth));
 }
 
-/** `090-1234-5678`, `+81 90 1234 5678` -> `+819012345678`; null if not a Japanese mobile number. */
-export function toJapaneseMobile(raw: string): string | null {
-  const digits = raw.replace(/[\s\-()]/g, "");
+export type Country = "JP" | "US";
+
+/**
+ * E.164 form of what the user typed, or null if it is not a number of that country.
+ * JP: `090-1234-5678` or `+81 90 1234 5678` -> `+819012345678` (mobile only; the leading
+ * 0 is dropped). US: `(202) 555-0123`, `1 202 555 0123` or `+1 202-555-0123` -> `+12025550123`.
+ * The same rules as the API (app/domain/account_keys.py).
+ */
+export function toE164(raw: string, country: Country): string | null {
+  const digits = raw.replace(/[\s\-().]/g, "");
+  if (country === "US") {
+    const national = digits.replace(/^\+?1(?=\d{10}$)/, "");
+    return /^[2-9]\d{2}[2-9]\d{6}$/.test(national) ? `+1${national}` : null;
+  }
   let national: string;
   if (digits.startsWith("+81")) national = digits.slice(3);
   else if (digits.startsWith("0")) national = digits;

@@ -12,22 +12,30 @@ import re
 
 from app.domain.enums import AccountKeyKind
 
-# +81 then a mobile prefix (60, 70, 80, 90) and eight digits: what Firebase reports
-# for a Japanese mobile phone, in E.164.
+# +81 then a mobile prefix (60, 70, 80, 90) and eight digits: a Japanese mobile phone.
 _JP_MOBILE = re.compile(r"^\+81[6-9]0\d{8}$")
+# +1 then a US number (NANP): area code and exchange do not start with 0 or 1. Many
+# players in Okinawa are Americans who keep their US number.
+_US_NUMBER = re.compile(r"^\+1[2-9]\d{2}[2-9]\d{6}$")
 
 
 class UnsupportedPhoneError(ValueError):
-    """Not a Japanese mobile number."""
+    """Neither a Japanese mobile number nor a US number."""
 
 
-def normalize_jp_mobile(raw: str) -> str:
-    """E.164 form of a Japanese mobile number: `090-1234-5678` -> `+819012345678`.
+def normalize_phone(raw: str) -> str:
+    """E.164 form of a Japanese mobile or US number.
 
-    Accepts the domestic form (leading 0, which E.164 drops), `+81 ...` and `81...`,
-    with spaces, hyphens or parentheses. Anything else raises UnsupportedPhoneError.
+    Japan: `090-1234-5678` -> `+819012345678` (E.164 drops the domestic leading 0);
+    `+81 ...` and `81...` too. US: `+1 (202) 555-0123` -> `+12025550123`; US numbers
+    need the `+1`, since ten digits alone could also be Japanese. Spaces, hyphens,
+    dots and parentheses are ignored. Anything else raises UnsupportedPhoneError.
     """
-    digits = re.sub(r"[\s\-()]", "", raw)
+    digits = re.sub(r"[\s\-().]", "", raw)
+    if digits.startswith("+1"):
+        if _US_NUMBER.match(digits):
+            return digits
+        raise UnsupportedPhoneError(raw)
     if digits.startswith("+81"):
         national = digits[3:]
     elif digits.startswith("81") and len(digits) == 12:
@@ -36,8 +44,7 @@ def normalize_jp_mobile(raw: str) -> str:
         national = digits
     else:
         raise UnsupportedPhoneError(raw)
-    national = national.removeprefix("0")
-    e164 = f"+81{national}"
+    e164 = f"+81{national.removeprefix('0')}"
     if not _JP_MOBILE.match(e164):
         raise UnsupportedPhoneError(raw)
     return e164

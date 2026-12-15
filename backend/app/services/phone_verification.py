@@ -17,7 +17,7 @@ import httpx
 import jwt
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.account_keys import account_key, normalize_jp_mobile
+from app.domain.account_keys import account_key, normalize_phone
 from app.domain.enums import AccountKeyKind
 from app.models import User
 from app.repositories.account_key_repository import AccountKeyRepository
@@ -134,12 +134,12 @@ class PhoneVerificationService:
     async def verify(self, user: User, id_token: str) -> None:
         """Tie the number in the Firebase token to the user's account.
 
-        Raises InvalidPhoneTokenError, UnsupportedPhoneError (not a Japanese mobile),
+        Raises InvalidPhoneTokenError, UnsupportedPhoneError (not a Japanese mobile or US number),
         PhoneInUseError or PhoneAlreadyVerifiedError. Verifying the same number again
         is a no-op. A deleted account's number can be verified again, and the new
         account then carries that account's attendance record.
         """
-        phone = normalize_jp_mobile(await self._verifier.verify(id_token))
+        phone = normalize_phone(await self._verifier.verify(id_token))
         key_hash = account_key(self._secret, AccountKeyKind.PHONE, phone)
 
         await self._keys.lock(AccountKeyKind.PHONE, key_hash)

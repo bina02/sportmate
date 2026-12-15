@@ -24,7 +24,7 @@ App                         Firebase Authentication           API
  | confirm(code) ------------> | ID token (phone_number claim)
  | POST /users/me/phone {id_token} -------------------------->  | check signature, aud, iss,
  |                                                              | sign-in < 10 min ago,
- |                                                              | provider = phone, +81 mobile
+ |                                                              | provider = phone, +81 mobile / +1
  |                                                              | HMAC(number) -> account_keys
  | <------------------------------------------------ MyProfile (identity_verified: true)
  | deleteUser() -------------> | the number is not kept at Firebase either
@@ -33,7 +33,8 @@ App                         Firebase Authentication           API
 - **Why Firebase.** The AWS account is on the free plan, where AWS End User Messaging
   is a paid-plan service, and SNS SMS stays in a sandbox that only reaches 10
   pre-registered numbers (USD 1 a month). Firebase (Identity Platform) sends to any
-  number: USD 0.03 per SMS to Japan, first 10 a day free. It also runs the reCAPTCHA
+  number: USD 0.03 per SMS to Japan (US is listed separately on the pricing page), first
+  10 a day free. It also runs the reCAPTCHA
   that keeps bots from using the form to send SMS on our bill (SMS pumping).
 - **No Admin SDK.** The token is a JWT signed by Google; the API checks it with Google's
   published keys (cached as long as their `Cache-Control` says) and PyJWT. One HTTPS
@@ -92,16 +93,18 @@ verifies, and verifying is what brings the record back.
 
 - Someone with two phone numbers (or a LINE account and a different phone) can be two
   people. The cost of that is a second SIM, which is the point of using phones.
-- Only Japanese mobile numbers (`+81 60/70/80/90`) are accepted, the users being in
-  Okinawa. Set the Firebase SMS region policy to allow Japan only as well, so the form
-  cannot be used to send expensive international SMS.
+- Only Japanese mobile numbers (`+81 60/70/80/90`, leading 0 dropped) and US numbers
+  (`+1`) are accepted: players in Okinawa, many of them Americans who keep a US number.
+  The app has a country picker (日本 by default). Set the Firebase SMS region policy to
+  allow only Japan and the United States as well, so the form cannot be used to send
+  expensive SMS elsewhere.
 
 ## Setup
 
 1. Firebase console: add Firebase to the Google Cloud project, Authentication → Sign-in
    method → Phone. Phone sign-in needs the Blaze (pay as you go) plan.
 2. Authentication → Settings: add the CloudFront domain to **Authorized domains**, and
-   set **SMS region policy** to allow only Japan.
+   set **SMS region policy** to allow only Japan and the United States.
 3. Authentication → Sign-in method → Phone → *Phone numbers for testing*: add a demo
    number with a fixed code, for trying the flow without an SMS (and without charges).
 4. Project settings → Your apps → Web app: copy `apiKey`, `authDomain`, `projectId` into

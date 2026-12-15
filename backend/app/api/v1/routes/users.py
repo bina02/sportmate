@@ -85,7 +85,7 @@ async def verify_phone(
     attendance record now counts for this account too (docs/phone-verification.md).
 
     401 the token did not check out (or is older than 10 minutes), 422 not a Japanese
-    mobile number, 409 `Phone number in use` by another account, 409 `Another phone
+    mobile or US number, 409 `Phone number in use` by another account, 409 `Another phone
     number is already verified`, 404 when phone verification is not set up.
     """
     verdict = await limiter.hit(f"phone-verify:{user.id}", limit=5, window=60 * 60)
@@ -98,7 +98,7 @@ async def verify_phone(
     except InvalidPhoneTokenError as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(exc)) from None
     except UnsupportedPhoneError:
-        raise HTTPException(422, "Only Japanese mobile numbers can be used") from None
+        raise HTTPException(422, "Only Japanese mobile or US numbers can be used") from None
     except PhoneInUseError:
         raise HTTPException(409, "Phone number in use") from None
     except PhoneAlreadyVerifiedError:
