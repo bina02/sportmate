@@ -2,13 +2,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { replaceMySports, updateMe } from "../api/users";
 import { ME_KEY } from "../auth/AuthProvider";
-import type { MyProfile, SkillLevel, StudentType } from "../types/api";
+import type { MyProfile, SkillLevel } from "../types/api";
 
 export type ProfileDraft = {
   nickname: string;
   bio: string;
   home_area: string;
-  student_type: StudentType;
   /** sport code -> level; a sport missing from the map is not played */
   sports: Record<string, SkillLevel>;
 };
@@ -17,7 +16,6 @@ const toDraft = (user: MyProfile): ProfileDraft => ({
   nickname: user.nickname,
   bio: user.bio ?? "",
   home_area: user.home_area ?? "",
-  student_type: user.student_type,
   sports: Object.fromEntries(user.sports.map((s) => [s.sport, s.skill_level])),
 });
 
@@ -33,7 +31,6 @@ export function useProfileEditor(user: MyProfile) {
         nickname: d.nickname,
         bio: d.bio || null,
         home_area: d.home_area || null,
-        student_type: d.student_type,
       });
       return replaceMySports(Object.entries(d.sports).map(([sport, skill_level]) => ({ sport, skill_level })));
     },

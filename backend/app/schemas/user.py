@@ -4,7 +4,8 @@ from typing import Annotated
 from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator
 
 from app.domain.areas import OKINAWA_MUNICIPALITIES
-from app.domain.enums import Attendance, FriendshipState, SkillLevel, StudentType
+from app.domain.enums import AgeGroup, Attendance, FriendshipState, SkillLevel
+from app.domain.school import age_group
 from app.domain.sports import OTHER_SPORT
 from app.models import User, UserSport
 
@@ -48,7 +49,6 @@ class ProfileUpdate(BaseModel):
     avatar_url: AvatarUrl | None = None
     bio: Bio | None = None
     home_area: HomeArea = None
-    student_type: StudentType | None = None
 
 
 class PublicProfile(BaseModel):
@@ -59,7 +59,9 @@ class PublicProfile(BaseModel):
     avatar_url: str | None
     bio: str | None
     home_area: str | None
-    student_type: StudentType
+    age_group: AgeGroup = Field(
+        description="From the birth date by Japanese school year; changes each April"
+    )
     sports: list[UserSportItem]
 
     @classmethod
@@ -110,7 +112,7 @@ class UserProfile(PublicProfile):
 class MyProfile(PublicProfile):
     """The signed-in user's own profile, including private fields."""
 
-    email: EmailStr
+    email: EmailStr | None
     birth_date: date
 
     @classmethod
@@ -129,6 +131,6 @@ def _profile_fields(user: User) -> dict[str, object]:
         "avatar_url": user.avatar_url,
         "bio": user.bio,
         "home_area": user.home_area,
-        "student_type": user.student_type,
+        "age_group": age_group(user.birth_date),
         "sports": [_sport_item(row) for row in user.sports],
     }

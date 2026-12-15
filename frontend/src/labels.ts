@@ -1,10 +1,9 @@
-import type { Attendance, BookingStatus, CancelReason, GameStatus, JoinPolicy, ParticipationStatus, SkillLevel, StudentType } from "./types/api";
+import type { Attendance, BookingStatus, CancelReason, GameStatus, JoinPolicy, ParticipationStatus, SkillLevel, AgeGroup } from "./types/api";
 
-export const STUDENT_TYPE_LABELS: Record<StudentType, string> = {
-  NONE: "学生ではない",
+export const AGE_GROUP_LABELS: Record<AgeGroup, string> = {
   JUNIOR_HIGH: "中学生",
   HIGH_SCHOOL: "高校生",
-  UNIVERSITY: "大学生・専門学生",
+  ADULT: "成人",
 };
 
 export const SKILL_LEVEL_LABELS: Record<SkillLevel, string> = {

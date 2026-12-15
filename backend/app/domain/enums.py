@@ -3,11 +3,12 @@
 from enum import StrEnum
 
 
-class StudentType(StrEnum):
-    NONE = "NONE"
+class AgeGroup(StrEnum):
+    """Worked out from the birth date on each read (app/domain/school.py), never stored."""
+
     JUNIOR_HIGH = "JUNIOR_HIGH"
     HIGH_SCHOOL = "HIGH_SCHOOL"
-    UNIVERSITY = "UNIVERSITY"
+    ADULT = "ADULT"
 
 
 class SkillLevel(StrEnum):
@@ -135,3 +136,10 @@ class FriendshipState(StrEnum):
     REQUEST_SENT = "REQUEST_SENT"
     REQUEST_RECEIVED = "REQUEST_RECEIVED"
     FRIENDS = "FRIENDS"
+
+
+class AuthProvider(StrEnum):
+    """External accounts a user can sign up or log in with (docs/auth.md)."""
+
+    GOOGLE = "google"
+    LINE = "line"

@@ -3,7 +3,6 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, EmailStr, Field
 
-from app.domain.enums import StudentType
 from app.schemas.user import HomeArea, MyProfile, Nickname
 
 # Length over composition rules (NIST SP 800-63B). The upper bound only stops
@@ -16,7 +15,6 @@ class SignupRequest(BaseModel):
     password: Password
     nickname: Nickname
     birth_date: date
-    student_type: StudentType = StudentType.NONE
     home_area: HomeArea = None
 
 

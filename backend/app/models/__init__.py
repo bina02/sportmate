@@ -2,6 +2,7 @@
 
 from app.models.base import Base
 from app.models.game import Game, HostTransfer
+from app.models.identity import UserIdentity
 from app.models.messaging import Conversation, ConversationMember, ConversationRead, Message
 from app.models.notification import NotificationOutbox
 from app.models.participation import AttendanceConfirmation, Participation, SeatOffer
@@ -28,6 +29,7 @@ __all__ = [
     "SeatOffer",
     "Sport",
     "User",
+    "UserIdentity",
     "UserSport",
     "Venue",
 ]

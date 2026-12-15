@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { errorMessage } from "../api/errors";
+import { SocialButtons } from "../components/SocialButtons";
 import { useAuth } from "../hooks/useAuth";
+import { isStandalone } from "../pwa";
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -31,6 +33,7 @@ export function LoginPage() {
       <form className="body centered auth" onSubmit={onSubmit}>
         <h1 className="brand">SportMate</h1>
         <p className="tagline">沖縄で一緒にプレーする仲間を探そう</p>
+        <SocialButtons returnTo={from} />
         <label className="field">
           メールアドレス
           <input
@@ -64,15 +67,18 @@ export function LoginPage() {
         <p className="muted center">
           はじめての方は <Link to="/signup">新規登録</Link>
         </p>
-        <p className="center">
-          <Link to="/" className="text-btn muted">
-            ログインせずに試合を見る
-          </Link>
-        </p>
+        {/* Browsing without an account is for the website; the installed app starts here. */}
+        {!isStandalone() && (
+          <p className="center">
+            <Link to="/" className="text-btn muted">
+              ログインせずに試合を見る
+            </Link>
+          </p>
+        )}
         <div className="card soft">
           <div className="card-title small">登録時に入力する項目</div>
           <p className="muted">
-            ニックネーム、生年月日、活動エリア。中学生・高校生はプロフィールに学生表示が付きます。生年月日は公開されません。
+            ニックネーム、生年月日、活動エリア。LINE・Googleで登録した場合も、最初にこの3つを入力します。中学生・高校生の表示は生年月日から自動で付き、毎年4月に更新されます。生年月日は公開されません。
           </p>
         </div>
       </form>

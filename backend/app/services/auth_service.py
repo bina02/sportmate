@@ -47,7 +47,6 @@ class AuthService:
             password_hash=hash_password(data.password),
             nickname=data.nickname.strip(),
             birth_date=data.birth_date,
-            student_type=data.student_type,
             home_area=data.home_area,
             sports=[],
         )

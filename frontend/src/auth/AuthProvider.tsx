@@ -13,6 +13,8 @@ type AuthState = {
   isLoading: boolean;
   login: (email: string, password: string) => Promise<void>;
   signup: (input: SignupInput) => Promise<void>;
+  /** Sign in with a session the API already issued (LINE/Google sign-in). */
+  acceptSession: (response: TokenResponse) => void;
   logout: () => void;
 };
 
@@ -57,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isLoading: hasToken && me.isPending,
       login: async (email, password) => accept(await authApi.login(email, password)),
       signup: async (input) => accept(await authApi.signup(input)),
+      acceptSession: accept,
       logout,
     }),
     [hasToken, me.data, me.isPending, accept, logout],

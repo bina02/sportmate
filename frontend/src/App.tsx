@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { AuthProvider } from "./auth/AuthProvider";
 import { AppShell, TabLayout } from "./components/layout/AppShell";
-import { RequireAuth } from "./components/RequireAuth";
+import { AppStartGate, RequireAuth } from "./components/RequireAuth";
 import { ChatPage } from "./pages/ChatPage";
 import { CheckInPage } from "./pages/CheckInPage";
 import { FriendsPage } from "./pages/FriendsPage";
@@ -12,11 +12,13 @@ import { GameList } from "./pages/GameList";
 import { LoginPage } from "./pages/LoginPage";
 import { MessagesPage } from "./pages/MessagesPage";
 import { MyGamesPage } from "./pages/MyGamesPage";
+import { OAuthCallbackPage } from "./pages/OAuthCallbackPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { ProfileEditPage } from "./pages/ProfileEditPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { SeatOfferPage } from "./pages/SeatOfferPage";
 import { SignupPage } from "./pages/SignupPage";
+import { SocialSignupPage } from "./pages/SocialSignupPage";
 import { UserPage } from "./pages/UserPage";
 
 const signedIn = (page: ReactNode) => <RequireAuth>{page}</RequireAuth>;
@@ -29,7 +31,7 @@ export function App() {
           <Route element={<AppShell />}>
             {/* The four tabs */}
             <Route element={<TabLayout />}>
-              <Route index element={<GameList />} />
+              <Route index element={<AppStartGate><GameList /></AppStartGate>} />
               <Route path="my-games" element={signedIn(<MyGamesPage />)} />
               <Route path="messages" element={signedIn(<MessagesPage />)} />
               <Route path="profile" element={signedIn(<ProfilePage />)} />
@@ -37,6 +39,8 @@ export function App() {
 
             <Route path="login" element={<LoginPage />} />
             <Route path="signup" element={<SignupPage />} />
+            <Route path="signup/social" element={<SocialSignupPage />} />
+            <Route path="auth/callback/:provider" element={<OAuthCallbackPage />} />
             <Route path="games/:id" element={<GameDetailPage />} />
             <Route path="games/new" element={signedIn(<GameCreatePage />)} />
             <Route path="games/:id/check-in" element={signedIn(<CheckInPage />)} />

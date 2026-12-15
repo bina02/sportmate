@@ -52,6 +52,18 @@ class Settings(BaseSettings):
     # How a push service can reach the operator: "mailto:..." or an https URL.
     vapid_subject: str | None = None
 
+    # Sign up / log in with LINE and Google (docs/auth.md). A provider is offered only
+    # when both of its values are set. The provider sends the browser back to
+    # `{web_base_url}/auth/callback/{provider}`, which must be registered in its console.
+    web_base_url: str = "http://localhost:5173"
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    line_channel_id: str | None = None
+    line_channel_secret: str | None = None
+
+    def oauth_redirect_uri(self, provider: str) -> str:
+        return f"{self.web_base_url.rstrip('/')}/auth/callback/{provider}"
+
     @property
     def web_push_enabled(self) -> bool:
         return bool(self.vapid_public_key and self.vapid_private_key and self.vapid_subject)

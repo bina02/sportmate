@@ -153,7 +153,6 @@ class Demo:
                     "password": PASSWORD,
                     "nickname": p.nickname,
                     "birth_date": f"{1996 + i % 6}-0{1 + i % 9}-15",
-                    "student_type": "UNIVERSITY" if p.key == "demo" else "NONE",
                     "home_area": p.home_area,
                 },
             )

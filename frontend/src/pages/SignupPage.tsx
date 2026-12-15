@@ -2,10 +2,9 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { errorMessage } from "../api/errors";
 import { Screen } from "../components/layout/Screen";
+import { SocialButtons } from "../components/SocialButtons";
 import { useAuth } from "../hooks/useAuth";
 import { useReferenceData } from "../hooks/useReferenceData";
-import { STUDENT_TYPE_LABELS } from "../labels";
-import type { StudentType } from "../types/api";
 
 export function SignupPage() {
   const { signup } = useAuth();
@@ -16,7 +15,6 @@ export function SignupPage() {
     password: "",
     nickname: "",
     birth_date: "",
-    student_type: "NONE" as StudentType,
     home_area: "",
   });
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +39,7 @@ export function SignupPage() {
   return (
     <Screen title="新規登録" back="/login">
       <form className="stack auth" onSubmit={onSubmit}>
+        <SocialButtons returnTo="/" />
         <label className="field">
           メールアドレス
           <input
@@ -84,21 +83,6 @@ export function SignupPage() {
             value={form.birth_date}
             onChange={(e) => set({ birth_date: e.target.value })}
           />
-        </label>
-        <label className="field">
-          区分
-          <select
-            className="select"
-            value={form.student_type}
-            onChange={(e) => set({ student_type: e.target.value as StudentType })}
-          >
-            {Object.entries(STUDENT_TYPE_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <span className="hint">中学生・高校生はプロフィールに学生表示が付きます。</span>
         </label>
         <label className="field">
           活動エリア(任意)

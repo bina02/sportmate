@@ -73,4 +73,4 @@ warning and the notification apply to the person who blocked only.
   a button to send a request, answer one or open a DM. Blocking asks for confirmation
   in a sheet first.
 - `/profile` shows the player's own record as others see it; `/profile/edit` changes
-  nickname, bio, student status, area and sport levels.
+  nickname, bio, age group, area and sport levels.

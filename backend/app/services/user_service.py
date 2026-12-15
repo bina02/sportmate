@@ -74,10 +74,9 @@ class UserService:
 
     async def update_profile(self, user: User, changes: ProfileUpdate) -> User:
         fields = changes.model_dump(exclude_unset=True)
-        # nickname and student_type are NOT NULL; null for them means "leave as is".
-        for required in ("nickname", "student_type"):
-            if fields.get(required) is None:
-                fields.pop(required, None)
+        # nickname is NOT NULL; null for it means "leave as is".
+        if fields.get("nickname") is None:
+            fields.pop("nickname", None)
         if "nickname" in fields:
             fields["nickname"] = fields["nickname"].strip()
         for name, value in fields.items():

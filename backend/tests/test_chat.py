@@ -95,7 +95,7 @@ async def test_friends_exchange_direct_messages(client, signup):
 
     (listed,) = await conversations(client, a)
     assert (listed["type"], listed["title"], listed["can_send"]) == ("DM", "ぶん", True)
-    assert listed["other"]["student_type"] == "NONE"
+    assert listed["other"]["age_group"] == "ADULT"
     assert listed["last_message"]["body"] == "あいてるよ"
     assert listed["unread_count"] == 1
     # Replying marks what came before as read.

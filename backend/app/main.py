@@ -8,6 +8,7 @@ from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.redis import redis_client
 from app.realtime.hub import ConnectionHub
+from app.services.oauth.providers import oauth_http
 
 
 @asynccontextmanager
@@ -17,6 +18,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await app.state.hub.start()
     yield
     await app.state.hub.stop()
+    await oauth_http.aclose()
 
 
 def create_app() -> FastAPI:

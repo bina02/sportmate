@@ -32,7 +32,7 @@ All require a bearer token.
 - In a game chat, messages from someone the reader has blocked carry
   `sender_blocked: true` and the app shows them folded. The sender is not told.
 - A DM with a junior-high or high-school student shows a badge at the top
-  (`other.student_type`).
+  (`other.age_group`, worked out from the birth date).
 - Messages are never deleted, so a reported conversation can be reviewed later.
 
 ## Unread counts

@@ -8,12 +8,11 @@ async def test_update_profile_changes_only_sent_fields(client, signup):
     response = await client.patch(
         "/api/v1/users/me",
         headers=headers,
-        json={"bio": "週末フットサル派", "student_type": "UNIVERSITY"},
+        json={"bio": "週末フットサル派"},
     )
     assert response.status_code == 200
     me = response.json()
     assert me["bio"] == "週末フットサル派"
-    assert me["student_type"] == "UNIVERSITY"
     assert me["home_area"] == "那覇市"  # untouched
     assert me["nickname"] == account["user"]["nickname"]
 

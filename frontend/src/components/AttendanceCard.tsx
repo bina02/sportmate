@@ -28,6 +28,6 @@ export function AttendanceCard({ title, attendance }: { title: string; attendanc
   );
 }
 
-export function isMinorStudent(studentType: string): boolean {
-  return studentType === "JUNIOR_HIGH" || studentType === "HIGH_SCHOOL";
+export function isMinorStudent(ageGroup: string): boolean {
+  return ageGroup === "JUNIOR_HIGH" || ageGroup === "HIGH_SCHOOL";
 }

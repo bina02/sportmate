@@ -19,6 +19,7 @@ from app.repositories.conversation_repository import ConversationRepository
 from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.game_repository import GameRepository
 from app.repositories.host_transfer_repository import HostTransferRepository
+from app.repositories.identity_repository import IdentityRepository
 from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.push_subscription_repository import PushSubscriptionRepository
@@ -33,6 +34,8 @@ from app.services.chat_service import ChatService
 from app.services.game_service import GameService
 from app.services.host_transfer_service import HostTransferService
 from app.services.notifications import NotificationService
+from app.services.oauth.providers import OAuthProvider, build_providers, oauth_http
+from app.services.oauth.service import OAuthService
 from app.services.participation_service import ParticipationService
 from app.services.social_service import SocialService
 from app.services.user_service import UserService
@@ -49,6 +52,18 @@ def get_venue_service(session: SessionDep) -> VenueService:
 
 def get_auth_service(session: SessionDep) -> AuthService:
     return AuthService(session, UserRepository(session))
+
+
+def get_oauth_providers() -> dict[str, OAuthProvider]:
+    """Configured LINE/Google providers. Tests override this with fakes."""
+    return build_providers(get_settings(), oauth_http)
+
+
+def get_oauth_service(
+    session: SessionDep,
+    providers: Annotated[dict[str, OAuthProvider], Depends(get_oauth_providers)],
+) -> OAuthService:
+    return OAuthService(session, UserRepository(session), IdentityRepository(session), providers)
 
 
 def get_user_service(session: SessionDep) -> UserService:
@@ -149,6 +164,7 @@ def get_rate_limiter(redis: RedisDep) -> RateLimiter:
 RateLimiterDep = Annotated[RateLimiter, Depends(get_rate_limiter)]
 VenueServiceDep = Annotated[VenueService, Depends(get_venue_service)]
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+OAuthServiceDep = Annotated[OAuthService, Depends(get_oauth_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 AttendanceServiceDep = Annotated[AttendanceService, Depends(get_attendance_service)]
 HostTransferServiceDep = Annotated[HostTransferService, Depends(get_host_transfer_service)]

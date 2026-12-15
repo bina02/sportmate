@@ -1,11 +1,12 @@
 import type { FormEvent } from "react";
 import { errorMessage } from "../api/errors";
 import { Screen } from "../components/layout/Screen";
+import { LoginMethods } from "../components/LoginMethods";
 import { useAuth } from "../hooks/useAuth";
 import { useProfileEditor } from "../hooks/useProfileEditor";
 import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
-import { SKILL_LEVEL_LABELS, STUDENT_TYPE_LABELS } from "../labels";
-import type { MyProfile, SkillLevel, StudentType } from "../types/api";
+import { AGE_GROUP_LABELS, SKILL_LEVEL_LABELS } from "../labels";
+import type { MyProfile, SkillLevel } from "../types/api";
 
 export function ProfileEditPage() {
   const { user } = useAuth();
@@ -29,7 +30,7 @@ function ProfileForm({ user }: { user: MyProfile }) {
   return (
     <Screen title="プロフィール編集" back="/profile">
       <form className="stack create-form" onSubmit={onSubmit}>
-        <p className="muted">{user.email}(公開されません)</p>
+        {user.email && <p className="muted">{user.email}(公開されません)</p>}
         <label className="field">
           ニックネーム
           <input
@@ -52,20 +53,13 @@ function ProfileForm({ user }: { user: MyProfile }) {
           />
         </label>
         <div className="fields-row">
-          <label className="field">
+          <div className="field">
             区分
-            <select
-              className="select"
-              value={draft.student_type}
-              onChange={(e) => update({ student_type: e.target.value as StudentType })}
-            >
-              {Object.entries(STUDENT_TYPE_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+            <p className="static-value">
+              {AGE_GROUP_LABELS[user.age_group]}
+              <span className="hint">生年月日から自動で決まります(毎年4月に更新)</span>
+            </p>
+          </div>
           <label className="field">
             活動エリア
             <select className="select" value={draft.home_area} onChange={(e) => update({ home_area: e.target.value })}>
@@ -115,6 +109,8 @@ function ProfileForm({ user }: { user: MyProfile }) {
             </select>
           )}
         </fieldset>
+
+        <LoginMethods />
 
         {saving.isError && (
           <p className="alert error" role="alert">
