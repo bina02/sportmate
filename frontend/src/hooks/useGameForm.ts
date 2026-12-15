@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { createGame } from "../api/games";
 import { listMyFriends } from "../api/users";
 import { searchVenues } from "../api/venues";
+import type { PlacePick } from "../components/place/PlacePicker";
 import { toGameTimes } from "../time";
 import type { BookingStatus, GameCreate, JoinPolicy, SkillLevel, Sport } from "../types/api";
 import { gameKey } from "./useGameDetail";
+import { OTHER_SPORT } from "./useReferenceData";
 import { myGamesKey } from "./useMyGames";
 
 export type PlaceMode = "venue" | "pin";
@@ -14,6 +16,8 @@ export type PlaceMode = "venue" | "pin";
 export type GameDraft = {
   title: string;
   sport: string;
+  /** The sport's name when sport is その他. */
+  sportName: string;
   placeMode: PlaceMode;
   venueId: string;
   pin: { lat: string; lng: string; note: string; area: string };
@@ -35,6 +39,7 @@ export type GameDraft = {
 const EMPTY: GameDraft = {
   title: "",
   sport: "",
+  sportName: "",
   placeMode: "venue",
   venueId: "",
   pin: { lat: "", lng: "", note: "", area: "" },
@@ -57,6 +62,7 @@ function toRequest(d: GameDraft): GameCreate {
   return {
     title: d.title,
     sport: d.sport,
+    sport_name: d.sport === OTHER_SPORT ? d.sportName.trim() : undefined,
     ...(d.placeMode === "venue"
       ? { venue_id: Number(d.venueId) }
       : { location: { lat: Number(d.pin.lat), lng: Number(d.pin.lng), note: d.pin.note, area: d.pin.area } }),
@@ -78,10 +84,10 @@ export function useGameForm(sports: Sport[]) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<GameDraft>(EMPTY);
 
-  // Venues that list the chosen sport.
+  // Venues that list the chosen sport; any venue for a sport outside the list.
   const venues = useQuery({
     queryKey: ["venues", draft.sport],
-    queryFn: () => searchVenues({ sport: draft.sport }),
+    queryFn: () => searchVenues(draft.sport === OTHER_SPORT ? {} : { sport: draft.sport }),
     enabled: draft.sport !== "",
   });
 
@@ -103,9 +109,9 @@ export function useGameForm(sports: Sport[]) {
   };
 
   // A new sport fills in its usual roster size and clears a venue that may not offer it.
-  const setSport = (code: string) => {
+  const setSport = (code: string, sportName = "") => {
     const sport = sports.find((s) => s.code === code);
-    update({ sport: code, venueId: "", capacity: sport ? String(sport.default_capacity) : "", minPlayers: "" });
+    update({ sport: code, sportName, venueId: "", capacity: sport ? String(sport.default_capacity) : "", minPlayers: "" });
   };
 
   const sportMinimum = sports.find((s) => s.code === draft.sport)?.min_players;
@@ -121,7 +127,19 @@ export function useGameForm(sports: Sport[]) {
           : draft.memberIds,
     });
 
-  // Pin the spot where the host is standing; typing coordinates is the fallback.
+  // The place name the map last filled in, replaced by the next pick unless the host edited it.
+  const pickedName = useRef("");
+  const pickPlace = ({ lat, lng, name, area }: PlacePick) => {
+    save.reset();
+    setDraft((d) => {
+      const noteIsOurs = d.pin.note === "" || d.pin.note === pickedName.current;
+      const note = name && noteIsOurs ? name : d.pin.note;
+      if (name && noteIsOurs) pickedName.current = name;
+      return { ...d, pin: { lat: lat.toFixed(6), lng: lng.toFixed(6), note, area: area ?? d.pin.area } };
+    });
+  };
+
+  // Pin the spot where the host is standing.
   const [locating, setLocating] = useState(false);
   const pinCurrentPosition = () => {
     if (!navigator.geolocation) return;
@@ -129,7 +147,7 @@ export function useGameForm(sports: Sport[]) {
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         setLocating(false);
-        update({ pin: { ...draft.pin, lat: coords.latitude.toFixed(6), lng: coords.longitude.toFixed(6) } });
+        pickPlace({ lat: coords.latitude, lng: coords.longitude });
       },
       () => setLocating(false),
       { enableHighAccuracy: true, timeout: 15_000 },
@@ -145,6 +163,7 @@ export function useGameForm(sports: Sport[]) {
     friends: friends.data ?? [],
     maxMembers,
     toggleMember,
+    pickPlace,
     pinCurrentPosition,
     locating,
     submit: () => save.mutate(draft),

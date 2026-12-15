@@ -11,7 +11,9 @@ class SportRepository:
         self._session = session
 
     async def list(self) -> Sequence[Sport]:
-        return (await self._session.scalars(select(Sport).order_by(Sport.id))).all()
+        # Featured sports first, as the game form shows them.
+        stmt = select(Sport).order_by(Sport.featured.desc(), Sport.id)
+        return (await self._session.scalars(stmt)).all()
 
     async def get_by_codes(self, codes: set[str]) -> dict[str, Sport]:
         result = await self._session.scalars(select(Sport).where(Sport.code.in_(codes)))

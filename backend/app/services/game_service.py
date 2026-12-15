@@ -74,6 +74,7 @@ class GameService:
         game = Game(
             host_id=host.id,
             sport_id=sport.id,
+            sport_name=data.sport_name,
             title=data.title,
             starts_at=data.starts_at,
             ends_at=data.ends_at,

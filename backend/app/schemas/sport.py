@@ -8,3 +8,4 @@ class SportRead(BaseModel):
     name: str
     default_capacity: int
     min_players: int
+    featured: bool

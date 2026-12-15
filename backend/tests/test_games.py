@@ -180,6 +180,34 @@ async def test_create_game_rejects_bad_times(client, host, venue, starts, durati
     assert response.status_code == 422, response.text
 
 
+async def test_create_game_with_a_sport_named_by_the_host(client, host, venue):
+    game = await create_game(
+        client, host, venue_id=venue.id, sport="other", sport_name=" ピックルボール "
+    )
+    assert game["sport"] == {"code": "other", "name": "ピックルボール"}
+    assert game["min_players"] == 2
+
+    listed = (await client.get(GAMES, params={"sport": "other", "limit": 100})).json()
+    row = next(g for g in listed if g["id"] == game["id"])
+    assert row["sport"]["name"] == "ピックルボール"
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"sport": "other"},  # the name is required
+        {"sport": "other", "sport_name": "  "},
+        {"sport": "other", "sport_name": "あ" * 31},
+        {"sport": "futsal", "sport_name": "フットサル"},  # only "other" takes a name
+    ],
+)
+async def test_sport_name_goes_with_other_only(client, host, venue, overrides):
+    response = await client.post(
+        GAMES, headers=bearer(host["access_token"]), json=game_body(venue_id=venue.id, **overrides)
+    )
+    assert response.status_code == 422
+
+
 async def test_create_game_needs_a_place(client, host):
     response = await client.post(GAMES, headers=bearer(host["access_token"]), json=game_body())
     assert response.status_code == 422

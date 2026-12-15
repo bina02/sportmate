@@ -5,6 +5,7 @@ from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator
 
 from app.domain.areas import OKINAWA_MUNICIPALITIES
 from app.domain.enums import Attendance, FriendshipState, SkillLevel, StudentType
+from app.domain.sports import OTHER_SPORT
 from app.models import User, UserSport
 
 Nickname = Annotated[str, Field(min_length=1, max_length=50)]
@@ -35,6 +36,8 @@ class UserSportsUpdate(BaseModel):
         codes = [item.sport for item in value]
         if len(codes) != len(set(codes)):
             raise ValueError("each sport can be listed once")
+        if OTHER_SPORT in codes:
+            raise ValueError('"other" is for naming a game\'s sport, not a profile sport')
         return value
 
 
