@@ -48,6 +48,9 @@ class GameCreate(BaseModel):
         None, description="Below this the game is cancelled 24h before. Default: the sport's"
     )
     join_policy: JoinPolicy = JoinPolicy.FREE
+    allow_companions: bool = Field(
+        True, description="Whether players may apply with friends (up to half the roster)"
+    )
     skill_level: SkillLevel
     booking_status: BookingStatus
     court_no: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)] | None = None
@@ -145,6 +148,10 @@ class GameDetail(GameSummary):
     blocked_user_joined: bool = Field(
         description="A user the signed-in viewer has blocked holds a seat in this game"
     )
+    allow_companions: bool
+    max_group_size: int = Field(
+        description="Most people one application may bring in, the applicant included"
+    )
 
     @classmethod
     def from_game(cls, game: Game, *, blocked_user_joined: bool = False) -> Self:
@@ -176,6 +183,8 @@ class GameDetail(GameSummary):
             notes=game.notes,
             created_at=game.created_at,
             blocked_user_joined=blocked_user_joined,
+            allow_companions=game.allow_companions,
+            max_group_size=game.max_group_size,
         )
 
 

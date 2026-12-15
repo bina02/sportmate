@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { participationErrorMessage } from "../../api/errors";
-import { MAX_COMPANIONS, type useParticipation } from "../../hooks/useParticipation";
+import type { useParticipation } from "../../hooks/useParticipation";
 import type { GameDetail, Member } from "../../types/api";
 import { Avatar } from "../ui/Avatar";
 import { Sheet } from "../ui/Sheet";
@@ -13,11 +13,12 @@ type Props = {
   onClose: () => void;
 };
 
-/** Apply for a game, alone or with up to three friends. */
+/** Apply for a game, alone or with friends (up to half the roster, at most three friends). */
 export function JoinSheet({ game, p, friends, onClose }: Props) {
   // Applying to a game with a blocked user in it takes one extra confirmation.
   const [acknowledged, setAcknowledged] = useState(!game.blocked_user_joined);
   const people = 1 + p.companionIds.length;
+  const canBringFriends = friends.length > 0 && p.maxCompanions > 0;
   const fits = game.remaining >= people;
   const busyIds = new Set(p.busyFriends.map((f) => f.id));
   const close = () => {
@@ -26,15 +27,20 @@ export function JoinSheet({ game, p, friends, onClose }: Props) {
   };
 
   return (
-    <Sheet title={friends.length > 0 ? "一緒に行く友達を選ぶ" : "参加を申し込む"} onClose={close}>
-      {friends.length > 0 && (
+    <Sheet title={canBringFriends ? "一緒に行く友達を選ぶ" : "参加を申し込む"} onClose={close}>
+      {!game.allow_companions && friends.length > 0 && (
+        <p className="muted">この試合はホストの設定により、1人ずつの申し込みのみです。</p>
+      )}
+      {canBringFriends && (
         <>
-          <p className="muted">アプリに登録済みのフレンドを最大{MAX_COMPANIONS}人まで一緒に申し込めます。</p>
+          <p className="muted">
+            アプリに登録済みのフレンドを最大{p.maxCompanions}人まで一緒に申し込めます(1組{game.max_group_size}人まで)。
+          </p>
           <div className="stack tight">
             {friends.map((f) => {
               const busy = busyIds.has(f.id);
               const checked = p.companionIds.includes(f.id);
-              const limit = !checked && p.companionIds.length >= MAX_COMPANIONS;
+              const limit = !checked && p.companionIds.length >= p.maxCompanions;
               return (
                 <label key={f.id} className={busy ? "check disabled" : "check"}>
                   <input
@@ -65,7 +71,8 @@ export function JoinSheet({ game, p, friends, onClose }: Props) {
             : game.join_policy === "APPROVAL"
               ? "承認制の試合です。ホストが承認すると参加が確定します。"
               : "申し込むとすぐに参加が確定します。"}
-          {p.companionIds.length > 0 && "友達には通知が届き、それぞれキャンセルできます。"}
+          {p.companionIds.length > 0 &&
+            "友達には通知が届きます。30分以内に友達が参加を確認すると確定し、確認がなければ友達の枠は自動で解放されます。"}
         </p>
       </div>
 

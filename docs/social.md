@@ -47,8 +47,9 @@ accepted friends can be brought along when applying for a game
 ## Blocks
 
 Okinawa is small, and two people who do not get along will keep meeting at games. A
-block therefore does not keep anyone out of a game. It helps the person who blocked
-stay clear of the other, and the blocked person is never shown anything.
+block therefore does not keep anyone out of other people's games. It helps the person
+who blocked stay clear of the other, and the blocked person is never shown anything.
+The one exception is the blocker's own games: a host decides who plays in theirs.
 
 | Effect | Detail |
 | --- | --- |
@@ -58,6 +59,7 @@ stay clear of the other, and the blocked person is never shown anything.
 | Game list | Games hosted by someone you blocked are left out of your list. The game page itself still opens |
 | Warning on the game page | `blocked_user_joined: true` when someone you blocked holds a seat. The app asks once more before you apply |
 | Notification | If you are already in a game and someone you blocked is seated later, you get `BLOCKED_USER_JOINED`, once per game and person |
+| Your own games | Someone you blocked cannot apply to a game you host, on their own or as a companion ([abuse.md](abuse.md)) |
 
 A block is one row in `blocks` and has a direction: the effects in the game list, the
 warning and the notification apply to the person who blocked only.

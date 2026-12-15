@@ -18,6 +18,9 @@ out=loadtest/results/${scenario}-${strategy}-${users}
 mkdir -p loadtest/results
 
 export APP_ENV=${APP_ENV:-local} CAPACITY_GUARD=$strategy LOG_LEVEL=WARNING
+# Every simulated player applies to every game in the plan, far past the per-player
+# application limits (docs/abuse.md), which are not what this run measures.
+export JOIN_LIMIT_PER_HOUR=0 JOIN_LIMIT_PER_GAME_PER_DAY=0
 export LOADTEST_PLAN=$out.plan.json LOADTEST_SCENARIO=$scenario
 
 python -m loadtest.prepare --users "$users" --games "$games" --plan "$LOADTEST_PLAN"

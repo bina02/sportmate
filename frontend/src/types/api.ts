@@ -102,6 +102,10 @@ export type GameDetail = GameSummary & {
   created_at: string;
   /** Someone the signed-in viewer has blocked holds a seat in this game */
   blocked_user_joined: boolean;
+  /** Whether players may apply with friends */
+  allow_companions: boolean;
+  /** Most people one application may bring in, the applicant included (at most half the roster) */
+  max_group_size: number;
 };
 
 export type PinnedLocation = { lat: number; lng: number; note: string; area: string };
@@ -118,12 +122,14 @@ export type GameCreate = {
   capacity: number;
   min_players?: number;
   join_policy: JoinPolicy;
+  /** Whether players may apply with friends. Default true */
+  allow_companions?: boolean;
   skill_level: SkillLevel;
   booking_status: BookingStatus;
   court_no?: string;
   fee_note?: string;
   notes?: string;
-  /** Friends already coming with the host; seated at once */
+  /** Friends already coming with the host; seated at once, and each says yes */
   member_ids?: number[];
 };
 
@@ -187,6 +193,8 @@ export type NotificationKind =
   | "REQUEST_APPROVED"
   | "REQUEST_REJECTED"
   | "ADDED_BY_FRIEND"
+  | "COMPANION_DECLINED"
+  | "REMOVED_BY_HOST"
   | "CHECK_IN_OPEN"
   | "NO_SHOW_RECORDED"
   | "BLOCKED_USER_JOINED"
@@ -226,6 +234,8 @@ export type Participation = {
   waitlist_position: number | null;
   /** Set while a freed seat is being held for this waiting player */
   offer_expires_at: string | null;
+  /** Set while a friend who was brought along has not said yes yet */
+  confirm_by: string | null;
   joined_at: string;
 };
 
@@ -248,6 +258,8 @@ export type MyGame = {
   status: ParticipationStatus;
   waitlist_position: number | null;
   offer_expires_at: string | null;
+  /** Set while the player was brought along and has not said yes yet */
+  confirm_by: string | null;
   checked_in: boolean;
   attendance: Attendance | null;
 };

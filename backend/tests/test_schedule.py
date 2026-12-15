@@ -5,6 +5,7 @@ from datetime import timedelta
 
 import pytest
 
+from app.core.config import get_settings
 from tests.conftest import bearer
 from tests.test_games import GAMES, game_body, okinawa_time
 from tests.test_participations import (
@@ -157,7 +158,13 @@ async def test_group_is_refused_and_names_the_busy_friends(client, host, other_h
     assert [e["status"] for e in entries] == ["JOINED", "JOINED"]
 
 
-async def test_two_overlapping_games_at_once_only_one_succeeds(client, host, other_host, players):
+async def test_two_overlapping_games_at_once_only_one_succeeds(
+    client, host, other_host, players, monkeypatch
+):
+    # Ten applications in a row from one player, five of which may go to the same
+    # game: past the per-player limits (docs/abuse.md), which this test is not about.
+    monkeypatch.setattr(get_settings(), "join_limit_per_hour", 0)
+    monkeypatch.setattr(get_settings(), "join_limit_per_game_per_day", 0)
     first = await create_game(client, host, **slot(19))
     second = await create_game(client, other_host, **slot(20))
     (player,) = await players(1)

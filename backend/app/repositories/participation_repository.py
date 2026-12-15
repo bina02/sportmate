@@ -120,6 +120,34 @@ class ParticipationRepository:
             groups.setdefault(row.waitlist_no, []).append(row)
         return list(groups.values())
 
+    async def game_ids_with_due_confirmations(self, now: datetime) -> list[int]:
+        """Games with a brought-along player whose time to say yes is up."""
+        stmt = (
+            select(Participation.game_id)
+            .where(
+                Participation.confirm_by <= now,
+                Participation.status.in_(ACTIVE_STATUSES),
+            )
+            .distinct()
+            .order_by(Participation.game_id)
+        )
+        return list((await self._session.scalars(stmt)).all())
+
+    async def lock_due_confirmations(self, game_id: int, now: datetime) -> Sequence[Participation]:
+        """Those players in one game, locked."""
+        stmt = (
+            select(Participation)
+            .where(
+                Participation.game_id == game_id,
+                Participation.confirm_by <= now,
+                Participation.status.in_(ACTIVE_STATUSES),
+            )
+            .order_by(Participation.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return (await self._session.scalars(stmt)).all()
+
     async def user_ids_with_status(self, game_id: int, status: ParticipationStatus) -> list[int]:
         stmt = (
             select(Participation.user_id)

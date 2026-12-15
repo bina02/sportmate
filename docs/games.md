@@ -53,7 +53,8 @@ API's own range check.
 
 Friends who are already coming with the host go in `member_ids`. They are seated when
 the game is posted, without applying, and each gets an `ADDED_BY_FRIEND` notification
-with `data.by_host = true`:
+with `data.by_host = true`. Each still has to say yes within 30 minutes, or the seat is
+freed ([abuse.md](abuse.md)). `allow_companions: false` makes players apply one by one:
 
 ```json
 "member_ids": [12, 31]

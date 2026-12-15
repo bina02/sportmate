@@ -7,6 +7,9 @@ export const getRoster = (gameId: number) => apiGet<Roster>(base(gameId));
 export const joinGame = (gameId: number, companionIds: number[]) =>
   apiPost<Participation[]>(base(gameId), { companion_ids: companionIds });
 export const leaveGame = (gameId: number) => apiDelete(`${base(gameId)}/me`);
+export const confirmInvitation = (gameId: number) => apiPost<void>(`${base(gameId)}/me/confirm`);
+export const removePlayer = (gameId: number, participationId: number) =>
+  apiPost<void>(`${base(gameId)}/${participationId}/remove`);
 export const acceptSeatOffer = (gameId: number) => apiPost<void>(`${base(gameId)}/me/offer/accept`);
 export const approveRequest = (gameId: number, participationId: number) =>
   apiPost<void>(`${base(gameId)}/${participationId}/approve`);

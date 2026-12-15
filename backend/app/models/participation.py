@@ -39,7 +39,15 @@ ACTIVE_STATUSES = frozenset(
 
 class Participation(Base):
     __tablename__ = "participations"
-    __table_args__ = (UniqueConstraint("game_id", "user_id"),)
+    __table_args__ = (
+        UniqueConstraint("game_id", "user_id"),
+        # The worker's look-up of invitations whose time is up.
+        Index(
+            "ix_participations_confirm_by",
+            "confirm_by",
+            postgresql_where=text("confirm_by IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     game_id: Mapped[int] = mapped_column(ForeignKey("games.id", ondelete="CASCADE"), index=True)
@@ -61,8 +69,21 @@ class Participation(Base):
     # Left close to the start without a late cancellation being recorded, because a
     # user they had blocked was seated after them. Counted against a limit.
     late_cancel_waived: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Who put this player in the game: the friend who applied with them as a companion,
+    # or the host who listed them when posting. None when they applied themselves.
+    invited_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    # Set while a player who was brought along has not said yes yet. Their place is
+    # held until then; past it the worker takes them out and frees the place.
+    confirm_by: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Taken out by the host. The row stays (as REJECTED) so they cannot apply again.
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    user: Mapped[User] = relationship(lazy="raise")
+    user: Mapped[User] = relationship(lazy="raise", foreign_keys=[user_id])
+
+    @property
+    def awaiting_confirmation(self) -> bool:
+        """Brought along by someone else and has not said yes yet."""
+        return self.confirm_by is not None and self.is_active
 
     @property
     def is_active(self) -> bool:

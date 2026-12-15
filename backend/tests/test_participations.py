@@ -209,34 +209,36 @@ async def test_closed_games_take_no_players(client, host, players):
 
 
 async def test_group_joins_together(client, host, players):
-    game = await create_game(client, host, capacity=4)
-    leader, friend_a, friend_b = await players(3)
+    game = await create_game(client, host, capacity=6)
+    leader, friend_a, friend_b, solo = await players(4)
     await befriend(leader, friend_a, friend_b)
 
     entries = await joined_ok(client, game, leader, [friend_a, friend_b])
     assert [e["status"] for e in entries] == ["JOINED"] * 3
     assert len({e["group_id"] for e in entries}) == 1
-    assert await game_state(client, game) == (4, "CONFIRMED")
+    await joined_ok(client, game, solo)
+    assert await game_state(client, game) == (5, "OPEN")
 
     view = await roster(client, game, friend_a)
     assert len(view["my_group"]) == 3
 
     # Each member leaves on their own; the others stay.
     assert (await leave(client, game, friend_a)).status_code == 204
-    assert await game_state(client, game) == (3, "OPEN")
+    assert await game_state(client, game) == (4, "OPEN")
     assert len((await roster(client, game, leader))["my_group"]) == 2
 
 
 async def test_group_that_does_not_fit_waits_as_one(client, host, players):
-    game = await create_game(client, host, capacity=3)
-    solo, leader, friend_a, friend_b, late = await players(5)
+    game = await create_game(client, host, capacity=6)
+    *solos, leader, friend_a, friend_b, late = await players(8)
     await befriend(leader, friend_a, friend_b)
 
     # One seat left after this; the group of three must not be split.
-    await joined_ok(client, game, solo)
+    for solo in solos:
+        await joined_ok(client, game, solo)
     entries = await joined_ok(client, game, leader, [friend_a, friend_b])
     assert {(e["status"], e["waitlist_position"]) for e in entries} == {("WAITLISTED", 1)}
-    assert await game_state(client, game) == (2, "OPEN")
+    assert await game_state(client, game) == (5, "OPEN")
 
     # A single player still fits the remaining seat; the group keeps its place in line.
     (entry,) = await joined_ok(client, game, late)
@@ -349,18 +351,20 @@ async def test_filling_up_declines_remaining_requests(client, host, players):
 
 
 async def test_approval_needs_enough_seats(client, host, players):
-    game = await create_game(client, host, capacity=3, join_policy="APPROVAL")
-    leader, friend, solo = await players(3)
+    game = await create_game(client, host, capacity=4, join_policy="APPROVAL")
+    leader, friend, solo, other = await players(4)
     await befriend(leader, friend)
     group = await joined_ok(client, game, leader, [friend])
     (single,) = await joined_ok(client, game, solo)
+    (another,) = await joined_ok(client, game, other)
 
     assert (await answer(client, game, host, single["id"], "approve")).status_code == 204
+    assert (await answer(client, game, host, another["id"], "approve")).status_code == 204
     # One seat left for a group of two.
     response = await answer(client, game, host, group[0]["id"], "approve")
     assert response.status_code == 409
     assert response.json()["detail"] == "Not enough seats left"
-    assert await game_state(client, game) == (2, "OPEN")
+    assert await game_state(client, game) == (3, "OPEN")
 
 
 async def test_full_approval_game_waitlists_requests(client, host, players):
