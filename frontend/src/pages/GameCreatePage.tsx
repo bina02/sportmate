@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { gameFormErrorMessage, gameValidationError } from "../api/errors";
 import { Screen } from "../components/layout/Screen";
+import { SportCover } from "../components/ui/SportCover";
 import { GOOGLE_MAPS_API_KEY } from "../components/place/okinawa";
 import { SportPicker } from "../components/game/SportPicker";
 import { PlacePicker } from "../components/place/PlacePicker";
@@ -20,48 +21,54 @@ function options<T extends string>(labels: Record<T, string>) {
   ));
 }
 
-/** Post a game in two steps: the game itself, then the friends already coming. */
+const STEPS = 3;
+
+/** Post a game in three steps: what, when and where, then who can join. */
 export function GameCreatePage() {
   const { sports, areas } = useReferenceData();
   const form = useGameForm(sports);
   const { requireVerifiedPhone } = usePhoneGate();
   const { draft } = form;
-  const [step, setStep] = useState<1 | 2>(1);
-  // A problem with the basic info, shown on step 1 next to the times.
-  const [stepOneError, setStepOneError] = useState<string | null>(null);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  // A problem with the date and time, shown on step 2 next to the times.
+  const [timeError, setTimeError] = useState<string | null>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
 
   const update: typeof form.update = (changes) => {
-    setStepOneError(null);
+    setTimeError(null);
     form.update(changes);
   };
 
-  // Back on step 1 with a problem: bring it into view.
   useEffect(() => {
-    if (step === 1 && stepOneError) errorRef.current?.scrollIntoView({ block: "center" });
-  }, [step, stepOneError]);
+    if (step === 2 && timeError) errorRef.current?.scrollIntoView({ block: "center" });
+  }, [step, timeError]);
 
-  const backToStepOne = (message: string) => {
-    setStepOneError(message);
-    setStep(1);
+  const go = (to: 1 | 2 | 3) => {
+    setStep(to);
+    window.scrollTo(0, 0);
+  };
+  const backToTimes = (message: string) => {
+    setTimeError(message);
+    go(2);
   };
 
   const next = (e: FormEvent) => {
     e.preventDefault();
-    const problem = gameTimeProblem(draft.date, draft.startTime, draft.endTime);
-    if (problem) {
-      setStepOneError(problem);
-      return;
+    if (step === 2) {
+      const problem = gameTimeProblem(draft.date, draft.startTime, draft.endTime);
+      if (problem) {
+        setTimeError(problem);
+        return;
+      }
     }
-    setStep(2);
-    window.scrollTo(0, 0);
+    go(step === 1 ? 2 : 3);
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    // The start may have passed while the host was choosing friends.
+    // The start may have passed while the host was filling in the rest.
     const problem = gameTimeProblem(draft.date, draft.startTime, draft.endTime);
     if (problem) {
-      backToStepOne(problem);
+      backToTimes(problem);
       return;
     }
     requireVerifiedPhone(() =>
@@ -69,78 +76,34 @@ export function GameCreatePage() {
         const invalid = gameValidationError(error);
         if (invalid?.step === 1) {
           form.saving.reset();
-          backToStepOne(invalid.message);
+          backToTimes(invalid.message);
         }
       }),
     );
   };
 
-  if (step === 2) {
-    const capacity = Number(draft.capacity);
-    const seated = 1 + draft.memberIds.length;
-    return (
-      <Screen
-        title="試合作成"
-        back
-        actions={<span className="muted step">2/2</span>}
-        footer={
-          <form onSubmit={submit} className="stack">
-            {form.saving.isError && (
-              <p className="alert error" role="alert">
-                {gameFormErrorMessage(form.saving.error)}
-              </p>
-            )}
-            <button className="btn" disabled={form.saving.isPending}>
-              {form.saving.isPending ? "作成中…" : "試合を作成"}
-            </button>
-          </form>
-        }
-      >
-        <button className="text-btn self-start" onClick={() => setStep(1)}>
-          ← 基本情報に戻る
-        </button>
-        <h2 className="section-title">すでに一緒に行くと決まっている人</h2>
-        <p className="muted">
-          フレンドから選ぶと、作成と同時に枠を確保し、本人が30分以内に参加を確認すると確定します。募集のため、最低1枠は空けておく必要があります(最大{form.maxMembers}人)。
-        </p>
-        {form.friends.length === 0 ? (
-          <p className="card soft muted">フレンドがまだいません。プロフィールの「友達」から追加できます。</p>
-        ) : (
-          <div className="stack tight">
-            {form.friends.map((f) => {
-              const checked = draft.memberIds.includes(f.id);
-              return (
-                <label key={f.id} className="check">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={!checked && draft.memberIds.length >= form.maxMembers}
-                    onChange={() => form.toggleMember(f.id)}
-                  />
-                  <Avatar person={f} />
-                  <span className="grow">{f.nickname}</span>
-                </label>
-              );
-            })}
-          </div>
-        )}
-        <div className="card accent">
-          <div className="card-title">
-            {capacity}人中{seated}人確定(自分含む)・{Math.max(0, capacity - seated)}人募集
-          </div>
-        </div>
-        {draft.placeMode === "pin" && (
-          <p className="muted">
-            公園など予約のない場所は、利用ルール(ボール遊びの可否、団体利用の許可)をホストが確認してください。
-          </p>
-        )}
-      </Screen>
-    );
-  }
+  const capacity = Number(draft.capacity);
+  const seated = 1 + draft.memberIds.length;
+  const chosen = sports.find((s) => s.code === draft.sport);
+  const coverSport = draft.sport ? { code: draft.sport, name: draft.sport === OTHER_SPORT ? draft.sportName || "その他" : chosen?.name ?? "" } : null;
+
+  const header = (
+    <div className="steps-bar" aria-label={`${step} / ${STEPS}`}>
+      {Array.from({ length: STEPS }, (_, i) => (
+        <i key={i} className={i < step ? "on" : ""} />
+      ))}
+    </div>
+  );
 
   return (
-    <Screen title="試合作成" back actions={<span className="muted step">1/2</span>}>
-      <form className="stack create-form" onSubmit={next}>
+    <Screen title="試合を作る" back={step === 1 ? true : undefined} below={header} actions={step > 1 ? (
+      <button className="text-btn" onClick={() => go((step - 1) as 1 | 2)}>
+        戻る
+      </button>
+    ) : undefined}>
+      {step === 1 && (
+        <form className="stack create-form" onSubmit={next}>
+          <h2 className="step-question">どんな試合を<br />開きますか？</h2>
         <fieldset className="field">
           <legend>種目</legend>
           <SportPicker sports={sports} value={draft.sport} customName={draft.sportName} onSelect={form.setSport} />
@@ -161,12 +124,27 @@ export function GameCreatePage() {
             className="input"
             required
             maxLength={60}
+            autoComplete="off"
             placeholder="例: 週末フットサルしませんか"
             value={draft.title}
             onChange={(e) => update({ title: e.target.value })}
           />
         </label>
 
+          {coverSport && (
+            <div className="field">
+              カバー
+              <SportCover sport={coverSport} variant="card" className="cover-preview" />
+              <span className="hint">写真がない種目は、種目名と色で自動のカバーになります。</span>
+            </div>
+          )}
+          <button className="btn">次へ</button>
+        </form>
+      )}
+
+      {step === 2 && (
+        <form className="stack create-form" onSubmit={next}>
+          <h2 className="step-question">いつ、どこで？</h2>
         <label className="field">
           日付
           <input
@@ -188,9 +166,9 @@ export function GameCreatePage() {
             <input className="input" required type="time" value={draft.endTime} onChange={(e) => update({ endTime: e.target.value })} />
           </label>
         </div>
-        {stepOneError && (
+        {timeError && (
           <p ref={errorRef} className="alert error" role="alert">
-            {stepOneError}
+            {timeError}
           </p>
         )}
 
@@ -258,7 +236,13 @@ export function GameCreatePage() {
             </div>
           )}
         </fieldset>
+          <button className="btn">次へ</button>
+        </form>
+      )}
 
+      {step === 3 && (
+        <form className="stack create-form" onSubmit={submit}>
+          <h2 className="step-question">募集の条件</h2>
         <div className="fields-row">
           <label className="field">
             定員(自分を含む)
@@ -287,26 +271,32 @@ export function GameCreatePage() {
             />
           </label>
         </div>
-
-        <div className="fields-row">
-          <label className="field">
-            レベル
-            <select className="select" value={draft.skillLevel} onChange={(e) => update({ skillLevel: e.target.value as SkillLevel })}>
-              {options(SKILL_LEVEL_LABELS)}
-            </select>
-          </label>
-          <label className="field">
-            参加費(任意)
-            <input
-              className="input"
-              maxLength={100}
-              placeholder="例: 1人1,000円"
-              value={draft.feeNote}
-              onChange={(e) => update({ feeNote: e.target.value })}
-            />
-          </label>
-        </div>
-
+        <fieldset className="field">
+          <legend>レベル</legend>
+          <div className="segmented" role="radiogroup" aria-label="レベル">
+            {(Object.keys(SKILL_LEVEL_LABELS) as SkillLevel[]).map((lv) => (
+              <button
+                type="button"
+                key={lv}
+                role="radio"
+                aria-checked={draft.skillLevel === lv}
+                onClick={() => update({ skillLevel: lv })}
+              >
+                {SKILL_LEVEL_LABELS[lv]}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <label className="field">
+          参加費(任意)
+          <input
+            className="input"
+            maxLength={100}
+            placeholder="例: 1人500円(コート代の割り勘)"
+            value={draft.feeNote}
+            onChange={(e) => update({ feeNote: e.target.value })}
+          />
+        </label>
         <fieldset className="field">
           <legend>参加方式</legend>
           <label className="check">
@@ -336,7 +326,6 @@ export function GameCreatePage() {
               : "参加者は1人ずつ申し込みます。"}
           </p>
         </fieldset>
-
         <div className="fields-row">
           <label className="field">
             会場の予約
@@ -353,7 +342,6 @@ export function GameCreatePage() {
             <input className="input" maxLength={20} value={draft.courtNo} onChange={(e) => update({ courtNo: e.target.value })} />
           </label>
         </div>
-
         <label className="field">
           持ち物・ルール(任意)
           <textarea
@@ -366,9 +354,54 @@ export function GameCreatePage() {
           />
         </label>
 
-        <p className="muted">試合の24時間前までに最少人数に届かないと、自動でキャンセルされます。</p>
-        <button className="btn">次へ・確定メンバー</button>
-      </form>
+          <section className="stack">
+        <h2 className="field-title">すでに一緒に行くと決まっている人</h2>
+        <p className="muted">
+          フレンドから選ぶと、作成と同時に枠を確保し、本人が30分以内に参加を確認すると確定します。募集のため、最低1枠は空けておく必要があります(最大{form.maxMembers}人)。
+        </p>
+        {form.friends.length === 0 ? (
+          <p className="card soft muted">フレンドがまだいません。プロフィールの「友達」から追加できます。</p>
+        ) : (
+          <div className="stack tight">
+            {form.friends.map((f) => {
+              const checked = draft.memberIds.includes(f.id);
+              return (
+                <label key={f.id} className="check">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={!checked && draft.memberIds.length >= form.maxMembers}
+                    onChange={() => form.toggleMember(f.id)}
+                  />
+                  <Avatar person={f} />
+                  <span className="grow">{f.nickname}</span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+        <div className="card accent">
+          <div className="card-title">
+            {capacity}人中{seated}人確定(自分含む)・{Math.max(0, capacity - seated)}人募集
+          </div>
+        </div>
+          </section>
+        {draft.placeMode === "pin" && (
+          <p className="muted">
+            公園など予約のない場所は、利用ルール(ボール遊びの可否、団体利用の許可)をホストが確認してください。
+          </p>
+        )}
+          <p className="muted">試合の24時間前までに最少人数に届かないと、自動でキャンセルされます。</p>
+          {form.saving.isError && (
+            <p className="alert error" role="alert">
+              {gameFormErrorMessage(form.saving.error)}
+            </p>
+          )}
+          <button className="btn" disabled={form.saving.isPending}>
+            {form.saving.isPending ? "公開中…" : "確認して公開"}
+          </button>
+        </form>
+      )}
     </Screen>
   );
 }

@@ -8,8 +8,8 @@ import { formatTime } from "../time";
 import type { Conversation } from "../types/api";
 
 const KINDS = [
-  { value: "GAME", label: "試合チャット" },
-  { value: "DM", label: "友達DM" },
+  { value: "GAME", label: "試合" },
+  { value: "DM", label: "友達" },
 ] as const;
 
 const EMPTY = {
@@ -25,7 +25,7 @@ export function MessagesPage() {
   const unread = (k: Conversation["type"]) => all.filter((c) => c.type === k && c.unread_count > 0).length;
 
   return (
-    <Screen title="メッセージ">
+    <Screen title={<span className="big-title">チャット</span>}>
       <div className="chips">
         {KINDS.map((k) => (
           <button key={k.value} className="chip" aria-pressed={kind === k.value} onClick={() => setKind(k.value)}>
@@ -47,34 +47,29 @@ export function MessagesPage() {
         </div>
       )}
 
-      <ul className="list">
+      <ul className="chat-list">
         {shown.map((c) => (
           <li key={c.id}>
-            <Link to={c.type === "GAME" ? `/games/${c.game_id}/chat` : `/messages/${c.id}`} className="list-row">
+            <Link to={c.type === "GAME" ? `/games/${c.game_id}/chat` : `/messages/${c.id}`} className="chat-row">
               {c.other ? (
                 <Avatar person={c.other} />
               ) : (
-                <span className="avatar game" aria-hidden="true">
-                  <Icon name="users" size={20} />
+                <span className="chat-thumb" aria-hidden="true">
+                  <Icon name="users" size={22} />
                 </span>
               )}
               <div className="grow">
-                <div className="row between">
+                <div className="row">
                   <span className="strong ellipsis">{c.title}</span>
-                  {c.last_message && (
-                    <span className="muted small nowrap">{formatTime(c.last_message.created_at)}</span>
-                  )}
+                  {!c.can_send && <span className="tag gray">終了</span>}
                 </div>
-                <div className="row between">
-                  <span className={c.unread_count > 0 ? "ellipsis" : "muted ellipsis"}>
-                    {c.last_message ? c.last_message.body : "まだメッセージはありません"}
-                  </span>
-                  {c.unread_count > 0 ? (
-                    <span className="tag">未読{c.unread_count}</span>
-                  ) : (
-                    !c.can_send && <span className="tag gray">終了</span>
-                  )}
-                </div>
+                <p className={c.unread_count > 0 ? "chat-last unread ellipsis" : "chat-last ellipsis"}>
+                  {c.last_message ? c.last_message.body : "まだメッセージはありません"}
+                </p>
+              </div>
+              <div className="chat-side">
+                {c.last_message && <span>{formatTime(c.last_message.created_at)}</span>}
+                {c.unread_count > 0 && <span className="unread-badge">{c.unread_count > 99 ? "99+" : c.unread_count}</span>}
               </div>
             </Link>
           </li>
