@@ -24,11 +24,17 @@ async def test_update_profile_changes_only_sent_fields(client, signup):
     assert response.json()["nickname"] == account["user"]["nickname"]
 
 
-async def test_update_profile_validates_area_and_avatar(client, signup):
+async def test_update_profile_validates_area_and_ignores_avatar_url(client, signup):
     headers = bearer((await signup())["access_token"])
-    for body in [{"home_area": "大阪市"}, {"avatar_url": "javascript:alert(1)"}]:
-        response = await client.patch("/api/v1/users/me", headers=headers, json=body)
-        assert response.status_code == 422, body
+    response = await client.patch("/api/v1/users/me", headers=headers, json={"home_area": "大阪市"})
+    assert response.status_code == 422
+
+    # The avatar is uploaded (test_profile_photos.py), never set to an arbitrary URL.
+    response = await client.patch(
+        "/api/v1/users/me", headers=headers, json={"avatar_url": "javascript:alert(1)"}
+    )
+    assert response.status_code == 200
+    assert response.json()["avatar_url"] is None
 
 
 async def test_replace_sports(client, signup, sports):

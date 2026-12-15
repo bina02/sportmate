@@ -88,6 +88,13 @@ data "aws_iam_policy_document" "app" {
   }
 
   statement {
+    # The API stores profile pictures. Write and delete only, under media/.
+    sid       = "WriteMedia"
+    actions   = ["s3:PutObject", "s3:DeleteObject"]
+    resources = ["${aws_s3_bucket.media.arn}/media/*"]
+  }
+
+  statement {
     sid       = "WriteLogs"
     actions   = ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"]
     resources = [for g in aws_cloudwatch_log_group.app : "${g.arn}:*"]
@@ -127,8 +134,11 @@ resource "aws_instance" "app" {
   })
 
   metadata_options {
-    http_tokens                 = "required" # IMDSv2 only
-    http_put_response_hop_limit = 1          # containers can't reach the instance role
+    http_tokens = "required" # IMDSv2 only
+    # 2 lets the API container reach the instance role, for writing pictures to S3
+    # with short-lived credentials instead of a stored access key. The role is narrow
+    # (see above); what it can read in SSM is already in the container's environment.
+    http_put_response_hop_limit = 2
   }
 
   root_block_device {

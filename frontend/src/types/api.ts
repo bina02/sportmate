@@ -21,6 +21,9 @@ export type AgeGroup = "JUNIOR_HIGH" | "HIGH_SCHOOL" | "ADULT";
 
 export type UserSport = { sport: string; skill_level: SkillLevel };
 
+/** A picture shown with the self-introduction. */
+export type ProfilePhoto = { id: number; url: string };
+
 export type PublicProfile = {
   id: number;
   nickname: string;
@@ -29,6 +32,7 @@ export type PublicProfile = {
   home_area: string | null;
   age_group: AgeGroup;
   sports: UserSport[];
+  photos: ProfilePhoto[];
 };
 
 export type FriendshipState = "NONE" | "REQUEST_SENT" | "REQUEST_RECEIVED" | "FRIENDS";
@@ -77,7 +81,7 @@ export type LoginMethods = {
   identities: { provider: AuthProviderName; email: string | null; linked_at: string }[];
 };
 
-export type ProfileUpdate = Partial<Pick<MyProfile, "nickname" | "avatar_url" | "bio" | "home_area">>;
+export type ProfileUpdate = Partial<Pick<MyProfile, "nickname" | "bio" | "home_area">>;
 
 export type Sport = {
   code: string;

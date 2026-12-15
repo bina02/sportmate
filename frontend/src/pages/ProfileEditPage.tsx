@@ -2,11 +2,15 @@ import type { FormEvent } from "react";
 import { errorMessage } from "../api/errors";
 import { Screen } from "../components/layout/Screen";
 import { LoginMethods } from "../components/LoginMethods";
+import { AvatarEditor } from "../components/profile/AvatarEditor";
+import { PhotosEditor } from "../components/profile/PhotosEditor";
+import { SportLevelsEditor } from "../components/profile/SportLevelsEditor";
 import { useAuth } from "../hooks/useAuth";
 import { useProfileEditor } from "../hooks/useProfileEditor";
+import { useProfilePhotos } from "../hooks/useProfilePhotos";
 import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
-import { AGE_GROUP_LABELS, SKILL_LEVEL_LABELS } from "../labels";
-import type { MyProfile, SkillLevel } from "../types/api";
+import { AGE_GROUP_LABELS } from "../labels";
+import type { MyProfile } from "../types/api";
 
 export function ProfileEditPage() {
   const { user } = useAuth();
@@ -17,10 +21,8 @@ export function ProfileEditPage() {
 function ProfileForm({ user }: { user: MyProfile }) {
   const { sports, areas } = useReferenceData();
   const { draft, update, setSportLevel, save, saving } = useProfileEditor(user);
-  // The popular sports and the ones already chosen; the rest are added from a list.
+  const photos = useProfilePhotos();
   const playable = sports.filter((s) => s.code !== OTHER_SPORT);
-  const shown = playable.filter((s) => s.featured || s.code in draft.sports);
-  const addable = playable.filter((s) => !shown.includes(s));
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -30,6 +32,7 @@ function ProfileForm({ user }: { user: MyProfile }) {
   return (
     <Screen title="プロフィール編集" back="/profile">
       <form className="stack create-form" onSubmit={onSubmit}>
+        <AvatarEditor user={user} avatar={photos.avatar} />
         {user.email && <p className="muted">{user.email}(公開されません)</p>}
         <label className="field">
           ニックネーム
@@ -52,6 +55,10 @@ function ProfileForm({ user }: { user: MyProfile }) {
             onChange={(e) => update({ bio: e.target.value })}
           />
         </label>
+        <div className="field">
+          自己紹介の写真
+          <PhotosEditor photos={user.photos} addPhoto={photos.addPhoto} removePhoto={photos.removePhoto} />
+        </div>
         <div className="fields-row">
           <div className="field">
             区分
@@ -73,41 +80,7 @@ function ProfileForm({ user }: { user: MyProfile }) {
 
         <fieldset className="field">
           <legend>種目とレベル</legend>
-          <div className="card sport-levels">
-            {shown.map((s) => (
-              <label key={s.code} className="row between">
-                <span className="sport-name">{s.name}</span>
-                <select
-                  className="select compact"
-                  aria-label={`${s.name}のレベル`}
-                  value={draft.sports[s.code] ?? ""}
-                  onChange={(e) => setSportLevel(s.code, (e.target.value || null) as SkillLevel | null)}
-                >
-                  <option value="">しない</option>
-                  {Object.entries(SKILL_LEVEL_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-          </div>
-          {addable.length > 0 && (
-            <select
-              className="select"
-              aria-label="ほかの種目を追加"
-              value=""
-              onChange={(e) => e.target.value && setSportLevel(e.target.value, "BEGINNER")}
-            >
-              <option value="">+ ほかの種目を追加</option>
-              {addable.map((s) => (
-                <option key={s.code} value={s.code}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          )}
+          <SportLevelsEditor sports={playable} value={draft.sports} onChange={setSportLevel} />
         </fieldset>
 
         <LoginMethods />

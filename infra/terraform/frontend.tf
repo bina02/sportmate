@@ -78,8 +78,9 @@ data "aws_cloudfront_response_headers_policy" "security" {
 }
 
 locals {
-  web_origin_id = "web-s3"
-  api_origin_id = "api-ec2"
+  web_origin_id   = "web-s3"
+  api_origin_id   = "api-ec2"
+  media_origin_id = "media-s3"
 }
 
 resource "aws_cloudfront_distribution" "web" {
@@ -93,6 +94,12 @@ resource "aws_cloudfront_distribution" "web" {
   origin {
     origin_id                = local.web_origin_id
     domain_name              = aws_s3_bucket.web.bucket_regional_domain_name
+    origin_access_control_id = aws_cloudfront_origin_access_control.web.id
+  }
+
+  origin {
+    origin_id                = local.media_origin_id
+    domain_name              = aws_s3_bucket.media.bucket_regional_domain_name
     origin_access_control_id = aws_cloudfront_origin_access_control.web.id
   }
 
@@ -133,6 +140,20 @@ resource "aws_cloudfront_distribution" "web" {
     compress                 = true
     cache_policy_id          = data.aws_cloudfront_cache_policy.disabled.id
     origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_viewer_except_host.id
+  }
+
+  # Uploaded pictures. Objects are never overwritten (new name per upload), so the
+  # long default TTL of CachingOptimized is safe; no SPA rewrite here, so a missing
+  # picture is a 403/404 rather than index.html.
+  ordered_cache_behavior {
+    path_pattern               = "/media/*"
+    target_origin_id           = local.media_origin_id
+    viewer_protocol_policy     = "redirect-to-https"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = false # WebP is already compressed
+    cache_policy_id            = data.aws_cloudfront_cache_policy.optimized.id
+    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security.id
   }
 
   restrictions {

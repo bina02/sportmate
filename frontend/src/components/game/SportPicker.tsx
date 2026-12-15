@@ -12,7 +12,7 @@ type Props = {
 };
 
 /** Hiragana to katakana, so "ぴっく" finds ピックルボール. */
-const normalize = (s: string) =>
+export const normalize = (s: string) =>
   s
     .trim()
     .toLowerCase()

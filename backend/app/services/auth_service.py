@@ -49,6 +49,7 @@ class AuthService:
             birth_date=data.birth_date,
             home_area=data.home_area,
             sports=[],
+            photos=[],
         )
         self._users.add(user)
         try:

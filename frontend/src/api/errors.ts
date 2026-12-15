@@ -109,6 +109,20 @@ export function attendanceErrorMessage(error: unknown): string {
   return "エラーが発生しました。時間をおいて再度お試しください。";
 }
 
+/** Messages for uploading a profile picture or photo. */
+export function photoErrorMessage(error: unknown): string {
+  if (error instanceof PhotoFileError) return error.message;
+  if (!(error instanceof ApiError)) return "サーバーに接続できませんでした。";
+  if (error.status === 413) return "10MB以下の画像を選んでください。";
+  if (error.status === 422) return "JPEG・PNG・WebPの画像を選んでください。";
+  if (error.status === 409) return "写真は6枚までです。";
+  if (error.status === 429) return "短時間にアップロードが続いたため、一時停止しています。しばらくしてからお試しください。";
+  return "アップロードできませんでした。時間をおいて再度お試しください。";
+}
+
+/** A file the browser can tell is unusable before sending it. */
+export class PhotoFileError extends Error {}
+
 // The API's 403 for joining or hosting before verifying a phone (docs/phone-verification.md).
 export const PHONE_VERIFICATION_REQUIRED = "Phone verification required";
 const PHONE_VERIFICATION_MESSAGE = "試合に参加・作成するには、電話番号の確認が必要です。";

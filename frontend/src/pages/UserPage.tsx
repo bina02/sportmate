@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { openDm } from "../api/chat";
 import { AttendanceCard, isMinorStudent } from "../components/AttendanceCard";
 import { Loading, Screen } from "../components/layout/Screen";
+import { ProfilePhotos } from "../components/ProfilePhotos";
 import { Avatar } from "../components/ui/Avatar";
 import { Sheet } from "../components/ui/Sheet";
 import { useAuth } from "../hooks/useAuth";
@@ -113,6 +114,7 @@ export function UserPage() {
         </div>
       </div>
       {profile.bio && <p className="pre">{profile.bio}</p>}
+      <ProfilePhotos photos={profile.photos} nickname={profile.nickname} />
       {profile.sports.length > 0 && (
         <div className="field">
           種目別レベル

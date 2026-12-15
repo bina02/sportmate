@@ -95,8 +95,12 @@ API calls cross to Sydney (about 100 ms more per round trip than Tokyo).
   server copies them into a root-only `.env` at deploy time; they aren't in the image,
   the repository or the instance's user data.
 - The instance role can read only its own parameter path, its deploy bucket and its
-  log groups. IMDSv2 is required with a hop limit of 1, so containers can't use the
-  instance role.
+  log groups, and write or delete objects under `media/` in the media bucket. IMDSv2
+  is required, with a hop limit of 2 so the API container can use the role for S3
+  (short-lived credentials, no stored access key). What the role can read in SSM is
+  already in the container's `.env`, so this gives a container little it didn't have.
+- Profile pictures are in a private bucket that only CloudFront can read (OAC), served
+  at `/media/*`. See [media.md](media.md).
 - Terraform state (which contains the generated passwords) is in a private,
   versioned, encrypted S3 bucket.
 

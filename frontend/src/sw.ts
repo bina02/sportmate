@@ -9,7 +9,7 @@ declare const self: ServiceWorkerGlobalScope;
 // The app shell, served offline and updated in the background.
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
-registerRoute(new NavigationRoute(createHandlerBoundToURL("index.html"), { denylist: [/^\/api\//] }));
+registerRoute(new NavigationRoute(createHandlerBoundToURL("index.html"), { denylist: [/^\/api\//, /^\/media\//] }));
 
 // A new version takes over as soon as it is installed.
 self.addEventListener("install", () => self.skipWaiting());

@@ -12,7 +12,6 @@ from app.models import User, UserSport
 
 Nickname = Annotated[str, Field(min_length=1, max_length=50)]
 Bio = Annotated[str, Field(max_length=500)]
-AvatarUrl = Annotated[str, Field(max_length=500, pattern=r"^https://")]
 
 
 def _check_area(value: str | None) -> str | None:
@@ -44,12 +43,20 @@ class UserSportsUpdate(BaseModel):
 
 
 class ProfileUpdate(BaseModel):
-    """Partial update: only the fields sent are changed. Send null to clear an optional field."""
+    """Partial update: only the fields sent are changed. Send null to clear an optional field.
+
+    The avatar is not set here: it is uploaded (POST /users/me/avatar), so it is always a
+    picture this service checked and stored. An `avatar_url` sent here is ignored.
+    """
 
     nickname: Nickname | None = None
-    avatar_url: AvatarUrl | None = None
     bio: Bio | None = None
     home_area: HomeArea = None
+
+
+class ProfilePhoto(BaseModel):
+    id: int
+    url: str
 
 
 class PublicProfile(BaseModel):
@@ -64,6 +71,7 @@ class PublicProfile(BaseModel):
         description="From the birth date by Japanese school year; changes each April"
     )
     sports: list[UserSportItem]
+    photos: list[ProfilePhoto] = Field(description="Shown with the bio, oldest first")
 
     @classmethod
     def from_user(cls, user: User) -> "PublicProfile":
@@ -155,6 +163,7 @@ def _profile_fields(user: User) -> dict[str, object]:
         "home_area": user.home_area,
         "age_group": age_group(user.birth_date),
         "sports": [_sport_item(row) for row in user.sports],
+        "photos": [ProfilePhoto(id=p.id, url=p.url) for p in user.photos],
     }
 
 

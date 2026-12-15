@@ -42,6 +42,11 @@ class User(TimestampMixin, Base):
         lazy="selectin",
         order_by="UserSport.sport_id",
     )
+    photos: Mapped[list["UserPhoto"]] = relationship(
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        order_by="UserPhoto.id",
+    )
 
 
 class UserSport(Base):
@@ -57,3 +62,13 @@ class UserSport(Base):
 
     user: Mapped[User] = relationship(back_populates="sports")
     sport: Mapped[Sport] = relationship(lazy="joined")
+
+
+class UserPhoto(TimestampMixin, Base):
+    """A picture shown with the self-introduction, oldest first."""
+
+    __tablename__ = "user_photos"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    url: Mapped[str] = mapped_column(String(500))

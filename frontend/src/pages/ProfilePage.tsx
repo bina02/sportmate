@@ -3,6 +3,7 @@ import { AppSettings } from "../components/AppSettings";
 import { AttendanceCard, isMinorStudent } from "../components/AttendanceCard";
 import { DeleteAccount } from "../components/DeleteAccount";
 import { Loading, Screen } from "../components/layout/Screen";
+import { ProfilePhotos } from "../components/ProfilePhotos";
 import { Avatar } from "../components/ui/Avatar";
 import { useAuth } from "../hooks/useAuth";
 import { useUserProfile } from "../hooks/useFriends";
@@ -46,6 +47,7 @@ export function ProfilePage() {
         </div>
       </div>
       {user.bio && <p className="pre">{user.bio}</p>}
+      <ProfilePhotos photos={user.photos} nickname={user.nickname} />
 
       <div className="field">
         種目別レベル

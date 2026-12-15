@@ -14,9 +14,12 @@
 | POST | `/api/v1/auth/oauth/{provider}/link` | Bearer | Link a LINE/Google account to the signed-in user |
 | DELETE | `/api/v1/auth/identities/{provider}` | Bearer | Unlink (refused if it is the only way to log in) |
 | GET | `/api/v1/users/me` | Bearer | Own profile, including email and birth date |
-| PATCH | `/api/v1/users/me` | Bearer | Partial update of nickname, bio, avatar, home area |
+| PATCH | `/api/v1/users/me` | Bearer | Partial update of nickname, bio, home area |
 | DELETE | `/api/v1/users/me` | Bearer | Delete the account (退会); body `{"password"}`, null for LINE/Google-only accounts |
 | POST | `/api/v1/users/me/phone` | Bearer | Firebase ID token from an SMS sign-in → phone verified ([phone-verification.md](phone-verification.md)) |
+| POST / DELETE | `/api/v1/users/me/avatar` | Bearer | Upload or remove the profile picture ([media.md](media.md)) |
+| POST | `/api/v1/users/me/photos` | Bearer | Add a photo to the self-introduction (up to 6) |
+| DELETE | `/api/v1/users/me/photos/{id}` | Bearer | Remove one of those photos |
 | PUT | `/api/v1/users/me/sports` | Bearer | Replace the list of sports and skill levels |
 | GET | `/api/v1/users/{id}` | Bearer | Another player's public profile (no email, no birth date) |
 | GET | `/api/v1/sports` | – | Sport master, for pickers |

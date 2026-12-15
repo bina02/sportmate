@@ -61,6 +61,19 @@ class Settings(BaseSettings):
     line_channel_id: str | None = None
     line_channel_secret: str | None = None
 
+    # Profile pictures (docs/media.md). "local" writes files under media_dir and the API
+    # serves them at /media, for a developer machine and tests. "s3" puts them in the
+    # media bucket, which CloudFront serves at /media/* on the app's own origin.
+    media_storage: Literal["local", "s3"] = "local"
+    media_dir: str = "var/media"
+    media_bucket: str | None = None
+    aws_region: str | None = None  # AWS_REGION, written to .env by the app server
+    # Prefix of the URLs saved in the database. Relative, so it works behind the Vite
+    # proxy and CloudFront alike.
+    media_base_url: str = "/media"
+    # Uploads a user may make per hour (avatar and photos together). 0 turns it off.
+    upload_limit_per_hour: int = 20
+
     # Phone verification by SMS through Firebase Authentication
     # (docs/phone-verification.md). Unset: nobody is asked to verify, as on a developer
     # machine without a Firebase project.
@@ -99,6 +112,8 @@ class Settings(BaseSettings):
             )
         if self.capacity_guard == "naive" and self.app_env not in {"local", "test"}:
             raise ValueError("CAPACITY_GUARD=naive overbooks games; use it only for local tests")
+        if self.media_storage == "s3" and not self.media_bucket:
+            raise ValueError("MEDIA_BUCKET must be set when MEDIA_STORAGE is s3")
         if self.app_env not in {"local", "test"} and (
             self.account_key_secret == "change-me-account-keys" or len(self.account_key_secret) < 32
         ):
