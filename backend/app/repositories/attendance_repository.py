@@ -1,7 +1,7 @@
 from collections.abc import Collection
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import BigInteger, Select, func, literal, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,13 +12,21 @@ from app.models import (
     Game,
     NotificationOutbox,
     Participation,
+    User,
 )
 from app.models.game import LIVE_GAME_STATUSES
+from app.repositories.account_key_repository import same_person
 
 
 class AttendanceRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+
+    @staticmethod
+    def _same_person(user_id: int) -> Select:
+        """Ids of the user's account and of every account that shares one of its keys."""
+        person = same_person(select(literal(user_id, BigInteger).label("id"))).subquery()
+        return select(person.c.member_id)
 
     async def record(
         self, game_id: int, confirmer_id: int, target_id: int, *, attended: bool
@@ -57,16 +65,19 @@ class AttendanceRepository:
         self, user_ids: Collection[int], since: datetime
     ) -> dict[int, int]:
         """How often vouching made each user's attendance, in games starting after `since`."""
+        # Counted across accounts that share a phone or LINE key (docs/phone-verification.md).
+        person = same_person(select(User.id).where(User.id.in_(user_ids))).subquery()
         stmt = (
-            select(Participation.user_id, func.count())
+            select(person.c.owner_id, func.count())
+            .select_from(person)
+            .join(Participation, Participation.user_id == person.c.member_id)
             .join(Game, Game.id == Participation.game_id)
             .where(
-                Participation.user_id.in_(user_ids),
                 Participation.attendance == Attendance.ATTENDED,
                 Participation.check_in_method == CheckInMethod.PEER,
                 Game.starts_at >= since,
             )
-            .group_by(Participation.user_id)
+            .group_by(person.c.owner_id)
         )
         return {user_id: count for user_id, count in await self._session.execute(stmt)}
 
@@ -76,7 +87,7 @@ class AttendanceRepository:
             .select_from(Participation)
             .join(Game, Game.id == Participation.game_id)
             .where(
-                Participation.user_id == user_id,
+                Participation.user_id.in_(self._same_person(user_id)),
                 Participation.late_cancel_waived,
                 Game.starts_at >= since,
             )
@@ -115,10 +126,17 @@ class AttendanceRepository:
         return list((await self._session.scalars(stmt)).all())
 
     async def counts(self, user_id: int) -> dict[Attendance, int]:
-        """The user's attendance record: how many games ended in each result."""
+        """The user's attendance record: how many games ended in each result.
+
+        Includes the games of deleted accounts that had the same phone number or LINE
+        account, so deleting an account and signing up again does not clear it.
+        """
         stmt = (
             select(Participation.attendance, func.count())
-            .where(Participation.user_id == user_id, Participation.attendance.is_not(None))
+            .where(
+                Participation.user_id.in_(self._same_person(user_id)),
+                Participation.attendance.is_not(None),
+            )
             .group_by(Participation.attendance)
         )
         return {attendance: count for attendance, count in await self._session.execute(stmt)}

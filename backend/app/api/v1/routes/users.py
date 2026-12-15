@@ -2,16 +2,29 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 
-from app.api.deps import AccountServiceDep, CurrentUserDep, UserServiceDep
+from app.api.deps import (
+    AccountServiceDep,
+    CurrentUserDep,
+    PhoneVerificationServiceDep,
+    RateLimiterDep,
+    UserServiceDep,
+)
+from app.domain.account_keys import UnsupportedPhoneError
 from app.schemas.participation import Member
 from app.schemas.user import (
     AccountDeletion,
     MyProfile,
+    PhoneVerification,
     ProfileUpdate,
     UserProfile,
     UserSportsUpdate,
 )
 from app.services.account_service import PasswordMismatchError
+from app.services.phone_verification import (
+    InvalidPhoneTokenError,
+    PhoneAlreadyVerifiedError,
+    PhoneInUseError,
+)
 from app.services.user_service import UnknownSportError, UserNotFoundError
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -56,6 +69,41 @@ async def delete_me(
     except PasswordMismatchError:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Incorrect password") from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/me/phone", response_model=MyProfile)
+async def verify_phone(
+    body: PhoneVerification,
+    user: CurrentUserDep,
+    service: PhoneVerificationServiceDep,
+    limiter: RateLimiterDep,
+) -> MyProfile:
+    """Tie a phone number, verified by SMS through Firebase, to the account.
+
+    The app sends the Firebase ID token it got after the user typed the code. Only a
+    keyed hash of the number is kept. If a deleted account had the same number, its
+    attendance record now counts for this account too (docs/phone-verification.md).
+
+    401 the token did not check out (or is older than 10 minutes), 422 not a Japanese
+    mobile or US number, 409 `Phone number in use` by another account, 409 `Another phone
+    number is already verified`, 404 when phone verification is not set up.
+    """
+    verdict = await limiter.hit(f"phone-verify:{user.id}", limit=5, window=60 * 60)
+    if not verdict.allowed:
+        raise HTTPException(
+            429, "Too many attempts", headers={"Retry-After": str(verdict.retry_after)}
+        )
+    try:
+        await service.verify(user, body.id_token)
+    except InvalidPhoneTokenError as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(exc)) from None
+    except UnsupportedPhoneError:
+        raise HTTPException(422, "Only Japanese mobile or US numbers can be used") from None
+    except PhoneInUseError:
+        raise HTTPException(409, "Phone number in use") from None
+    except PhoneAlreadyVerifiedError:
+        raise HTTPException(409, "Another phone number is already verified") from None
+    return MyProfile.from_user(user)
 
 
 @router.put("/me/sports", response_model=MyProfile)

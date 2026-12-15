@@ -1,5 +1,5 @@
 import type { Member, MyProfile, ProfileUpdate, PublicProfile, UserSport } from "../types/api";
-import { apiDelete, apiGet, apiPatch, apiPut } from "./client";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "./client";
 
 export const getMe = () => apiGet<MyProfile>("/users/me");
 export const updateMe = (changes: ProfileUpdate) => apiPatch<MyProfile>("/users/me", changes);
@@ -8,3 +8,5 @@ export const getUser = (id: number) => apiGet<PublicProfile>(`/users/${id}`);
 export const listMyFriends = () => apiGet<Member[]>("/users/me/friends");
 /** 退会. `password` is required when the account has one. */
 export const deleteMe = (password: string | null) => apiDelete("/users/me", { password });
+/** Tie the phone number verified by Firebase (its ID token) to the account. */
+export const verifyPhone = (idToken: string) => apiPost<MyProfile>("/users/me/phone", { id_token: idToken });

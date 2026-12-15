@@ -15,6 +15,7 @@ import { useAuth } from "../hooks/useAuth";
 import { useGameDetail } from "../hooks/useGameDetail";
 import { useParticipation } from "../hooks/useParticipation";
 import { BOOKING_STATUS_LABELS, CANCEL_REASON_MESSAGES, JOIN_POLICY_LABELS, SKILL_LEVEL_LABELS } from "../labels";
+import { usePhoneGate } from "../phone/PhoneVerification";
 import { formatGameTime, formatTime } from "../time";
 import type { GameDetail } from "../types/api";
 
@@ -48,6 +49,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
   const created = (location.state as { created?: boolean } | null)?.created;
   const p = useParticipation(game.id, game.max_group_size - 1);
   const [joining, setJoining] = useState(false);
+  const { requireVerifiedPhone } = usePhoneGate();
   const [showMembers, setShowMembers] = useState(false);
 
   const roster = p.roster.data;
@@ -71,7 +73,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
     );
   } else if (user && !me && open && roster) {
     footer = (
-      <button className="btn" onClick={() => setJoining(true)}>
+      <button className="btn" onClick={() => requireVerifiedPhone(() => setJoining(true))}>
         {game.remaining === 0 ? "キャンセル待ちに登録" : `参加申し込み・残り${game.remaining}枠`}
       </button>
     );
@@ -135,7 +137,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
           busy={p.busy}
           onLeave={() => p.leave()}
           onAccept={p.acceptOffer}
-          onConfirm={p.confirm}
+          onConfirm={() => requireVerifiedPhone(p.confirm)}
         />
       )}
       {isHost && <p className="alert info">あなたはこの試合のホストです。</p>}

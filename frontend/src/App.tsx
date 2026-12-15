@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { AuthProvider } from "./auth/AuthProvider";
+import { PhoneVerificationProvider } from "./phone/PhoneVerification";
 import { AppShell, TabLayout } from "./components/layout/AppShell";
 import { AppStartGate, RequireAuth } from "./components/RequireAuth";
 import { ChatPage } from "./pages/ChatPage";
@@ -27,6 +28,7 @@ export function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <PhoneVerificationProvider>
         <Routes>
           <Route element={<AppShell />}>
             {/* The four tabs */}
@@ -54,6 +56,7 @@ export function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
+        </PhoneVerificationProvider>
       </AuthProvider>
     </BrowserRouter>
   );

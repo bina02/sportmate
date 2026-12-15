@@ -27,6 +27,9 @@ class User(TimestampMixin, Base):
     # Set when the user deleted their account. The row stays so that games, results and
     # chat messages keep pointing at someone; everything personal in it is wiped.
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When the account was tied to a phone: an SMS code, or a LINE account (LINE only
+    # registers people with a phone). Needed before joining or hosting a game.
+    identity_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     @property
     def is_deleted(self) -> bool:

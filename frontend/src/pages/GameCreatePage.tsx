@@ -8,6 +8,7 @@ import { Avatar } from "../components/ui/Avatar";
 import { useGameForm } from "../hooks/useGameForm";
 import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
 import { BOOKING_STATUS_LABELS, SKILL_LEVEL_LABELS } from "../labels";
+import { usePhoneGate } from "../phone/PhoneVerification";
 import { gameTimeProblem, todayInOkinawa } from "../time";
 import type { BookingStatus, SkillLevel } from "../types/api";
 
@@ -23,6 +24,7 @@ function options<T extends string>(labels: Record<T, string>) {
 export function GameCreatePage() {
   const { sports, areas } = useReferenceData();
   const form = useGameForm(sports);
+  const { requireVerifiedPhone } = usePhoneGate();
   const { draft } = form;
   const [step, setStep] = useState<1 | 2>(1);
   // A problem with the basic info, shown on step 1 next to the times.
@@ -62,13 +64,15 @@ export function GameCreatePage() {
       backToStepOne(problem);
       return;
     }
-    form.submit((error) => {
-      const invalid = gameValidationError(error);
-      if (invalid?.step === 1) {
-        form.saving.reset();
-        backToStepOne(invalid.message);
-      }
-    });
+    requireVerifiedPhone(() =>
+      form.submit((error) => {
+        const invalid = gameValidationError(error);
+        if (invalid?.step === 1) {
+          form.saving.reset();
+          backToStepOne(invalid.message);
+        }
+      }),
+    );
   };
 
   if (step === 2) {

@@ -5,6 +5,7 @@ from app.api.deps import (
     OptionalUserDep,
     ParticipationServiceDep,
     RateLimiterDep,
+    VerifiedUserDep,
 )
 from app.core.config import get_settings
 from app.core.rate_limit import RateLimiter
@@ -127,7 +128,7 @@ _DAY = 24 * _HOUR
 async def join_game(
     game_id: int,
     body: JoinRequest,
-    user: CurrentUserDep,
+    user: VerifiedUserDep,
     service: ParticipationServiceDep,
     limiter: RateLimiterDep,
 ) -> list[ParticipationRead]:
@@ -182,12 +183,13 @@ async def accept_seat_offer(
 
 @router.post("/me/confirm", status_code=status.HTTP_204_NO_CONTENT)
 async def confirm_invitation(
-    game_id: int, user: CurrentUserDep, service: ParticipationServiceDep
+    game_id: int, user: VerifiedUserDep, service: ParticipationServiceDep
 ) -> Response:
     """Say yes to a friend who applied with you (`confirm_by` in your roster entry).
 
     404 when nothing waits for your answer, 409 once the time to answer has passed. To
     say no, leave with `DELETE .../me`; it is not recorded as a late cancellation.
+    403 `Phone verification required` until the friend has verified a phone number.
     """
     try:
         await service.confirm(game_id, user)
