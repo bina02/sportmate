@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { useEffect, type ReactNode } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { Icon } from "../ui/Icon";
 
 type Props = {
@@ -16,14 +16,40 @@ type Props = {
   children: ReactNode;
 };
 
+// The path shown at each place in this tab's history, by React Router's index.
+const pathAt = new Map<number, string>();
+const historyIndex = (): number | undefined => window.history.state?.idx;
+
+/**
+ * Leave this screen. `true` goes back in history. A path is the screen's parent: when
+ * the previous entry is that parent this steps back to it, so the browser's own back
+ * button then leaves the parent instead of returning here; otherwise this screen gives
+ * its place in history to the parent.
+ */
+export function useLeave(back: string | true | undefined) {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const idx = historyIndex();
+    if (idx !== undefined) pathAt.set(idx, pathname);
+  }, [pathname]);
+
+  return () => {
+    const idx = historyIndex() ?? 0;
+    if (back === true) {
+      // Opened directly (a shared link or a notification): there is nothing to go back to.
+      if (idx > 0) navigate(-1);
+      else navigate("/");
+    } else if (back) {
+      if (idx > 0 && pathAt.get(idx - 1) === back) navigate(-1);
+      else navigate(back, { replace: true });
+    }
+  };
+}
+
 /** One screen: a top bar, the scrolling body and an optional fixed action. */
 export function Screen({ title, back, actions, footer, below, bodyClassName, children }: Props) {
-  const navigate = useNavigate();
-  const goBack = () => {
-    // Opened directly (a shared link or a notification): there is nothing to go back to.
-    if (back === true && window.history.state?.idx > 0) navigate(-1);
-    else navigate(typeof back === "string" ? back : "/");
-  };
+  const goBack = useLeave(back);
   return (
     <div className="screen">
       <header className={back ? "topbar has-back" : "topbar"}>
