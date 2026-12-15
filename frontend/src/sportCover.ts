@@ -36,6 +36,11 @@ const PHOTOS: Record<string, string> = {
   karate: "karate",
   dance: "dance",
   skateboard: "skateboard",
+  beach_volleyball: "beachvolleyball",
+  beach_soccer: "beachsoccer",
+  squash: "squash",
+  lacrosse: "lacrosse",
+  dodgeball: "dodgeball",
 };
 
 const EMOJI: Record<string, string> = {
