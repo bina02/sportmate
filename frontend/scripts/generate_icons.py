@@ -13,7 +13,7 @@ Each master is a 1024x1024 SVG with a `<rect id="bg" ...>` background and a
 Every concept goes to frontend/public/icons/<name>/, and the active one is also
 copied to frontend/public/ where index.html and the manifest point.
 
-Usage:  python3 frontend/scripts/generate_icons.py [active]   (default: pin)
+Usage:  python3 frontend/scripts/generate_icons.py [active]   (default: letter-s)
 Needs:  pip install cairosvg pillow
 """
 
@@ -75,7 +75,7 @@ def build(master: Path) -> Path:
 
 
 def main() -> None:
-    active = sys.argv[1] if len(sys.argv) > 1 else "pin"
+    active = sys.argv[1] if len(sys.argv) > 1 else "letter-s"
     built = {m.stem: build(m) for m in sorted(MASTERS.glob("*.svg"))}
     if active not in built:
         sys.exit(f"unknown icon '{active}', choose from: {', '.join(built)}")

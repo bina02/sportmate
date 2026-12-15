@@ -7,9 +7,8 @@
   </defs>
   <rect id="bg" width="1024" height="1024" rx="228" fill="url(#bg-grad)"/>
   <g id="art">
-    <!-- A map pin holding a ball: find games and mates near you. -->
-    <path d="M512 196c-150 0-262 112-262 258 0 190 262 392 262 392s262-202 262-392c0-146-112-258-262-258z" fill="#fff"/>
-    <circle cx="512" cy="452" r="150" fill="#1d5bff"/>
-    <path d="M392 362c56 50 56 130 0 180M632 362c-56 50-56 130 0 180" fill="none" stroke="#fff" stroke-width="24" stroke-linecap="round"/>
+    <!-- A bold S whose top end bounces into a ball. -->
+    <path d="M640 380c-30-60-90-92-160-92-90 0-150 50-150 116 0 150 330 100 330 250 0 74-70 122-168 122-82 0-146-34-176-96" fill="none" stroke="#fff" stroke-width="110" stroke-linecap="round"/>
+    <circle cx="726" cy="262" r="70" fill="#ffc531"/>
   </g>
 </svg>
