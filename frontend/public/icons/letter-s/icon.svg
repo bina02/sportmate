@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a74ff"/>
+      <stop offset="1" stop-color="#1546cc"/>
+    </linearGradient>
+  </defs>
+  <rect id="bg" width="1024" height="1024" rx="228" fill="url(#bg-grad)"/>
+  <g id="art">
+    <!-- A bold S whose top end bounces into a ball. -->
+    <path d="M640 380c-30-60-90-92-160-92-90 0-150 50-150 116 0 150 330 100 330 250 0 74-70 122-168 122-82 0-146-34-176-96" fill="none" stroke="#fff" stroke-width="110" stroke-linecap="round"/>
+    <circle cx="726" cy="262" r="70" fill="#ffc531"/>
+  </g>
+</svg>
