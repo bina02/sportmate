@@ -7,8 +7,10 @@ import { Avatar } from "../components/ui/Avatar";
 import { Icon } from "../components/ui/Icon";
 import { useAuth } from "../hooks/useAuth";
 import { useChat } from "../hooks/useChat";
+import { useGameDetail } from "../hooks/useGameDetail";
+import { SportCover } from "../components/ui/SportCover";
 import { AGE_GROUP_LABELS } from "../labels";
-import { formatTime } from "../time";
+import { formatGameTime, formatTime } from "../time";
 import type { Message } from "../types/api";
 
 /** A DM (`/messages/:conversationId`) or a game's chat (`/games/:gameId/chat`). */
@@ -81,13 +83,14 @@ export function ChatPage() {
   );
 
   return (
-    <Screen title={title} back below={tabs} footer={footer} bodyClassName="soft chat-body">
+    <Screen title={title} back below={tabs} footer={footer} bodyClassName="chat-body">
       {other && isMinorStudent(other.age_group) && (
         <p className="alert info small">
           {other.nickname}さんは{AGE_GROUP_LABELS[other.age_group]}
           です。DMは友達同士でのみ送れます。困ったことがあれば、プロフィールからブロックできます。
         </p>
       )}
+      {gameId !== undefined && <PinnedGame gameId={gameId} />}
       {c?.type === "GAME" && <p className="muted small center">参加が確定した人だけが見られるチャットです。</p>}
       {chat.loading && <Loading />}
       {!chat.loading && count === 0 && <p className="empty">最初のメッセージを送ってみましょう。</p>}
@@ -99,6 +102,7 @@ export function ChatPage() {
             message={m}
             mine={m.sender.id === user?.id}
             showName={c?.type === "GAME" && chat.messages[i - 1]?.sender.id !== m.sender.id}
+            showAvatar={c?.type === "GAME" && chat.messages[i + 1]?.sender.id !== m.sender.id}
           />
         ))}
       </ol>
@@ -108,13 +112,30 @@ export function ChatPage() {
   );
 }
 
-function Bubble({ message, mine, showName }: { message: Message; mine: boolean; showName: boolean }) {
+/** The game this chat belongs to, kept at the top. */
+function PinnedGame({ gameId }: { gameId: number }) {
+  const { data: game } = useGameDetail(gameId);
+  if (!game) return null;
+  return (
+    <Link to={`/games/${gameId}`} replace className="pinned-game">
+      <SportCover sport={game.sport} variant="thumb" className="pinned-thumb" />
+      <div className="grow">
+        <div className="strong small">{formatGameTime(game.starts_at, game.ends_at)}</div>
+        <div className="muted small ellipsis">{game.place_name}</div>
+      </div>
+      <span className="text-btn small">詳細</span>
+    </Link>
+  );
+}
+
+function Bubble({ message, mine, showName, showAvatar }: { message: Message; mine: boolean; showName: boolean; showAvatar: boolean }) {
   // Messages from someone the viewer blocked stay folded until tapped.
   const [unfolded, setUnfolded] = useState(false);
   return (
     <li className={mine ? "mine" : undefined}>
-      {!mine && showName && <span className="sender">{message.sender.nickname}</span>}
+      {!mine && showName && <span className="sender indent">{message.sender.nickname}</span>}
       <div className="bubble-row">
+        {!mine && (showAvatar ? <Avatar person={message.sender} size="sm" /> : <span className="avatar-gap" />)}
         {message.sender_blocked && !unfolded ? (
           <button className="bubble folded" onClick={() => setUnfolded(true)}>
             ブロックしたユーザーのメッセージ(タップで表示)

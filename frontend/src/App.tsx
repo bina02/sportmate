@@ -19,6 +19,7 @@ import { NotificationsPage } from "./pages/NotificationsPage";
 import { ProfileEditPage } from "./pages/ProfileEditPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { SeatOfferPage } from "./pages/SeatOfferPage";
+import { SettingsPage } from "./pages/SettingsPage";
 import { SocialSignupPage } from "./pages/SocialSignupPage";
 import { UserPage } from "./pages/UserPage";
 
@@ -49,6 +50,7 @@ export function App() {
             <Route path="games/new" element={signedIn(<GameCreatePage />)} />
             <Route path="games/:id/check-in" element={signedIn(<CheckInPage />)} />
             <Route path="profile/edit" element={signedIn(<ProfileEditPage />)} />
+            <Route path="settings" element={signedIn(<SettingsPage />)} />
             <Route path="games/:id/offer" element={signedIn(<SeatOfferPage />)} />
             <Route path="games/:gameId/chat" element={signedIn(<ChatPage />)} />
             <Route path="messages/:conversationId" element={signedIn(<ChatPage />)} />

@@ -87,13 +87,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
       footer={footer}
       below={seated && game.status !== "CANCELLED" ? <GameTabs gameId={game.id} active="info" /> : undefined}
     >
-      {created && (
-        <p className="alert success">
-          試合を作成しました。
-          {game.current_count > 1 &&
-            `一緒に行く${game.current_count - 1}人に参加確認の通知を送りました。30分以内に確認されると確定します。`}
-        </p>
-      )}
+      {created && <PublishedCard game={game} />}
       {game.status === "CANCELLED" && game.cancel_reason && (
         <div className="card danger">
           <div className="card-title">この試合は中止になりました</div>
@@ -273,6 +267,45 @@ function CheckInEntry({ game }: { game: GameDetail }) {
         <span className={open ? "btn2 small primary" : "btn2 small"}>{open ? "チェックイン" : "開く"}</span>
       </div>
     </Link>
+  );
+}
+
+/** Right after posting: share the game on LINE or copy its link. */
+function PublishedCard({ game }: { game: GameDetail }) {
+  const [copied, setCopied] = useState(false);
+  const url = `${window.location.origin}/games/${game.id}`;
+  const text = `${game.title}\n${formatGameTime(game.starts_at, game.ends_at)}・${game.place_name}\n${url}`;
+  return (
+    <div className="card published">
+      <div className="strong">🎉 試合を公開しました！</div>
+      {game.current_count > 1 && (
+        <p className="muted">
+          一緒に行く{game.current_count - 1}人に参加確認の通知を送りました。30分以内に確認されると確定します。
+        </p>
+      )}
+      <div className="row">
+        <a className="btn2 grow line-share" href={`https://line.me/R/share?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
+          <LineMark />
+          LINEで共有
+        </a>
+        <button
+          className="btn2 grow"
+          onClick={() => navigator.clipboard?.writeText(url).then(() => setCopied(true))}
+        >
+          <Icon name="share" size={16} />
+          {copied ? "コピーしました" : "リンクをコピー"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function LineMark() {
+  return (
+    <svg width="22" height="20" viewBox="0 0 30 28" aria-hidden="true">
+      <path d="M15 1C7.3 1 1 6 1 12.2c0 5.5 4.9 10.1 11.6 11-.3 1.3-1 3-1.9 3.9 2.6-.3 7-2.6 10.5-5.6 3.8-2 6.8-5.4 6.8-9.3C29 6 22.7 1 15 1z" fill="#fff" />
+      <text x="15" y="15.6" textAnchor="middle" fontWeight="900" fontSize="7.6" fill="#06C755">LINE</text>
+    </svg>
   );
 }
 

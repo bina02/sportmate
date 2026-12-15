@@ -12,7 +12,7 @@ const TABS: { value: MyGamesTab; label: string }[] = [
   { value: "joined", label: "参加予定" },
   { value: "waiting", label: "待ち" },
   { value: "hosting", label: "ホスト" },
-  { value: "past", label: "過去の試合" },
+  { value: "past", label: "履歴" },
 ];
 
 const EMPTY: Record<MyGamesTab, string> = {
@@ -23,14 +23,23 @@ const EMPTY: Record<MyGamesTab, string> = {
 };
 
 export function MyGamesPage() {
+  return (
+    <Screen title="マイ試合" back="/profile">
+      <MyGamesSection />
+    </Screen>
+  );
+}
+
+/** The player's games by tab; also shown on マイページ. */
+export function MyGamesSection() {
   const [tab, setTab] = useState<MyGamesTab>("joined");
   const { games, items, offers } = useMyGames(tab);
 
   return (
-    <Screen title="マイ試合">
-      <div className="chips" role="group" aria-label="表示する試合">
+    <>
+      <div className="underline-tabs" role="group" aria-label="表示する試合">
         {TABS.map((t) => (
-          <button key={t.value} className="chip" aria-pressed={tab === t.value} onClick={() => setTab(t.value)}>
+          <button key={t.value} aria-pressed={tab === t.value} onClick={() => setTab(t.value)}>
             {t.label}
           </button>
         ))}
@@ -52,7 +61,7 @@ export function MyGamesPage() {
       {games.data && items.length === 0 && (
         <div className="empty">
           <p>{EMPTY[tab]}</p>
-          <Link to="/" className="btn2">
+          <Link to="/search" className="btn2">
             試合を探す
           </Link>
         </div>
@@ -60,7 +69,7 @@ export function MyGamesPage() {
       {items.map((g) => (
         <MyGameCard key={g.game.id} entry={g} past={tab === "past"} />
       ))}
-    </Screen>
+    </>
   );
 }
 

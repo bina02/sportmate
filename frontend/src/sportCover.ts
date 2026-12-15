@@ -47,6 +47,9 @@ const GRADIENTS = [
   ["#f5b82e", "#b8650a"],
 ];
 
+/** The emoji shown for a sport on buttons and drawn covers. */
+export const sportEmoji = (code: string) => EMOJI[code] ?? "✨";
+
 function hash(s: string) {
   let h = 0;
   for (const ch of s) h = (h * 31 + ch.codePointAt(0)!) | 0;

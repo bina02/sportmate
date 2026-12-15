@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { OTHER_SPORT } from "../../hooks/useReferenceData";
+import { sportEmoji } from "../../sportCover";
 import type { Sport } from "../../types/api";
 
 type Props = {
@@ -44,18 +45,21 @@ export function SportPicker({ sports, value, customName, onSelect }: Props) {
 
   return (
     <div className="stack tight">
-      <div className="row wrap sport-chips">
+      <div className="sport-tiles">
         {featured.map((s) => (
-          <button type="button" key={s.code} className="chip" aria-pressed={value === s.code} onClick={() => choose(s.code)}>
+          <button type="button" key={s.code} className="sport-tile" aria-pressed={value === s.code} onClick={() => choose(s.code)}>
+            <span className="tile-emoji">{sportEmoji(s.code)}</span>
             {s.name}
           </button>
         ))}
         {searchedLabel && (
-          <button type="button" className="chip" aria-pressed="true" onClick={() => setSearching(true)}>
+          <button type="button" className="sport-tile" aria-pressed="true" onClick={() => setSearching(true)}>
+            <span className="tile-emoji">{sportEmoji(value)}</span>
             {searchedLabel}
           </button>
         )}
-        <button type="button" className="chip" aria-pressed={searching} aria-expanded={searching} onClick={() => setSearching(!searching)}>
+        <button type="button" className="sport-tile" aria-pressed={searching} aria-expanded={searching} onClick={() => setSearching(!searching)}>
+          <span className="tile-emoji">＋</span>
           その他
         </button>
       </div>
