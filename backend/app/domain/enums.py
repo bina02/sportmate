@@ -145,3 +145,12 @@ class AuthProvider(StrEnum):
 
     GOOGLE = "google"
     LINE = "line"
+
+
+class AccountKeyKind(StrEnum):
+    """What a kept account key was made from (docs/phone-verification.md)."""
+
+    # A phone number confirmed by SMS (Firebase Authentication).
+    PHONE = "PHONE"
+    # A LINE account. LINE itself only registers accounts with a phone number.
+    LINE = "LINE"

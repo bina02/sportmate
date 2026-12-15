@@ -10,3 +10,6 @@ monthly_budget_usd = 45
 vapid_public_key  = ""
 vapid_private_key = ""
 vapid_subject     = "mailto:you@example.com"
+
+# Firebase project for SMS phone verification (docs/phone-verification.md).
+firebase_project_id = ""

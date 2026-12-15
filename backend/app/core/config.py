@@ -61,6 +61,18 @@ class Settings(BaseSettings):
     line_channel_id: str | None = None
     line_channel_secret: str | None = None
 
+    # Phone verification by SMS through Firebase Authentication
+    # (docs/phone-verification.md). Unset: nobody is asked to verify, as on a developer
+    # machine without a Firebase project.
+    firebase_project_id: str | None = None
+    # Key for the HMAC of phone numbers and LINE ids that outlive deleted accounts.
+    # Changing it makes every kept key unrecognisable, so set it once and keep it.
+    account_key_secret: str = "change-me-account-keys"
+
+    @property
+    def phone_verification_enabled(self) -> bool:
+        return bool(self.firebase_project_id)
+
     def oauth_redirect_uri(self, provider: str) -> str:
         return f"{self.web_base_url.rstrip('/')}/auth/callback/{provider}"
 
@@ -87,6 +99,13 @@ class Settings(BaseSettings):
             )
         if self.capacity_guard == "naive" and self.app_env not in {"local", "test"}:
             raise ValueError("CAPACITY_GUARD=naive overbooks games; use it only for local tests")
+        if self.app_env not in {"local", "test"} and (
+            self.account_key_secret == "change-me-account-keys" or len(self.account_key_secret) < 32
+        ):
+            raise ValueError(
+                "ACCOUNT_KEY_SECRET must be set to at least 32 characters"
+                " when APP_ENV is not local or test"
+            )
         return self
 
 

@@ -1,5 +1,6 @@
 """ORM models. Importing this package registers every table on `Base.metadata`."""
 
+from app.models.account_key import AccountKey
 from app.models.base import Base
 from app.models.game import Game, HostTransfer
 from app.models.identity import UserIdentity
@@ -13,6 +14,7 @@ from app.models.user import User, UserSport
 from app.models.venue import Venue
 
 __all__ = [
+    "AccountKey",
     "AttendanceConfirmation",
     "Base",
     "Block",

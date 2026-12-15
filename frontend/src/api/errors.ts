@@ -3,6 +3,7 @@ import { ApiError } from "./client";
 /** A message for the user. Validation details stay in the console, not on screen. */
 export function errorMessage(error: unknown, fallback = "エラーが発生しました。時間をおいて再度お試しください。"): string {
   if (!(error instanceof ApiError)) return "サーバーに接続できませんでした。";
+  if (error.detail === PHONE_VERIFICATION_REQUIRED) return PHONE_VERIFICATION_MESSAGE;
   switch (error.status) {
     case 401:
       return "メールアドレスまたはパスワードが正しくありません。";
@@ -74,6 +75,7 @@ export function participationErrorMessage(error: unknown): string {
   const detail = error.detail ?? "";
   if (error.status === 401) return "ログインしてください。";
   if (error.status === 429) return "短時間に申し込みが続いたため、受付を一時停止しています。しばらくしてからお試しください。";
+  if (detail === PHONE_VERIFICATION_REQUIRED) return PHONE_VERIFICATION_MESSAGE;
   if (detail.startsWith("Cannot join this game")) return "この試合には申し込めません。";
   if (detail.startsWith("Group too large")) {
     const limit = Number(detail.split(" ").pop());
@@ -106,3 +108,7 @@ export function attendanceErrorMessage(error: unknown): string {
   if (detail === "Check in first") return "先にチェックインしてください。";
   return "エラーが発生しました。時間をおいて再度お試しください。";
 }
+
+// The API's 403 for joining or hosting before verifying a phone (docs/phone-verification.md).
+export const PHONE_VERIFICATION_REQUIRED = "Phone verification required";
+const PHONE_VERIFICATION_MESSAGE = "試合に参加・作成するには、電話番号の確認が必要です。";

@@ -34,7 +34,15 @@ def test_default_secret_is_refused_outside_local():
         Settings(app_env="production", jwt_secret="change-me")
     with pytest.raises(ValueError, match="JWT_SECRET"):
         Settings(app_env="production", jwt_secret="too-short")
-    assert Settings(app_env="production", jwt_secret="a" * 64).jwt_secret == "a" * 64
+    ok = Settings(app_env="production", jwt_secret="a" * 64, account_key_secret="b" * 64)
+    assert ok.jwt_secret == "a" * 64
+
+
+def test_default_account_key_secret_is_refused_outside_local():
+    with pytest.raises(ValueError, match="ACCOUNT_KEY_SECRET"):
+        Settings(app_env="production", jwt_secret="a" * 64)
+    with pytest.raises(ValueError, match="ACCOUNT_KEY_SECRET"):
+        Settings(app_env="production", jwt_secret="a" * 64, account_key_secret="short")
 
 
 def test_age_counts_birthday():

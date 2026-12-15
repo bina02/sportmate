@@ -6,7 +6,8 @@
 #   infra/scripts/deploy.sh frontend   # PWA only
 #
 # Needs: AWS CLI v2.32+ signed in with `aws login`, Docker (buildx), Node 22,
-# Terraform, and VITE_GOOGLE_MAPS_API_KEY in frontend/.env.local (Vite reads it for builds too).
+# Terraform, and VITE_GOOGLE_MAPS_API_KEY and VITE_FIREBASE_* in frontend/.env.local (Vite reads
+# it for builds too).
 set -euo pipefail
 
 target=${1:-all}

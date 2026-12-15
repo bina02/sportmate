@@ -3,7 +3,10 @@ from datetime import UTC, datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import verify_password
+from app.domain.enums import AuthProvider
 from app.models import User
+from app.repositories.account_key_repository import AccountKeyRepository
+from app.repositories.identity_repository import IdentityRepository
 from app.repositories.user_repository import UserRepository
 from app.services.participation_service import ParticipationService
 
@@ -53,6 +56,13 @@ class AccountService:
         # First lock on the user, as in every path that changes a user's games.
         await self._users.lock(user.id)
         called_off = await self._participations.leave_all_upcoming(user, now)
+        # The LINE link is deleted below, but a key made from it stays, like the phone's,
+        # so signing up again with the same LINE account brings the record back
+        # (docs/phone-verification.md). Linked before keys existed: written now.
+        keys = AccountKeyRepository(self._session)
+        for identity in await IdentityRepository(self._session).list_for_user(user.id):
+            if identity.provider == AuthProvider.LINE:
+                await keys.keep_line(user, identity.subject)
         await self._users.delete_links(user.id)
 
         user.deleted_at = now

@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 
-from app.api.deps import CurrentUserDep, GameServiceDep, OptionalUserDep
+from app.api.deps import GameServiceDep, OptionalUserDep, VerifiedUserDep
 from app.schemas.game import GameCreate, GameDetail, GameSummary
 from app.services.game_service import (
     GameNotFoundError,
@@ -54,9 +54,12 @@ async def search_games(
 
 @router.post("", response_model=GameDetail, status_code=status.HTTP_201_CREATED)
 async def create_game(
-    body: GameCreate, user: CurrentUserDep, service: GameServiceDep, response: Response
+    body: GameCreate, user: VerifiedUserDep, service: GameServiceDep, response: Response
 ) -> GameDetail:
-    """Post a game. The host takes the first seat."""
+    """Post a game. The host takes the first seat.
+
+    403 `Phone verification required` until the host has verified a phone number.
+    """
     try:
         game = await service.create(user, body)
     except InvalidGameError as exc:

@@ -40,7 +40,14 @@ export type UserProfile = PublicProfile & {
 };
 
 /** `email` is null for a LINE account that did not share one. */
-export type MyProfile = PublicProfile & { email: string | null; birth_date: string };
+export type MyProfile = PublicProfile & {
+  email: string | null;
+  birth_date: string;
+  /** Verified a phone by SMS, or signed up / linked with LINE. */
+  identity_verified: boolean;
+  /** Must verify a phone before joining or hosting a game. */
+  phone_verification_required: boolean;
+};
 
 export type TokenResponse = {
   access_token: string;
