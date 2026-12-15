@@ -30,6 +30,11 @@ class Settings(BaseSettings):
         "conditional_update"
     )
 
+    # Applications a user may send per hour, and to one game per day (docs/abuse.md).
+    # 0 turns a limit off, for load tests that apply from a few accounts many times.
+    join_limit_per_hour: int = 10
+    join_limit_per_game_per_day: int = 4
+
     # Connections each API process may open to PostgreSQL (pool + overflow).
     db_pool_size: int = 5
     db_max_overflow: int = 10

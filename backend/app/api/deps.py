@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.database import get_session
+from app.core.rate_limit import RateLimiter
 from app.core.redis import get_redis
 from app.core.security import InvalidTokenError, decode_access_token
 from app.models import User
@@ -95,6 +96,7 @@ def get_participation_service(session: SessionDep, redis: RedisDep) -> Participa
         NotificationRepository(session),
         AttendanceRepository(session),
         HostTransferRepository(session),
+        BlockRepository(session),
         build_capacity_guard(get_settings().capacity_guard, session, redis),
     )
 
@@ -140,6 +142,11 @@ def get_attendance_service(session: SessionDep) -> AttendanceService:
     )
 
 
+def get_rate_limiter(redis: RedisDep) -> RateLimiter:
+    return RateLimiter(redis)
+
+
+RateLimiterDep = Annotated[RateLimiter, Depends(get_rate_limiter)]
 VenueServiceDep = Annotated[VenueService, Depends(get_venue_service)]
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]

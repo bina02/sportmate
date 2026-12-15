@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -16,6 +17,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.domain.abuse import group_limit
 from app.domain.enums import (
     BookingStatus,
     CancelReason,
@@ -82,6 +84,8 @@ class Game(TimestampMixin, Base):
     join_policy: Mapped[JoinPolicy] = mapped_column(
         pg_enum(JoinPolicy, "join_policy"), default=JoinPolicy.FREE
     )
+    # Whether players may apply with friends. Off: everyone applies on their own.
+    allow_companions: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     skill_level: Mapped[SkillLevel] = mapped_column(pg_enum(SkillLevel, "skill_level"))
     booking_status: Mapped[BookingStatus] = mapped_column(pg_enum(BookingStatus, "booking_status"))
     court_no: Mapped[str | None] = mapped_column(String(20))
@@ -100,6 +104,11 @@ class Game(TimestampMixin, Base):
     @property
     def remaining(self) -> int:
         return self.capacity - self.current_count
+
+    @property
+    def max_group_size(self) -> int:
+        """The most people one application may bring in, the applicant included."""
+        return group_limit(self.capacity, self.allow_companions)
 
 
 class HostTransfer(TimestampMixin, Base):

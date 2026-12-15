@@ -1,14 +1,26 @@
 from fastapi import APIRouter, HTTPException, Response, status
 
-from app.api.deps import CurrentUserDep, OptionalUserDep, ParticipationServiceDep
+from app.api.deps import (
+    CurrentUserDep,
+    OptionalUserDep,
+    ParticipationServiceDep,
+    RateLimiterDep,
+)
+from app.core.config import get_settings
+from app.core.rate_limit import RateLimiter
 from app.schemas.participation import JoinRequest, ParticipationRead, RosterRead
 from app.services.game_service import GameNotFoundError, ScheduleConflictError
 from app.services.participation_service import (
     AlreadyAppliedError,
+    CannotRemoveError,
     GameClosedError,
     GameFullError,
+    GroupTooLargeError,
     HostCannotLeaveError,
     InvalidCompanionsError,
+    InvitationExpiredError,
+    JoinNotAllowedError,
+    NoInvitationError,
     NoSeatOfferError,
     NotFriendsError,
     NotHostError,
@@ -39,7 +51,7 @@ def _http_error(exc: _Failure) -> HTTPException:
         case SeatOfferExpiredError():
             return HTTPException(409, "The time to accept this seat has passed")
         case NotHostError():
-            return HTTPException(403, "Only the host can answer requests")
+            return HTTPException(403, "Only the host can do this")
         case GameClosedError():
             return HTTPException(409, "This game is no longer taking players")
         case AlreadyAppliedError(user_ids=ids):
@@ -56,6 +68,16 @@ def _http_error(exc: _Failure) -> HTTPException:
             return HTTPException(422, f"Not your friends: {', '.join(map(str, ids))}")
         case InvalidCompanionsError():
             return HTTPException(422, str(exc))
+        case GroupTooLargeError(limit=limit):
+            return HTTPException(422, f"Group too large: at most {limit}")
+        case JoinNotAllowedError(user_ids=ids):
+            return HTTPException(403, f"Cannot join this game: {', '.join(map(str, ids))}")
+        case NoInvitationError():
+            return HTTPException(404, "Nothing is waiting for your answer")
+        case InvitationExpiredError():
+            return HTTPException(409, "The time to answer this invitation has passed")
+        case CannotRemoveError():
+            return HTTPException(409, "This player cannot be removed")
     raise exc
 
 
@@ -71,19 +93,62 @@ async def get_roster(
     return RosterRead.build(roster, viewer)
 
 
+def _too_many(retry_after: int) -> HTTPException:
+    return HTTPException(
+        status.HTTP_429_TOO_MANY_REQUESTS,
+        "Too many applications",
+        headers={"Retry-After": str(retry_after)},
+    )
+
+
+async def _check_join_rate(limiter: RateLimiter, game_id: int, user_id: int) -> str:
+    """Count the application against the user's limits. Returns the per-game key.
+
+    The hourly limit counts every attempt. The per-game one counts only applications
+    that went through (see `join_game`), so a double tap or a schedule conflict that is
+    fixed and sent again does not use up one of the player's tries for that game.
+    """
+    settings = get_settings()
+    hourly = await limiter.hit(f"join:{user_id}", limit=settings.join_limit_per_hour, window=_HOUR)
+    if not hourly.allowed:
+        raise _too_many(hourly.retry_after)
+    per_game = f"join:{user_id}:{game_id}"
+    verdict = await limiter.peek(per_game, limit=settings.join_limit_per_game_per_day)
+    if not verdict.allowed:
+        raise _too_many(verdict.retry_after)
+    return per_game
+
+
+_HOUR = 60 * 60
+_DAY = 24 * _HOUR
+
+
 @router.post("", response_model=list[ParticipationRead], status_code=status.HTTP_201_CREATED)
 async def join_game(
-    game_id: int, body: JoinRequest, user: CurrentUserDep, service: ParticipationServiceDep
+    game_id: int,
+    body: JoinRequest,
+    user: CurrentUserDep,
+    service: ParticipationServiceDep,
+    limiter: RateLimiterDep,
 ) -> list[ParticipationRead]:
     """Apply, alone or with friends. Each entry comes back JOINED, WAITLISTED or PENDING.
 
+    Friends brought along hold their place until they say yes (`confirm_by` in their
+    entry; `POST .../me/confirm`), and are taken out if they do not answer in time.
+
     409 `Schedule conflict: <user ids>` when someone in the request already has a game
     at an overlapping time; the app offers to apply again without those friends.
+    403 `Cannot join this game: <user ids>` when the host took them out or does not
+    want them in. 422 `Group too large: at most <n>` when the group is larger than the
+    game allows. 429 with `Retry-After` when the user applies too often.
     """
+    per_game = await _check_join_rate(limiter, game_id, user.id)
     try:
         roster = await service.join(game_id, user, body.companion_ids)
     except (ParticipationError, GameNotFoundError, ScheduleConflictError) as exc:
         raise _http_error(exc) from None
+    if get_settings().join_limit_per_game_per_day > 0:
+        await limiter.add(per_game, window=_DAY)
     return [ParticipationRead.build(row, roster) for row in roster.participations]
 
 
@@ -110,6 +175,37 @@ async def accept_seat_offer(
     """
     try:
         await service.accept_offer(game_id, user)
+    except (ParticipationError, GameNotFoundError) as exc:
+        raise _http_error(exc) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/me/confirm", status_code=status.HTTP_204_NO_CONTENT)
+async def confirm_invitation(
+    game_id: int, user: CurrentUserDep, service: ParticipationServiceDep
+) -> Response:
+    """Say yes to a friend who applied with you (`confirm_by` in your roster entry).
+
+    404 when nothing waits for your answer, 409 once the time to answer has passed. To
+    say no, leave with `DELETE .../me`; it is not recorded as a late cancellation.
+    """
+    try:
+        await service.confirm(game_id, user)
+    except (ParticipationError, GameNotFoundError) as exc:
+        raise _http_error(exc) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{participation_id}/remove", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_player(
+    game_id: int, participation_id: int, host: CurrentUserDep, service: ParticipationServiceDep
+) -> Response:
+    """Host only. Takes a seated or waiting player out; they cannot apply again.
+
+    Their seat goes to the next in line. Pending requests are answered with `reject`.
+    """
+    try:
+        await service.remove(game_id, participation_id, host)
     except (ParticipationError, GameNotFoundError) as exc:
         raise _http_error(exc) from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)

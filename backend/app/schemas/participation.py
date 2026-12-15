@@ -44,6 +44,9 @@ class ParticipationRead(BaseModel):
     offer_expires_at: datetime | None = Field(
         description="Set while a freed seat is being held for this waiting player"
     )
+    confirm_by: datetime | None = Field(
+        description="Set while a friend who was brought along has not said yes yet"
+    )
     joined_at: datetime
 
     @classmethod
@@ -55,6 +58,7 @@ class ParticipationRead(BaseModel):
             group_id=row.group_id,
             waitlist_position=roster.waitlist_positions.get(row.id),
             offer_expires_at=roster.offers.get(row.id),
+            confirm_by=row.confirm_by,
             joined_at=row.joined_at,
         )
 
@@ -109,6 +113,9 @@ class MyGameRead(BaseModel):
     offer_expires_at: datetime | None = Field(
         description="Set while a freed seat is being held for this player"
     )
+    confirm_by: datetime | None = Field(
+        description="Set while the player was brought along and has not said yes yet"
+    )
     checked_in: bool
     attendance: Attendance | None = Field(description="Final attendance once decided")
 
@@ -121,6 +128,7 @@ class MyGameRead(BaseModel):
             status=row.status,
             waitlist_position=entry.waitlist_position,
             offer_expires_at=entry.offer_expires_at,
+            confirm_by=row.confirm_by,
             checked_in=row.checked_in_at is not None,
             attendance=row.attendance,
         )

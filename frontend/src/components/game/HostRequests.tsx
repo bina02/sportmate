@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import type { useParticipation } from "../../hooks/useParticipation";
 import type { GameDetail, Participation } from "../../types/api";
 import { Avatar } from "../ui/Avatar";
+import { RemovePlayer } from "./RemovePlayer";
 
 /** The host's inbox: pending requests and, for approval games, the waitlist. */
 export function HostRequests({ game, p, open }: { game: GameDetail; p: ReturnType<typeof useParticipation>; open: boolean }) {
@@ -42,6 +43,13 @@ export function HostRequests({ game, p, open }: { game: GameDetail; p: ReturnTyp
                 <RequestRow members={members} />
               </div>
               {members.some((m) => m.offer_expires_at) && <span className="muted">空き枠を案内中</span>}
+              {open &&
+                members.map((m) => (
+                  <div key={m.id} className="row between">
+                    <span className="muted">{m.user.nickname}</span>
+                    <RemovePlayer nickname={m.user.nickname} busy={p.busy} onRemove={() => p.remove(m.id)} />
+                  </div>
+                ))}
               {/* Approval games have no automatic order: the host picks who gets a free seat. */}
               {game.join_policy === "APPROVAL" && open && game.remaining >= members.length && (
                 <button className="btn2 primary" disabled={p.busy} onClick={() => p.approve(members[0].id)}>
@@ -65,6 +73,7 @@ function RequestRow({ members }: { members: Participation[] }) {
           {members.map((m) => m.user.nickname).join("、")}
         </Link>
         {members.length > 1 && <div className="muted">{members.length}人で申し込み</div>}
+        {members.some((m) => m.confirm_by) && <div className="muted">友達の参加確認待ち</div>}
       </div>
     </div>
   );

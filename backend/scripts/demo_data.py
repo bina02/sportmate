@@ -185,15 +185,23 @@ class Demo:
         if venue is not None:
             body["venue_id"] = self.venues[venue]
         game = await self.call(host, "POST", "/games", json=body)
+        await self.confirm(game["id"], *members)
         return game["id"]
 
     async def join(self, game_id: int, who: str, *with_: str) -> list[dict]:
-        return await self.call(
+        entries = await self.call(
             who,
             "POST",
             f"/games/{game_id}/participations",
             json={"companion_ids": [self.ids[w] for w in with_]},
         )
+        await self.confirm(game_id, *with_)
+        return entries
+
+    async def confirm(self, game_id: int, *friends: str) -> None:
+        """Friends who were brought along say yes, as they would in the app."""
+        for who in friends:
+            await self.call(who, "POST", f"/games/{game_id}/participations/me/confirm")
 
     async def leave(self, game_id: int, who: str) -> None:
         await self.call(who, "DELETE", f"/games/{game_id}/participations/me")

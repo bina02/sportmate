@@ -1,20 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { scheduleConflictIds } from "../api/errors";
-import { acceptSeatOffer, approveRequest, getRoster, joinGame, leaveGame, rejectRequest } from "../api/participations";
+import {
+  acceptSeatOffer,
+  approveRequest,
+  confirmInvitation,
+  getRoster,
+  joinGame,
+  leaveGame,
+  rejectRequest,
+  removePlayer,
+} from "../api/participations";
 import { listMyFriends } from "../api/users";
 import { gameKey } from "./useGameDetail";
 import { useAuth } from "./useAuth";
 import { myGamesKey } from "./useMyGames";
-
-export const MAX_COMPANIONS = 3;
 
 // Under the game's key, so refreshing the game refreshes its roster too. The viewer is
 // part of the key because the response depends on who is asking.
 export const rosterKey = (gameId: number, viewerId: number | undefined) =>
   [...gameKey(gameId), "roster", viewerId ?? null] as const;
 
-export function useParticipation(gameId: number) {
+/**
+ * `maxCompanions` is the game's `max_group_size - 1`: one application never brings in
+ * more than half the roster, and none at all when the host turned applying together off.
+ */
+export function useParticipation(gameId: number, maxCompanions = 0) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [companionIds, setCompanionIds] = useState<number[]>([]);
@@ -46,6 +57,11 @@ export function useParticipation(gameId: number) {
   const leave = useMutation({ mutationFn: () => leaveGame(gameId), onSuccess: refresh });
   // On failure too: the offer has run out and the roster no longer shows it.
   const accept = useMutation({ mutationFn: () => acceptSeatOffer(gameId), onSettled: refresh });
+  const confirm = useMutation({ mutationFn: () => confirmInvitation(gameId), onSettled: refresh });
+  const remove = useMutation({
+    mutationFn: (participationId: number) => removePlayer(gameId, participationId),
+    onSuccess: refresh,
+  });
   const answer = useMutation({
     mutationFn: ({ participationId, approve }: { participationId: number; approve: boolean }) =>
       approve ? approveRequest(gameId, participationId) : rejectRequest(gameId, participationId),
@@ -55,7 +71,7 @@ export function useParticipation(gameId: number) {
   const toggleCompanion = (id: number) => {
     join.reset();
     setCompanionIds((ids) =>
-      ids.includes(id) ? ids.filter((x) => x !== id) : ids.length < MAX_COMPANIONS ? [...ids, id] : ids,
+      ids.includes(id) ? ids.filter((x) => x !== id) : ids.length < maxCompanions ? [...ids, id] : ids,
     );
   };
 
@@ -81,10 +97,15 @@ export function useParticipation(gameId: number) {
     resetJoin: () => join.reset(),
     joinWithoutBusyFriends,
     leave: (onDone?: () => void) => leave.mutate(undefined, { onSuccess: onDone }),
+    maxCompanions,
     acceptOffer: () => accept.mutate(),
+    /** Say yes to a friend who applied with the viewer. */
+    confirm: () => confirm.mutate(),
+    /** Host only: take a player out of the game. */
+    remove: (participationId: number, onDone?: () => void) => remove.mutate(participationId, { onSuccess: onDone }),
     approve: (participationId: number) => answer.mutate({ participationId, approve: true }),
     reject: (participationId: number) => answer.mutate({ participationId, approve: false }),
-    busy: join.isPending || leave.isPending || answer.isPending || accept.isPending,
-    error: join.error ?? leave.error ?? answer.error ?? accept.error,
+    busy: join.isPending || leave.isPending || answer.isPending || accept.isPending || confirm.isPending || remove.isPending,
+    error: join.error ?? leave.error ?? answer.error ?? accept.error ?? confirm.error ?? remove.error,
   };
 }

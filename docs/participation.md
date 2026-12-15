@@ -5,9 +5,11 @@
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
 | GET | `/api/v1/games/{id}/participations` | Optional | Roster. Signed-in viewers also get their own entry; the host also gets pending requests and the waitlist |
-| POST | `/api/v1/games/{id}/participations` | Bearer | Apply, alone or with up to 3 friends. Returns `201` with one entry per person |
+| POST | `/api/v1/games/{id}/participations` | Bearer | Apply, alone or with friends (up to half the roster, at most 3 friends). Returns `201` with one entry per person. Friends must confirm; see [abuse.md](abuse.md) |
 | DELETE | `/api/v1/games/{id}/participations/me` | Bearer | Leave the game, the waitlist or a pending request, or decline a held seat. `204` |
 | POST | `/api/v1/games/{id}/participations/me/offer/accept` | Bearer | Take the seat being held for you. `204` |
+| POST | `/api/v1/games/{id}/participations/me/confirm` | Bearer | Say yes to a friend who applied with you (`confirm_by` in your entry). `204`; to say no, `DELETE .../me` |
+| POST | `/api/v1/games/{id}/participations/{pid}/remove` | Bearer (host) | Take a seated or waiting player out; they cannot apply again. `204` |
 | POST | `/api/v1/games/{id}/participations/{pid}/approve` | Bearer (host) | Seat a pending request and its whole group. `204` |
 | POST | `/api/v1/games/{id}/participations/{pid}/reject` | Bearer (host) | Turn down a pending request and its whole group. `204` |
 | GET | `/api/v1/users/me/friends` | Bearer | Accepted friends, who can be brought along |

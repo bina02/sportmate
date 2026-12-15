@@ -59,7 +59,7 @@ export function GameCreatePage() {
         </button>
         <h2 className="section-title">すでに一緒に行くと決まっている人</h2>
         <p className="muted">
-          フレンドから選ぶと、作成と同時に参加が確定します。募集のため、最低1枠は空けておく必要があります(最大{form.maxMembers}人)。
+          フレンドから選ぶと、作成と同時に枠を確保し、本人が30分以内に参加を確認すると確定します。募集のため、最低1枠は空けておく必要があります(最大{form.maxMembers}人)。
         </p>
         {form.friends.length === 0 ? (
           <p className="card soft muted">フレンドがまだいません。プロフィールの「友達」から追加できます。</p>
@@ -298,6 +298,19 @@ export function GameCreatePage() {
             />
             承認制・ホストの承認で参加
           </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={draft.allowCompanions}
+              onChange={(e) => update({ allowCompanions: e.target.checked })}
+            />
+            友達と一緒の申し込みを受け付ける
+          </label>
+          <p className="muted">
+            {draft.allowCompanions
+              ? `1組の人数は定員の半分まで${companionLimitNote(draft.capacity)}。`
+              : "参加者は1人ずつ申し込みます。"}
+          </p>
         </fieldset>
 
         <div className="fields-row">
@@ -334,4 +347,11 @@ export function GameCreatePage() {
       </form>
     </Screen>
   );
+}
+
+/** "(この定員なら4人まで)" once a capacity is entered: the same rule as the API's group limit. */
+function companionLimitNote(capacity: string): string {
+  const n = Number(capacity);
+  if (!Number.isInteger(n) || n < 2) return "(最大4人)";
+  return `(この定員なら${Math.max(1, Math.min(4, Math.floor(n / 2)))}人まで)`;
 }

@@ -38,9 +38,22 @@ export function describeNotification(n: AppNotification): { text: string; to: st
             : `${game}への申し込みは見送りになりました。`,
         to: gamePage,
       };
-    case "ADDED_BY_FRIEND":
-      if (n.data.by_host) return { text: `${who}が${game}のメンバーにあなたを追加しました。`, to: gamePage };
-      return { text: `${who}があなたと一緒に${game}へ申し込みました。`, to: gamePage };
+    case "ADDED_BY_FRIEND": {
+      const answer =
+        typeof n.data.confirm_by === "string" ? `${formatTime(n.data.confirm_by)}までに参加するか回答してください。` : "";
+      if (n.data.by_host) return { text: `${who}が${game}のメンバーにあなたを追加しました。${answer}`, to: gamePage };
+      return { text: `${who}があなたと一緒に${game}へ申し込みました。${answer}`, to: gamePage };
+    }
+    case "COMPANION_DECLINED":
+      return {
+        text:
+          n.data.reason === "EXPIRED"
+            ? `${who}から${game}への参加確認がなかったため、枠を解放しました。`
+            : `${who}は${game}への参加を見送りました。`,
+        to: gamePage,
+      };
+    case "REMOVED_BY_HOST":
+      return { text: `${game}の参加はホストにより取り消されました。`, to: null };
     case "CHECK_IN_OPEN":
       return {
         text: `${game}のチェックインが始まりました。会場に着いたらチェックインしてください。`,

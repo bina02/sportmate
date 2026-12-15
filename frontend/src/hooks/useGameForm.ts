@@ -23,6 +23,8 @@ export type GameDraft = {
   capacity: string;
   minPlayers: string;
   joinPolicy: JoinPolicy;
+  /** Whether players may apply with friends (each group up to half the roster). */
+  allowCompanions: boolean;
   skillLevel: SkillLevel;
   bookingStatus: BookingStatus;
   courtNo: string;
@@ -44,6 +46,7 @@ const EMPTY: GameDraft = {
   capacity: "",
   minPlayers: "",
   joinPolicy: "FREE",
+  allowCompanions: true,
   skillLevel: "BEGINNER",
   bookingStatus: "BOOKED",
   courtNo: "",
@@ -64,6 +67,7 @@ function toRequest(d: GameDraft): GameCreate {
     capacity: Number(d.capacity),
     min_players: d.minPlayers ? Number(d.minPlayers) : undefined,
     join_policy: d.joinPolicy,
+    allow_companions: d.allowCompanions,
     skill_level: d.skillLevel,
     booking_status: d.bookingStatus,
     court_no: optional(d.courtNo),

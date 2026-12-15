@@ -10,13 +10,44 @@ type Props = {
   busy: boolean;
   onLeave: () => void;
   onAccept: () => void;
+  onConfirm: () => void;
 };
 
-/** The viewer's own entry: status, a held seat to accept, and leaving. */
-export function MyStatus({ me, group, open, busy, onLeave, onAccept }: Props) {
+/** The viewer's own entry: an invitation to answer, a held seat to accept, and leaving. */
+export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm }: Props) {
   const [confirming, setConfirming] = useState(false);
   const others = group.filter((m) => m.id !== me.id);
-  const tone = me.status === "JOINED" ? "accent" : me.offer_expires_at ? "warn" : "soft";
+  const invited = !!me.confirm_by;
+  const tone = invited || me.offer_expires_at ? "warn" : me.status === "JOINED" ? "accent" : "soft";
+
+  if (invited) {
+    // Brought along by a friend (or listed by the host): nothing is final until they say yes.
+    const by = others.length > 0 ? `${others.map((m) => m.user.nickname).join("、")}さん` : "ホスト";
+    return (
+      <div className={`card ${tone}`}>
+        <div className="card-title">参加の確認・{formatTime(me.confirm_by!)}までに回答</div>
+        <p className="muted">
+          {by}があなたを一緒に申し込みました。参加するなら確認してください。回答がないと枠は自動で解放されます。断っても記録は残りません。
+        </p>
+        {me.status !== "JOINED" && (
+          <p className="muted">
+            今の状態: {PARTICIPATION_STATUS_LABELS[me.status]}
+            {me.status === "WAITLISTED" && me.waitlist_position && `・${me.waitlist_position}番目`}
+          </p>
+        )}
+        {open && (
+          <div className="row">
+            <button className="btn2 primary grow" disabled={busy} onClick={onConfirm}>
+              参加する
+            </button>
+            <button className="btn2 grow" disabled={busy} onClick={onLeave}>
+              断る
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className={`card ${tone}`}>

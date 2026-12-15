@@ -59,8 +59,10 @@ still run every `WORKER_INTERVAL_SECONDS`; only delivery runs on the short inter
 
 | Kind | To | When | `dedupe_key` |
 | --- | --- | --- | --- |
-| `JOIN_REQUESTED` | Host of an approval game | Someone applies; one notification for a group application | `join-requested:{request}` |
-| `ADDED_BY_FRIEND` | Friends included in someone's application | With the application | `added-by-friend:{request}:{user}` |
+| `JOIN_REQUESTED` | Host of an approval game | Someone applies; one notification for a group application | `join-requested:{game}:{applicant}:{day}` (once a day per applicant) |
+| `ADDED_BY_FRIEND` | Friends included in someone's application | With the application; `data.confirm_by` says until when to say yes | `added-by-friend:{request}:{user}` |
+| `COMPANION_DECLINED` | Whoever brought a friend along | The friend said no or did not answer (`data.reason`) | Per participation and application |
+| `REMOVED_BY_HOST` | A removed player | The host takes them out | `removed-by-host:{participation}` |
 | `REQUEST_APPROVED` | Applicant | The host approves | Per participation and application |
 | `REQUEST_REJECTED` | Applicant | The host declines, or the game fills before an answer (`data.reason = GAME_FULL`) | Per participation and application |
 | `GAME_CONFIRMED` | Every seated player | The game fills | `game-confirmed:{game}:{user}` |

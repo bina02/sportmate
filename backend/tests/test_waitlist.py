@@ -346,23 +346,23 @@ async def test_offers_are_not_passed_on_once_the_game_has_started(client, host, 
 
 
 async def test_group_members_accept_for_themselves(client, host, crowd):
-    game, seated = await full_game(client, host, crowd, capacity=3)
+    game, seated = await full_game(client, host, crowd, capacity=4)
     leader, friend, solo = await crowd(3)
     await befriend(leader, friend)
     await joined_ok(client, game, leader, [friend])
     await joined_ok(client, game, solo)
     await move_start(game, hours_ahead=2.5)
-    for player in seated:
+    for player in seated[:2]:
         assert (await leave(client, game, player)).status_code == 204
 
     # Two seats freed one at a time: the first went to the solo player (the pair did
     # not fit), then the pair could not fit in one seat either, so it became free.
     assert (await my_entry(client, game, solo))["offer_expires_at"]
-    assert await seats(game) == {"count": 2, "joined": 1, "held": 1, "capacity": 3}
+    assert await seats(game) == {"count": 3, "joined": 2, "held": 1, "capacity": 4}
 
     # The solo player declines: now two seats are available and the pair is offered both.
     assert (await leave(client, game, solo)).status_code == 204
-    assert await seats(game) == {"count": 3, "joined": 1, "held": 2, "capacity": 3}
+    assert await seats(game) == {"count": 4, "joined": 2, "held": 2, "capacity": 4}
     assert (await accept(client, game, leader)).status_code == 204
     await let_offers_run_out(game)
     assert await expire_offers() == 1
@@ -370,7 +370,7 @@ async def test_group_members_accept_for_themselves(client, host, crowd):
     # The leader plays; the friend who did not answer is out and their seat is free.
     assert (await my_entry(client, game, leader))["status"] == "JOINED"
     assert await my_entry(client, game, friend) is None
-    assert await seats(game) == {"count": 2, "joined": 2, "held": 0, "capacity": 3}
+    assert await seats(game) == {"count": 3, "joined": 3, "held": 0, "capacity": 4}
 
 
 # --- Races --------------------------------------------------------------------------

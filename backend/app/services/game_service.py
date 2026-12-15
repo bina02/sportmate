@@ -3,6 +3,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.abuse import confirm_deadline
 from app.domain.enums import ConversationType, NotificationKind, ParticipationStatus
 from app.domain.notifications import Notification
 from app.domain.schedule import MIN_PLAYERS_CHECK_BEFORE
@@ -66,6 +67,7 @@ class GameService:
     async def create(self, host: User, data: GameCreate) -> Game:
         """Post a game. The host takes the first seat, and friends already coming with
         them (`member_ids`) take theirs at once, without going through an application.
+        Each friend still has to say yes, as when brought along to someone else's game.
         """
         sport = (await self._sports.get_by_codes({data.sport})).get(data.sport)
         if sport is None:
@@ -81,6 +83,7 @@ class GameService:
             # The sport's usual minimum, but never more than the roster itself.
             min_players=data.min_players or min(sport.min_players, data.capacity),
             join_policy=data.join_policy,
+            allow_companions=data.allow_companions,
             skill_level=data.skill_level,
             booking_status=data.booking_status,
             court_no=data.court_no or None,
@@ -124,9 +127,20 @@ class GameService:
 
         self._games.add(game)
         await self._session.flush()
-        for uid in everyone:
+        self._session.add(
+            Participation(game_id=game.id, user_id=host.id, status=ParticipationStatus.JOINED)
+        )
+        # Friends the host lists hold their seat until they say yes, like companions.
+        deadline = confirm_deadline(now, data.starts_at)
+        for uid in members:
             self._session.add(
-                Participation(game_id=game.id, user_id=uid, status=ParticipationStatus.JOINED)
+                Participation(
+                    game_id=game.id,
+                    user_id=uid,
+                    status=ParticipationStatus.JOINED,
+                    invited_by_id=host.id,
+                    confirm_by=deadline,
+                )
             )
         await self._notifications.enqueue(
             Notification(
@@ -134,7 +148,13 @@ class GameService:
                 kind=NotificationKind.ADDED_BY_FRIEND,
                 game_id=game.id,
                 dedupe_key=f"added-by-host:{game.id}:{uid}",
-                data={"nickname": host.nickname, "by_host": True, "status": "JOINED"},
+                data={
+                    "user_id": host.id,
+                    "nickname": host.nickname,
+                    "by_host": True,
+                    "status": "JOINED",
+                    "confirm_by": deadline.isoformat(),
+                },
             )
             for uid in members
         )

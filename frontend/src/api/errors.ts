@@ -40,6 +40,12 @@ export function participationErrorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) return "サーバーに接続できませんでした。";
   const detail = error.detail ?? "";
   if (error.status === 401) return "ログインしてください。";
+  if (error.status === 429) return "短時間に申し込みが続いたため、受付を一時停止しています。しばらくしてからお試しください。";
+  if (detail.startsWith("Cannot join this game")) return "この試合には申し込めません。";
+  if (detail.startsWith("Group too large")) {
+    const limit = Number(detail.split(" ").pop());
+    return limit > 1 ? `この試合は1組${limit}人までです。` : "この試合は1人ずつの申し込みのみです。";
+  }
   if (error.status === 403) return "この操作はホストのみ行えます。";
   if (detail.startsWith(SCHEDULE_CONFLICT)) return "同じ時間帯にすでに別の試合の予定があります。";
   if (detail.startsWith("Already applied")) return "すでに申し込み済みの人が含まれています。";
@@ -49,6 +55,9 @@ export function participationErrorMessage(error: unknown): string {
   if (detail === "The time to accept this seat has passed" || detail === "No seat is being held for you")
     return "この枠の受付時間が過ぎました。";
   if (detail === "This request has already been answered") return "この申し込みはすでに処理されています。";
+  if (detail === "The time to answer this invitation has passed") return "回答期限が過ぎたため、枠は解放されました。";
+  if (detail === "Nothing is waiting for your answer") return "この誘いはすでに回答済みです。";
+  if (detail === "This player cannot be removed") return "この参加者は外せません。";
   return "エラーが発生しました。時間をおいて再度お試しください。";
 }
 

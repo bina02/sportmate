@@ -108,6 +108,11 @@ class NotificationKind(StrEnum):
     REQUEST_REJECTED = "REQUEST_REJECTED"
     # To a friend who was included in someone else's application.
     ADDED_BY_FRIEND = "ADDED_BY_FRIEND"
+    # To whoever brought a friend along: the friend said no, or did not answer in time
+    # (`data.reason` DECLINED or EXPIRED).
+    COMPANION_DECLINED = "COMPANION_DECLINED"
+    # To a player the host took out of the game.
+    REMOVED_BY_HOST = "REMOVED_BY_HOST"
     # Check-in has opened (30 minutes before the start).
     CHECK_IN_OPEN = "CHECK_IN_OPEN"
     FRIEND_REQUEST = "FRIEND_REQUEST"

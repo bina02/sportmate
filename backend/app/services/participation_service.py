@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.abuse import MAX_COMPANIONS, confirm_deadline
 from app.domain.attendance import BLOCK_WAIVER_LIMIT, BLOCK_WAIVER_PERIOD, LATE_CANCEL_WITHIN
 from app.domain.capacity import CapacityGuard
 from app.domain.enums import (
@@ -19,6 +20,7 @@ from app.domain.enums import (
 from app.domain.notifications import Notification
 from app.models import Game, Participation, User
 from app.repositories.attendance_repository import AttendanceRepository
+from app.repositories.block_repository import BlockRepository
 from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.game_repository import GameRepository
 from app.repositories.host_transfer_repository import HostTransferRepository
@@ -29,7 +31,7 @@ from app.repositories.seat_offer_repository import SeatOfferRepository
 from app.services.game_service import GameNotFoundError, ScheduleConflictError
 from app.services.waitlist_service import SeatHandover, game_confirmed, warn_blockers
 
-MAX_COMPANIONS = 3
+__all__ = ["MAX_COMPANIONS", "ParticipationService"]
 
 
 class ParticipationError(Exception):
@@ -58,6 +60,37 @@ class InvalidCompanionsError(ParticipationError):
 
 class NotParticipatingError(ParticipationError):
     pass
+
+
+class GroupTooLargeError(ParticipationError):
+    """The group is larger than this game takes in one application."""
+
+    def __init__(self, limit: int) -> None:
+        super().__init__(limit)
+        self.limit = limit
+
+
+class JoinNotAllowedError(ParticipationError):
+    """The host has taken these players out of the game, or does not want them in it.
+
+    Which of the two is not said, so a blocked player cannot tell that they were blocked.
+    """
+
+    def __init__(self, user_ids: list[int]) -> None:
+        super().__init__(user_ids)
+        self.user_ids = user_ids
+
+
+class NoInvitationError(ParticipationError):
+    """Nothing is waiting for this player's yes."""
+
+
+class InvitationExpiredError(ParticipationError):
+    pass
+
+
+class CannotRemoveError(ParticipationError):
+    """The host cannot take themselves out, and nobody can be taken out of a pending request."""
 
 
 class HostCannotLeaveError(ParticipationError):
@@ -150,6 +183,7 @@ class ParticipationService:
         notifications: NotificationRepository,
         attendance: AttendanceRepository,
         transfers: HostTransferRepository,
+        blocks: BlockRepository,
         guard: CapacityGuard,
     ) -> None:
         self._session = session
@@ -161,6 +195,7 @@ class ParticipationService:
         self._notifications = notifications
         self._attendance = attendance
         self._transfers = transfers
+        self._blocks = blocks
         self._guard = guard
         self._handover = SeatHandover(games, participations, offers, notifications, guard)
 
@@ -179,6 +214,13 @@ class ParticipationService:
         member_ids = [user.id, *dict.fromkeys(companion_ids)]
         if user.id in companion_ids or len(member_ids) - 1 > MAX_COMPANIONS:
             raise InvalidCompanionsError("companions must be up to three other users")
+        if len(member_ids) > game.max_group_size:
+            raise GroupTooLargeError(game.max_group_size)
+        # Players the host has blocked stay out of the host's games, as applicants or
+        # as someone's companion.
+        unwelcome = await self._blocks.blocked_among(game.host_id, member_ids)
+        if unwelcome:
+            raise JoinNotAllowedError([uid for uid in member_ids if uid in unwelcome])
         if companion_ids:
             friends = await self._friendships.friend_ids_among(user.id, companion_ids)
             not_friends = [uid for uid in member_ids[1:] if uid not in friends]
@@ -191,6 +233,9 @@ class ParticipationService:
         await self._schedules.lock(member_ids)
         await self._games.lock_seats(game_id, exclusive=False)
         existing = await self._participations.lock_for_users(game_id, member_ids)
+        removed = [uid for uid, row in existing.items() if row.removed_at is not None]
+        if removed:
+            raise JoinNotAllowedError(removed)
         # Cancelled rows are reused; anything else (joined, waiting, rejected) blocks.
         taken = [uid for uid, row in existing.items() if row.status != _CANCELLED]
         if taken:
@@ -203,6 +248,11 @@ class ParticipationService:
 
         group_id = uuid4() if len(member_ids) > 1 else None
         rows = [self._fresh_row(existing.get(uid), game_id, uid, group_id) for uid in member_ids]
+        # Friends brought along hold their place until they say yes (`confirm`).
+        deadline = confirm_deadline(datetime.now(UTC), game.starts_at)
+        for row in rows[1:]:
+            row.invited_by_id = user.id
+            row.confirm_by = deadline
         try:
             # Insert before taking seats: a duplicate request fails here, and its
             # rollback leaves the seat count untouched.
@@ -236,7 +286,8 @@ class ParticipationService:
 
         Companions stay in. A seat given up here goes to the waitlist in the same
         transaction; see `SeatHandover`. Giving up a seat within three hours of the
-        start is recorded as a late cancellation.
+        start is recorded as a late cancellation, except for a player who was brought
+        along and is saying no to it: they never agreed to come.
         """
         game = await self._games.get(game_id)
         if game is None:
@@ -253,24 +304,95 @@ class ParticipationService:
             raise HostCannotLeaveError(game_id)
         _ensure_not_closed(game)
 
-        freed = 0
-        if row.status == ParticipationStatus.JOINED:
-            freed = 1
+        if row.status == ParticipationStatus.JOINED and row.confirm_by is None:
             await self._record_late_cancel(game, row)
-            # A game cannot be handed to someone who is no longer in it.
-            await self._transfers.cancel_pending_to(game_id, user.id, datetime.now(UTC))
-        elif row.status == ParticipationStatus.WAITLISTED:
-            offer = await self._offers.lock_open(row.id)
-            if offer is not None:
-                # Turning down a held seat: it moves on to the next in line.
-                offer.status = SeatOfferStatus.DECLINED
-                freed = 1
-        row.status = _CANCELLED
-        row.waitlist_no = None
+        # Saying no to a friend's invitation is not a late cancellation: the player
+        # never agreed to come.
+        inviter = row.invited_by_id if row.awaiting_confirmation else None
+        freed = await self._vacate(game_id, row)
+        if inviter is not None:
+            await self._notify_companion_left(game_id, row, inviter, "DECLINED")
         if freed:
             await self._session.flush()
             await self._handover.pass_on(game_id, freed)
         await self._session.commit()
+
+    async def confirm(self, game_id: int, user: User) -> None:
+        """Say yes to a friend who applied with this player. Their place stops being on hold.
+
+        To say no, leave with `cancel`; no late cancellation is recorded for it.
+        """
+        await self._open_game(game_id)
+        # Shared, like accepting a seat offer: cannot overlap with the invitation
+        # running out and the place being given away.
+        await self._games.lock_seats(game_id, exclusive=False)
+        row = (await self._participations.lock_for_users(game_id, [user.id])).get(user.id)
+        if row is None or not row.awaiting_confirmation:
+            raise NoInvitationError(game_id)
+        assert row.confirm_by is not None
+        if row.confirm_by <= datetime.now(UTC):
+            raise InvitationExpiredError(game_id)
+        row.confirm_by = None
+        await self._session.commit()
+
+    async def remove(self, game_id: int, participation_id: int, host: User) -> None:
+        """Host only: take a seated or waiting player out of the game.
+
+        They cannot apply to this game again. Their seat goes to the waitlist like any
+        other freed seat, and nothing is recorded against their attendance. Pending
+        requests are answered with `reject` instead.
+        """
+        game = await self._open_game(game_id)
+        await self._games.lock_seats(game_id, exclusive=True)
+        row = await self._participations.lock(participation_id)
+        if row is None or row.game_id != game_id or not row.is_active:
+            raise RequestNotFoundError(participation_id)
+        # Read under the lock: the game may have just been handed to someone else.
+        host_id = (await self._games.seat_state(game_id)).host_id
+        if host_id != host.id:
+            raise NotHostError(game_id)
+        if row.user_id == host_id or row.status == ParticipationStatus.PENDING:
+            raise CannotRemoveError(participation_id)
+        freed = await self._vacate(game_id, row)
+        row.status = ParticipationStatus.REJECTED
+        row.removed_at = datetime.now(UTC)
+        await self._notifications.enqueue(
+            [
+                Notification(
+                    user_id=row.user_id,
+                    kind=NotificationKind.REMOVED_BY_HOST,
+                    game_id=game.id,
+                    dedupe_key=f"removed-by-host:{row.id}",
+                )
+            ]
+        )
+        if freed:
+            await self._session.flush()
+            await self._handover.pass_on(game_id, freed)
+        await self._session.commit()
+
+    async def expire_invitations(self, now: datetime | None = None) -> int:
+        """Free the places of brought-along players who did not say yes in time.
+
+        Run by the worker. Each game in its own transaction under its exclusive seat
+        lock, like an ordinary cancellation. Returns how many places were freed.
+        """
+        now = now or datetime.now(UTC)
+        expired = 0
+        for game_id in await self._participations.game_ids_with_due_confirmations(now):
+            await self._games.lock_seats(game_id, exclusive=True)
+            freed = 0
+            for row in await self._participations.lock_due_confirmations(game_id, now):
+                inviter = row.invited_by_id
+                freed += await self._vacate(game_id, row)
+                if inviter is not None:
+                    await self._notify_companion_left(game_id, row, inviter, "EXPIRED")
+                expired += 1
+            if freed:
+                await self._session.flush()
+                await self._handover.pass_on(game_id, freed, now)
+            await self._session.commit()
+        return expired
 
     async def accept_offer(self, game_id: int, user: User) -> None:
         """Take the seat being held for the player. It is already counted as theirs."""
@@ -400,7 +522,7 @@ class ParticipationService:
                 kind=NotificationKind.ADDED_BY_FRIEND,
                 game_id=game.id,
                 dedupe_key=f"added-by-friend:{request_no}:{row.user_id}",
-                data=sender | {"status": row.status.value},
+                data=sender | {"status": row.status.value, "confirm_by": _iso(row.confirm_by)},
             )
             for row in rows
             if row.user_id != applicant.id
@@ -411,7 +533,12 @@ class ParticipationService:
                     user_id=game.host_id,
                     kind=NotificationKind.JOIN_REQUESTED,
                     game_id=game.id,
-                    dedupe_key=f"join-requested:{request_no}",
+                    # One per applicant, game and day: applying, cancelling and
+                    # applying again does not ring the host's phone each time.
+                    dedupe_key=(
+                        f"join-requested:{game.id}:{applicant.id}:"
+                        f"{datetime.now(UTC).date().isoformat()}"
+                    ),
                     data=sender | {"people": len(rows)},
                 )
             )
@@ -430,6 +557,50 @@ class ParticipationService:
                 dedupe_key=f"{kind.value.lower()}:{row.id}:{int(row.joined_at.timestamp())}",
             )
             for row in members
+        )
+
+    async def _vacate(self, game_id: int, row: Participation) -> int:
+        """Take the row out of the game. Returns the seats this frees (0 or 1).
+
+        The caller holds the game's exclusive seat lock and the row's lock, and passes
+        freed seats on with `SeatHandover` before committing.
+        """
+        freed = 0
+        if row.status == ParticipationStatus.JOINED:
+            freed = 1
+            # A game cannot be handed to someone who is no longer in it.
+            await self._transfers.cancel_pending_to(game_id, row.user_id, datetime.now(UTC))
+        elif row.status == ParticipationStatus.WAITLISTED:
+            offer = await self._offers.lock_open(row.id)
+            if offer is not None:
+                # Turning down a held seat: it moves on to the next in line.
+                offer.status = SeatOfferStatus.DECLINED
+                freed = 1
+        row.status = _CANCELLED
+        row.waitlist_no = None
+        row.confirm_by = None
+        return freed
+
+    async def _notify_companion_left(
+        self, game_id: int, row: Participation, inviter_id: int, reason: str
+    ) -> None:
+        """Tell whoever brought the player along that they will not be coming."""
+        player = await self._session.get(User, row.user_id)
+        assert player is not None
+        await self._notifications.enqueue(
+            [
+                Notification(
+                    user_id=inviter_id,
+                    kind=NotificationKind.COMPANION_DECLINED,
+                    game_id=game_id,
+                    dedupe_key=f"companion-declined:{row.id}:{int(row.joined_at.timestamp())}",
+                    data={
+                        "user_id": row.user_id,
+                        "nickname": player.nickname,
+                        "reason": reason,
+                    },
+                )
+            ]
         )
 
     async def _record_late_cancel(self, game: Game, row: Participation) -> None:
@@ -480,6 +651,8 @@ class ParticipationService:
             self._participations.add(row)
         row.group_id = group_id
         row.joined_at = datetime.now(UTC)
+        row.invited_by_id = None
+        row.confirm_by = None
         # Placeholder until the seat decision below, in the same transaction.
         row.status = ParticipationStatus.PENDING
         row.waitlist_no = None
@@ -498,6 +671,10 @@ class ParticipationService:
 
 
 _CANCELLED = ParticipationStatus.CANCELLED
+
+
+def _iso(moment: datetime | None) -> str | None:
+    return moment.isoformat() if moment else None
 
 
 def _ensure_not_closed(game: Game) -> None:

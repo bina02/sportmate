@@ -6,6 +6,7 @@ import { GameTabs } from "../components/game/GameTabs";
 import { HostRequests } from "../components/game/HostRequests";
 import { JoinSheet } from "../components/game/JoinSheet";
 import { MyStatus } from "../components/game/MyStatus";
+import { RemovePlayer } from "../components/game/RemovePlayer";
 import { HostTransferPanel } from "../components/HostTransferPanel";
 import { Loading, Screen } from "../components/layout/Screen";
 import { Avatar } from "../components/ui/Avatar";
@@ -45,7 +46,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
   const { user } = useAuth();
   const location = useLocation();
   const created = (location.state as { created?: boolean } | null)?.created;
-  const p = useParticipation(game.id);
+  const p = useParticipation(game.id, game.max_group_size - 1);
   const [joining, setJoining] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
 
@@ -53,7 +54,8 @@ function GameDetailView({ game }: { game: GameDetail }) {
   const isHost = user?.id === game.host.id;
   const open = (game.status === "OPEN" || game.status === "CONFIRMED") && new Date(game.starts_at) > new Date();
   const me = roster?.me ?? null;
-  const seated = me?.status === "JOINED" || isHost;
+  // A friend who was brought along is not in yet: no chat or check-in until they say yes.
+  const seated = (me?.status === "JOINED" && !me.confirm_by) || isHost;
   const inGame = new Set(roster?.joined.map((x) => x.user.id));
   const friends = p.friends.filter((f) => !inGame.has(f.id));
   const seats = seatSummary(game);
@@ -85,7 +87,8 @@ function GameDetailView({ game }: { game: GameDetail }) {
       {created && (
         <p className="alert success">
           試合を作成しました。
-          {game.current_count > 1 && `一緒に行く${game.current_count - 1}人も参加が確定しています。`}
+          {game.current_count > 1 &&
+            `一緒に行く${game.current_count - 1}人に参加確認の通知を送りました。30分以内に確認されると確定します。`}
         </p>
       )}
       {game.status === "CANCELLED" && game.cancel_reason && (
@@ -123,7 +126,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
         </a>
       )}
 
-      {me?.status === "JOINED" && game.status !== "CANCELLED" && <CheckInEntry game={game} />}
+      {me?.status === "JOINED" && !me.confirm_by && game.status !== "CANCELLED" && <CheckInEntry game={game} />}
       {me && user && !isHost && (
         <MyStatus
           me={me}
@@ -132,6 +135,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
           busy={p.busy}
           onLeave={() => p.leave()}
           onAccept={p.acceptOffer}
+          onConfirm={p.confirm}
         />
       )}
       {isHost && <p className="alert info">あなたはこの試合のホストです。</p>}
@@ -177,7 +181,12 @@ function GameDetailView({ game }: { game: GameDetail }) {
         </div>
         <div>
           <dt>参加方法</dt>
-          <dd>{JOIN_POLICY_LABELS[game.join_policy]}</dd>
+          <dd>
+            {JOIN_POLICY_LABELS[game.join_policy]}
+            <span className="muted">
+              {game.max_group_size > 1 ? `友達と一緒の申し込みは1組${game.max_group_size}人まで` : "1人ずつの申し込みのみ"}
+            </span>
+          </dd>
         </div>
         <div>
           <dt>会場予約</dt>
@@ -220,11 +229,17 @@ function GameDetailView({ game }: { game: GameDetail }) {
               {roster.joined.map((x) => (
                 <li key={x.id}>
                   {user ? (
-                    <Link to={`/users/${x.user.id}`} className="list-row">
-                      <Avatar person={x.user} />
-                      <span className="grow">{x.user.nickname}</span>
-                      {x.user.id === game.host.id && <span className="tag">ホスト</span>}
-                    </Link>
+                    <div className="member-row">
+                      <Link to={`/users/${x.user.id}`} className="list-row grow">
+                        <Avatar person={x.user} />
+                        <span className="grow">{x.user.nickname}</span>
+                        {x.user.id === game.host.id && <span className="tag">ホスト</span>}
+                        {x.confirm_by && <span className="tag gray">確認待ち</span>}
+                      </Link>
+                      {isHost && open && x.user.id !== game.host.id && (
+                        <RemovePlayer nickname={x.user.nickname} busy={p.busy} onRemove={() => p.remove(x.id)} />
+                      )}
+                    </div>
                   ) : (
                     <div className="list-row">
                       <Avatar person={x.user} />

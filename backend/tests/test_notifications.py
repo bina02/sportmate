@@ -82,25 +82,32 @@ async def test_notifications_are_private(client, signup, host):
 
 
 async def test_approval_game_tells_host_and_applicants(client, signup, host):
-    game = await create_game(client, host, capacity=3, join_policy="APPROVAL")
-    a, friend, b, c = [await signup(nickname=n) for n in ("あや", "とも", "ぶん", "ちか")]
+    game = await create_game(client, host, capacity=4, join_policy="APPROVAL")
+    a, friend, b, c, d = [
+        await signup(nickname=n) for n in ("あや", "とも", "ぶん", "ちか", "でん")
+    ]
     await befriend(a, friend)
 
     (request_a, _) = await joined_ok(client, game, a, [friend])
     (request_b,) = await joined_ok(client, game, b)
     (request_c,) = await joined_ok(client, game, c)
+    (request_d,) = await joined_ok(client, game, d)
     asked = [n for n in await inbox(client, host) if n["kind"] == "JOIN_REQUESTED"]
     assert [n["data"] for n in reversed(asked)] == [
         {"user_id": uid(a), "nickname": "あや", "people": 2},
         {"user_id": uid(b), "nickname": "ぶん", "people": 1},
         {"user_id": uid(c), "nickname": "ちか", "people": 1},
+        {"user_id": uid(d), "nickname": "でん", "people": 1},
     ]
     (added,) = await inbox(client, friend)
     assert added["kind"] == "ADDED_BY_FRIEND"
+    confirm_by = added["data"].pop("confirm_by")
+    assert confirm_by is not None  # the friend has to say yes
     assert added["data"] == {"user_id": uid(a), "nickname": "あや", "status": "PENDING"}
 
     await answer(client, game, host, request_b["id"], "reject")
     assert await kinds(client, b) == ["REQUEST_REJECTED"]
+    await answer(client, game, host, request_d["id"], "approve")
     # Approving the pair fills the game: the request still waiting is turned down.
     await answer(client, game, host, request_a["id"], "approve")
     assert await kinds(client, a) == ["GAME_CONFIRMED", "REQUEST_APPROVED"]

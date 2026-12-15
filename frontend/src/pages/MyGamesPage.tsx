@@ -68,7 +68,7 @@ function MyGameCard({ entry, past }: { entry: MyGame; past: boolean }) {
   const { game } = entry;
   const live = game.status === "OPEN" || game.status === "CONFIRMED";
   const tags = <GameTags game={game} extra={<StatusTag entry={entry} past={past} />} />;
-  if (past || !live || entry.status !== "JOINED") return <GameCard game={game} tags={tags} />;
+  if (past || !live || entry.status !== "JOINED" || entry.confirm_by) return <GameCard game={game} tags={tags} />;
   return (
     <GameCard game={game} tags={tags}>
       <div className="row">
@@ -93,6 +93,7 @@ function StatusTag({ entry, past }: { entry: MyGame; past: boolean }) {
   }
   if (entry.game.status === "CANCELLED") return null;
   if (entry.is_host) return <span className="tag">ホスト</span>;
+  if (entry.confirm_by) return <span className="tag warn">回答待ち</span>;
   switch (entry.status) {
     case "JOINED":
       return <span className="tag">確定</span>;
