@@ -33,7 +33,6 @@ export function LoginPage() {
       <form className="body centered auth" onSubmit={onSubmit}>
         <h1 className="brand">SportMate</h1>
         <p className="tagline">沖縄で一緒にプレーする仲間を探そう</p>
-        <SocialButtons returnTo={from} />
         <label className="field">
           メールアドレス
           <input
@@ -64,6 +63,7 @@ export function LoginPage() {
         <button className="btn" disabled={submitting}>
           {submitting ? "ログイン中…" : "ログイン"}
         </button>
+        <SocialButtons returnTo={from} />
         <p className="muted center">
           はじめての方は <Link to="/signup">新規登録</Link>
         </p>
