@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { participationErrorMessage } from "../api/errors";
 import { Link, Navigate, useLocation, useParams } from "react-router";
-import { GameTags, seatSummary } from "../components/GameCard";
+import { GameTags, SeatBar, seatSummary } from "../components/GameCard";
+import { SportCover } from "../components/ui/SportCover";
 import { GameTabs } from "../components/game/GameTabs";
 import { HostRequests } from "../components/game/HostRequests";
 import { JoinSheet } from "../components/game/JoinSheet";
@@ -10,7 +11,7 @@ import { RemovePlayer } from "../components/game/RemovePlayer";
 import { HostTransferPanel } from "../components/HostTransferPanel";
 import { Loading, Screen } from "../components/layout/Screen";
 import { Avatar } from "../components/ui/Avatar";
-import { Icon } from "../components/ui/Icon";
+import { Icon, type IconName } from "../components/ui/Icon";
 import { useAuth } from "../hooks/useAuth";
 import { useGameDetail } from "../hooks/useGameDetail";
 import { useParticipation } from "../hooks/useParticipation";
@@ -101,8 +102,23 @@ function GameDetailView({ game }: { game: GameDetail }) {
       )}
       {game.blocked_user_joined && <p className="alert error">ブロックしたユーザーが参加中です。</p>}
 
-      <GameTags game={game} />
-      <h2 className="page-title">{game.title}</h2>
+      <SportCover sport={game.sport} variant="hero">
+        <div className="hero-text">
+          <GameTags game={game} />
+          <h2 className="hero-title">{game.title}</h2>
+          <div className="hero-meta">
+            {formatGameTime(game.starts_at, game.ends_at)}・{game.place_name}
+          </div>
+        </div>
+      </SportCover>
+
+      <div className="card seat-card">
+        <div className="row between">
+          <span className="strong">{seats.count}</span>
+          {seats.left && <span className={seats.full ? "seats full" : "seats"}>{seats.left}</span>}
+        </div>
+        <SeatBar game={game} />
+      </div>
 
       <div className="row">
         <Avatar person={game.host} />
@@ -120,13 +136,6 @@ function GameDetailView({ game }: { game: GameDetail }) {
         </div>
       </div>
 
-      {mapUrl && (
-        <a className="map-link" href={mapUrl} target="_blank" rel="noreferrer">
-          <Icon name="pin" />
-          <span className="strong">{game.place_name}</span>
-          <span className="muted">地図アプリで開く</span>
-        </a>
-      )}
 
       {me?.status === "JOINED" && !me.confirm_by && game.status !== "CANCELLED" && <CheckInEntry game={game} />}
       {me && user && !isHost && (
@@ -143,34 +152,24 @@ function GameDetailView({ game }: { game: GameDetail }) {
       {isHost && <p className="alert info">あなたはこの試合のホストです。</p>}
       {!joining && p.error && <p className="alert error">{participationErrorMessage(p.error)}</p>}
 
+      <div className="card info-rows">
+        <InfoRow icon="calendar" title={formatGameTime(game.starts_at, game.ends_at)} />
+        <InfoRow
+          icon="pin"
+          title={game.venue?.name ?? game.place_name}
+          sub={[game.area, game.venue?.address].filter(Boolean).join("・") || undefined}
+          action={mapUrl ? <a href={mapUrl} target="_blank" rel="noreferrer" className="text-btn small">地図</a> : undefined}
+        />
+        <InfoRow icon="yen" title={game.fee_note ?? "参加費の記載なし"} />
+        <InfoRow icon="star" title={SKILL_LEVEL_LABELS[game.skill_level]} />
+        <InfoRow
+          icon="users"
+          title={JOIN_POLICY_LABELS[game.join_policy]}
+          sub={game.max_group_size > 1 ? `友達と一緒の申し込みは1組${game.max_group_size}人まで` : "1人ずつの申し込みのみ"}
+        />
+      </div>
+
       <dl className="card facts">
-        <div>
-          <dt>日時</dt>
-          <dd>{formatGameTime(game.starts_at, game.ends_at)}</dd>
-        </div>
-        <div>
-          <dt>場所</dt>
-          <dd>
-            {game.venue?.name ?? game.place_name}
-            {game.venue?.address && <span className="muted">{game.venue.address}</span>}
-            {game.venue?.booking_url && (
-              <a href={game.venue.booking_url} target="_blank" rel="noreferrer">
-                施設の予約ページ
-              </a>
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt>エリア</dt>
-          <dd>{game.area ?? "未設定"}</dd>
-        </div>
-        <div>
-          <dt>人数</dt>
-          <dd>
-            {seats.count}
-            {seats.left && <span className="muted">{seats.left}</span>}
-          </dd>
-        </div>
         {game.min_players && (
           <div>
             <dt>最少人数</dt>
@@ -178,31 +177,17 @@ function GameDetailView({ game }: { game: GameDetail }) {
           </div>
         )}
         <div>
-          <dt>レベル</dt>
-          <dd>{SKILL_LEVEL_LABELS[game.skill_level]}</dd>
-        </div>
-        <div>
-          <dt>参加方法</dt>
-          <dd>
-            {JOIN_POLICY_LABELS[game.join_policy]}
-            <span className="muted">
-              {game.max_group_size > 1 ? `友達と一緒の申し込みは1組${game.max_group_size}人まで` : "1人ずつの申し込みのみ"}
-            </span>
-          </dd>
-        </div>
-        <div>
           <dt>会場予約</dt>
           <dd>
             {BOOKING_STATUS_LABELS[game.booking_status]}
             {game.court_no && `・コート ${game.court_no}`}
+            {game.venue?.booking_url && (
+              <a href={game.venue.booking_url} target="_blank" rel="noreferrer">
+                施設の予約ページ
+              </a>
+            )}
           </dd>
         </div>
-        {game.fee_note && (
-          <div>
-            <dt>参加費</dt>
-            <dd>{game.fee_note}</dd>
-          </div>
-        )}
       </dl>
 
       {game.notes && (
@@ -288,6 +273,21 @@ function CheckInEntry({ game }: { game: GameDetail }) {
         <span className={open ? "btn2 small primary" : "btn2 small"}>{open ? "チェックイン" : "開く"}</span>
       </div>
     </Link>
+  );
+}
+
+function InfoRow({ icon, title, sub, action }: { icon: IconName; title: string; sub?: string; action?: ReactNode }) {
+  return (
+    <div className="info-row">
+      <span className="info-icon">
+        <Icon name={icon} size={18} />
+      </span>
+      <div className="grow">
+        <div className="strong">{title}</div>
+        {sub && <div className="muted small">{sub}</div>}
+      </div>
+      {action}
+    </div>
   );
 }
 

@@ -10,6 +10,7 @@ import { FriendsPage } from "./pages/FriendsPage";
 import { GameCreatePage } from "./pages/GameCreatePage";
 import { GameDetailPage } from "./pages/GameDetailPage";
 import { GameList } from "./pages/GameList";
+import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { MessagesPage } from "./pages/MessagesPage";
 import { MyGamesPage } from "./pages/MyGamesPage";
@@ -31,9 +32,10 @@ export function App() {
         <PhoneVerificationProvider>
         <Routes>
           <Route element={<AppShell />}>
-            {/* The four tabs */}
+            {/* The tabs; 試合を作る in the middle opens its own screen */}
             <Route element={<TabLayout />}>
-              <Route index element={<AppStartGate><GameList /></AppStartGate>} />
+              <Route index element={<AppStartGate><HomePage /></AppStartGate>} />
+              <Route path="search" element={<GameList />} />
               <Route path="my-games" element={signedIn(<MyGamesPage />)} />
               <Route path="messages" element={signedIn(<MessagesPage />)} />
               <Route path="profile" element={signedIn(<ProfilePage />)} />
