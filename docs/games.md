@@ -45,6 +45,12 @@ instead of `venue_id`:
 "location": { "lat": 26.316, "lng": 127.757, "note": "北谷公園 北側コート", "area": "北谷町" }
 ```
 
+The web app never asks the host for these numbers. The host searches for the place or
+taps a Google map (Maps JavaScript API with Places and Geocoding), and the pin fills in
+`lat`/`lng`, a suggested `note` (the place's name) and `area` (its municipality, when it
+is one of `GET /areas`). Coordinates outside Okinawa are refused on the map before the
+API's own range check.
+
 Friends who are already coming with the host go in `member_ids`. They are seated when
 the game is posted, without applying, and each gets an `ADDED_BY_FRIEND` notification
 with `data.by_host = true`. Each still has to say yes within 30 minutes, or the seat is
@@ -54,11 +60,22 @@ freed ([abuse.md](abuse.md)). `allow_companions: false` makes players apply one 
 "member_ids": [12, 31]
 ```
 
+`GET /sports` lists 29 sports plus `other`. Those with `featured: true` come first and are
+the buttons on the game form; the form's その他 button opens a search over the rest.
+For a sport outside the list, send `sport: "other"` (その他) with the host's own name for
+it. Lists and detail pages show that name, and `?sport=other` finds these games. `other` is
+not accepted as a profile sport.
+
+```json
+"sport": "other", "sport_name": "ピックルボール"
+```
+
 ## Rules checked on creation
 
 | Rule | Response |
 | --- | --- |
 | Exactly one of `venue_id` and `location` | 422 |
+| `sport_name` (1–30 characters) with `sport: "other"`, and only then | 422 |
 | Times carry a UTC offset; start is in the future and at most 90 days ahead | 422 |
 | End is after start; a game lasts at most 12 hours | 422 |
 | Capacity 2–100; `min_players` 2–capacity | 422 |

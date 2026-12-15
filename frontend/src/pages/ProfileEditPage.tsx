@@ -3,7 +3,7 @@ import { errorMessage } from "../api/errors";
 import { Screen } from "../components/layout/Screen";
 import { useAuth } from "../hooks/useAuth";
 import { useProfileEditor } from "../hooks/useProfileEditor";
-import { useReferenceData } from "../hooks/useReferenceData";
+import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
 import { SKILL_LEVEL_LABELS, STUDENT_TYPE_LABELS } from "../labels";
 import type { MyProfile, SkillLevel, StudentType } from "../types/api";
 
@@ -16,6 +16,10 @@ export function ProfileEditPage() {
 function ProfileForm({ user }: { user: MyProfile }) {
   const { sports, areas } = useReferenceData();
   const { draft, update, setSportLevel, save, saving } = useProfileEditor(user);
+  // The popular sports and the ones already chosen; the rest are added from a list.
+  const playable = sports.filter((s) => s.code !== OTHER_SPORT);
+  const shown = playable.filter((s) => s.featured || s.code in draft.sports);
+  const addable = playable.filter((s) => !shown.includes(s));
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -76,7 +80,7 @@ function ProfileForm({ user }: { user: MyProfile }) {
         <fieldset className="field">
           <legend>種目とレベル</legend>
           <div className="card sport-levels">
-            {sports.map((s) => (
+            {shown.map((s) => (
               <label key={s.code} className="row between">
                 <span className="sport-name">{s.name}</span>
                 <select
@@ -95,6 +99,21 @@ function ProfileForm({ user }: { user: MyProfile }) {
               </label>
             ))}
           </div>
+          {addable.length > 0 && (
+            <select
+              className="select"
+              aria-label="ほかの種目を追加"
+              value=""
+              onChange={(e) => e.target.value && setSportLevel(e.target.value, "BEGINNER")}
+            >
+              <option value="">+ ほかの種目を追加</option>
+              {addable.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          )}
         </fieldset>
 
         {saving.isError && (

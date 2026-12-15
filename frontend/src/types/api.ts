@@ -58,7 +58,14 @@ export type SignupInput = {
 
 export type ProfileUpdate = Partial<Pick<MyProfile, "nickname" | "avatar_url" | "bio" | "home_area" | "student_type">>;
 
-export type Sport = { code: string; name: string; default_capacity: number; min_players: number };
+export type Sport = {
+  code: string;
+  name: string;
+  default_capacity: number;
+  min_players: number;
+  /** Shown as a button on the game form; the rest are found by search. */
+  featured: boolean;
+};
 
 export type GameStatus = "OPEN" | "CONFIRMED" | "CANCELLED" | "FINISHED";
 export type JoinPolicy = "FREE" | "APPROVAL";
@@ -106,6 +113,8 @@ export type PinnedLocation = { lat: number; lng: number; note: string; area: str
 export type GameCreate = {
   title: string;
   sport: string;
+  /** Required with sport "other" (その他), the host's own name for it. */
+  sport_name?: string;
   venue_id?: number;
   location?: PinnedLocation;
   starts_at: string;

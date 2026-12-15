@@ -86,6 +86,22 @@ those screens are only shown close to the start. The script adds such a pair of 
 each time it runs; run it again later for a fresh pair. To start over,
 `docker compose down -v` removes the database.
 
+### Google Maps (optional)
+
+Posting a game at a park or a beach uses a Google map: search for the place or tap
+the map to drop a pin. Without a key the form still works, with the device's current
+position as the only way to pin a spot.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project
+   and attach a billing account (the monthly free usage covers local development).
+2. Enable **Maps JavaScript API**, **Places API (New)** and **Geocoding API**.
+3. Under *APIs & Services > Credentials*, create an API key. Restrict it to
+   *Websites* `http://localhost:5173/*` and `http://localhost:4173/*` (add your deployed
+   origin later) and to the three APIs above. The key ships in the browser bundle,
+   so these restrictions are what protect it.
+4. Create `frontend/.env.local` (git-ignored; see `frontend/.env.example`), set
+   `VITE_GOOGLE_MAPS_API_KEY`, and restart `npm run dev`.
+
 ### On a phone
 
 `npm run dev -- --host` also serves the app on your network. Open the `Network:` address

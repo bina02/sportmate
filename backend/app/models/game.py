@@ -59,6 +59,8 @@ class Game(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     host_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     sport_id: Mapped[int] = mapped_column(ForeignKey("sports.id"))
+    # The host's own name for the sport when sport is "other" (その他), e.g. ピックルボール.
+    sport_name: Mapped[str | None] = mapped_column(String(30))
     title: Mapped[str] = mapped_column(String(60))
     venue_id: Mapped[int | None] = mapped_column(ForeignKey("venues.id"), index=True)
     # Municipality used by the area filter. Copied from the venue, or chosen by the host

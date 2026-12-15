@@ -1,4 +1,4 @@
-from scripts.seed import DEFAULT_VENUES_CSV, load_venues, parse_venue_row, seed
+from scripts.seed import DEFAULT_VENUES_CSV, SPORTS, load_venues, parse_venue_row, seed
 
 
 def test_parse_strips_municipality_annotation():
@@ -30,8 +30,8 @@ def test_seed_file_has_41_unique_venues():
 
 
 async def test_seed_is_idempotent_and_searchable(client):
-    assert await seed() == (6, 41)
-    assert await seed() == (6, 41)
+    assert await seed() == (len(SPORTS), 41)
+    assert await seed() == (len(SPORTS), 41)
 
     response = await client.get("/api/v1/venues", params={"limit": 100})
     assert response.status_code == 200

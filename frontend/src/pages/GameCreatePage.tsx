@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { gameFormErrorMessage } from "../api/errors";
 import { Screen } from "../components/layout/Screen";
+import { GOOGLE_MAPS_API_KEY } from "../components/place/okinawa";
+import { SportPicker } from "../components/game/SportPicker";
+import { PlacePicker } from "../components/place/PlacePicker";
 import { Avatar } from "../components/ui/Avatar";
 import { useGameForm } from "../hooks/useGameForm";
-import { useReferenceData } from "../hooks/useReferenceData";
+import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
 import { BOOKING_STATUS_LABELS, SKILL_LEVEL_LABELS } from "../labels";
 import { todayInOkinawa } from "../time";
 import type { BookingStatus, SkillLevel } from "../types/api";
@@ -101,21 +104,16 @@ export function GameCreatePage() {
       <form className="stack create-form" onSubmit={next}>
         <fieldset className="field">
           <legend>種目</legend>
-          <div className="row wrap">
-            {sports.map((s) => (
-              <button
-                type="button"
-                key={s.code}
-                className="chip"
-                aria-pressed={draft.sport === s.code}
-                onClick={() => form.setSport(s.code)}
-              >
-                {s.name}
-              </button>
-            ))}
-          </div>
-          {/* Keeps the browser's required check on the sport. */}
-          <input className="visually-hidden" tabIndex={-1} aria-hidden="true" required value={draft.sport} onChange={() => {}} />
+          <SportPicker sports={sports} value={draft.sport} customName={draft.sportName} onSelect={form.setSport} />
+          {/* Keeps the browser's required check on the sport (and its name for その他). */}
+          <input
+            className="visually-hidden"
+            tabIndex={-1}
+            aria-hidden="true"
+            required
+            value={draft.sport === OTHER_SPORT ? draft.sportName : draft.sport}
+            onChange={() => {}}
+          />
         </fieldset>
 
         <label className="field">
@@ -180,6 +178,15 @@ export function GameCreatePage() {
             </select>
           ) : (
             <div className="stack">
+              <PlacePicker
+                value={draft.pin.lat ? { lat: Number(draft.pin.lat), lng: Number(draft.pin.lng) } : null}
+                areas={areas}
+                onPick={form.pickPlace}
+                onUseCurrentPosition={form.pinCurrentPosition}
+                locating={form.locating}
+              />
+              {/* Keeps the browser's required check on the pin. */}
+              <input className="visually-hidden" tabIndex={-1} aria-hidden="true" required value={draft.pin.lat} onChange={() => {}} />
               <input
                 className="input"
                 aria-label="場所の説明"
@@ -201,36 +208,9 @@ export function GameCreatePage() {
                   <option key={a}>{a}</option>
                 ))}
               </select>
-              <div className="fields-row">
-                <input
-                  className="input"
-                  aria-label="緯度"
-                  required
-                  type="number"
-                  step="0.000001"
-                  min={24}
-                  max={28}
-                  placeholder="緯度 26.316"
-                  value={draft.pin.lat}
-                  onChange={(e) => update({ pin: { ...draft.pin, lat: e.target.value } })}
-                />
-                <input
-                  className="input"
-                  aria-label="経度"
-                  required
-                  type="number"
-                  step="0.000001"
-                  min={122.9}
-                  max={131.4}
-                  placeholder="経度 127.757"
-                  value={draft.pin.lng}
-                  onChange={(e) => update({ pin: { ...draft.pin, lng: e.target.value } })}
-                />
-              </div>
-              <button type="button" className="btn2" disabled={form.locating} onClick={form.pinCurrentPosition}>
-                {form.locating ? "現在地を取得中…" : "現在地を入力"}
-              </button>
-              <span className="hint">会場にいるときは現在地を入力できます。地図アプリで長押しした場所の緯度・経度も使えます。</span>
+              {GOOGLE_MAPS_API_KEY && (
+                <span className="hint">場所の説明とエリアは、地図で選んだ場所から自動で入ります。必要なら書き換えてください。</span>
+              )}
             </div>
           )}
         </fieldset>
