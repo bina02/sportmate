@@ -93,3 +93,29 @@ def decode_access_token(token: str) -> int:
         return int(payload["sub"])
     except (TypeError, ValueError) as exc:
         raise InvalidTokenError("bad subject") from exc
+
+
+def create_purpose_token(purpose: str, claims: dict, lifetime: timedelta) -> str:
+    """A short-lived signed token for one step of a multi-request flow (e.g. social login).
+
+    `type` is set to the purpose, so a token made for one step is refused by another.
+    """
+    settings = get_settings()
+    payload = claims | {"type": purpose, "exp": datetime.now(UTC) + lifetime}
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def decode_purpose_token(token: str, purpose: str) -> dict:
+    settings = get_settings()
+    try:
+        payload = jwt.decode(
+            token,
+            settings.jwt_secret,
+            algorithms=[settings.jwt_algorithm],
+            options={"require": ["exp", "type"]},
+        )
+    except jwt.PyJWTError as exc:
+        raise InvalidTokenError(str(exc)) from exc
+    if payload.get("type") != purpose:
+        raise InvalidTokenError(f"not a {purpose} token")
+    return payload

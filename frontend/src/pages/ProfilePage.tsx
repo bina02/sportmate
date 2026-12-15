@@ -6,7 +6,7 @@ import { Avatar } from "../components/ui/Avatar";
 import { useAuth } from "../hooks/useAuth";
 import { useUserProfile } from "../hooks/useFriends";
 import { useReferenceData } from "../hooks/useReferenceData";
-import { SKILL_LEVEL_LABELS, STUDENT_TYPE_LABELS } from "../labels";
+import { SKILL_LEVEL_LABELS, AGE_GROUP_LABELS } from "../labels";
 
 /** The signed-in player's own profile, as others see it, with the way to edit it. */
 export function ProfilePage() {
@@ -37,8 +37,8 @@ export function ProfilePage() {
         <div>
           <div className="row">
             <span className="profile-name">{user.nickname}</span>
-            {isMinorStudent(user.student_type) && (
-              <span className="tag gray">{STUDENT_TYPE_LABELS[user.student_type]}</span>
+            {isMinorStudent(user.age_group) && (
+              <span className="tag gray">{AGE_GROUP_LABELS[user.age_group]}</span>
             )}
           </div>
           <div className="muted">{user.home_area ?? "エリア未設定"}</div>

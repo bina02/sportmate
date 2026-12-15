@@ -8,7 +8,7 @@ import { Sheet } from "../components/ui/Sheet";
 import { useAuth } from "../hooks/useAuth";
 import { useUserProfile } from "../hooks/useFriends";
 import { useReferenceData } from "../hooks/useReferenceData";
-import { SKILL_LEVEL_LABELS, STUDENT_TYPE_LABELS } from "../labels";
+import { SKILL_LEVEL_LABELS, AGE_GROUP_LABELS } from "../labels";
 
 /** Another player's profile, with the friend and block actions. */
 export function UserPage() {
@@ -104,8 +104,8 @@ export function UserPage() {
         <div>
           <div className="row">
             <span className="profile-name">{profile.nickname}</span>
-            {isMinorStudent(profile.student_type) && (
-              <span className="tag gray">{STUDENT_TYPE_LABELS[profile.student_type]}</span>
+            {isMinorStudent(profile.age_group) && (
+              <span className="tag gray">{AGE_GROUP_LABELS[profile.age_group]}</span>
             )}
             {profile.friendship === "FRIENDS" && <span className="tag">フレンド</span>}
           </div>

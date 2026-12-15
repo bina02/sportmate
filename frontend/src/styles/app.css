@@ -568,3 +568,26 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
 /* Six popular sports and その他 fit in two rows on a phone. */
 .sport-chips { gap: 6px; }
 .sport-chips .chip { padding: 0 10px; font-size: 13px; }
+
+/* Sign in with LINE / Google. Colors follow each brand's button guidelines. */
+.social { gap: 10px; }
+.social-btn { position: relative; }
+.social-btn.line { background: #06c755; }
+.social-btn.line:hover { background: #05b34c; }
+.social-btn.google { background: #fff; color: #1f1f1f; border: 1px solid #747775; }
+.social-btn.google:hover { background: #f8f9fa; }
+.social-btn:disabled { opacity: 0.6; }
+.social-btn.line:disabled { background: #06c755; }
+.social-btn.google:disabled { background: #fff; }
+.social-mark {
+  position: absolute;
+  left: 16px;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+.social-btn.google .social-mark { font-size: 18px; color: #4285f4; }
+.divider { display: flex; align-items: center; gap: 10px; color: var(--color-muted); font-size: 13px; margin: 6px 0 2px; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--color-line); }
+.static-value { margin: 0; display: flex; flex-direction: column; gap: 2px; color: var(--color-text); font-size: 16px; }
+.static-value .hint { font-size: 12px; color: var(--color-muted); }

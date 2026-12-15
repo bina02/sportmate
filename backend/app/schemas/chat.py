@@ -4,7 +4,8 @@ from typing import Annotated, Self
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.domain.chat import MAX_MESSAGE_LENGTH
-from app.domain.enums import ConversationType, StudentType
+from app.domain.enums import AgeGroup, ConversationType
+from app.domain.school import age_group
 from app.schemas.participation import Member
 from app.services.chat_service import ConversationView, MessageView
 
@@ -50,7 +51,7 @@ class MessageRead(BaseModel):
 
 class DmPartner(Member):
     # Shown at the top of the conversation when the other person is a school student.
-    student_type: StudentType
+    age_group: AgeGroup
 
 
 class LastMessage(BaseModel):
@@ -85,7 +86,7 @@ class ConversationRead(BaseModel):
                 id=other.id,
                 nickname=other.nickname,
                 avatar_url=other.avatar_url,
-                student_type=other.student_type,
+                age_group=age_group(other.birth_date),
             ),
             game_id=view.conversation.game_id,
             last_message=None

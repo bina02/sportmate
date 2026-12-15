@@ -6,8 +6,15 @@
 | --- | --- | --- | --- |
 | POST | `/api/v1/auth/signup` | – | Create an account; returns a token so the user is signed in right away |
 | POST | `/api/v1/auth/login` | – | Email + password → access token |
+| GET | `/api/v1/auth/oauth/providers` | – | LINE/Google providers configured on this server |
+| POST | `/api/v1/auth/oauth/{provider}/start` | – | Authorize URL + signed flow token (`purpose`: `login` or `link`) |
+| POST | `/api/v1/auth/oauth/{provider}/callback` | – | Code from the provider → signed in, or a sign-up token for a new account |
+| POST | `/api/v1/auth/oauth/signup` | – | Sign-up token + nickname, birth date, area → new account, signed in |
+| GET | `/api/v1/auth/identities` | Bearer | Password set? Which LINE/Google accounts are linked |
+| POST | `/api/v1/auth/oauth/{provider}/link` | Bearer | Link a LINE/Google account to the signed-in user |
+| DELETE | `/api/v1/auth/identities/{provider}` | Bearer | Unlink (refused if it is the only way to log in) |
 | GET | `/api/v1/users/me` | Bearer | Own profile, including email and birth date |
-| PATCH | `/api/v1/users/me` | Bearer | Partial update of nickname, bio, avatar, home area, student type |
+| PATCH | `/api/v1/users/me` | Bearer | Partial update of nickname, bio, avatar, home area |
 | PUT | `/api/v1/users/me/sports` | Bearer | Replace the list of sports and skill levels |
 | GET | `/api/v1/users/{id}` | Bearer | Another player's public profile (no email, no birth date) |
 | GET | `/api/v1/sports` | – | Sport master, for pickers |
@@ -42,13 +49,118 @@ change; `null` clears an optional field). Sports are a `PUT` of the whole list, 
 matches the screen (a picker of all sports) and avoids one endpoint per add/remove.
 Existing rows are updated in place, not deleted and reinserted.
 
+**Age group is derived, never entered or stored.** `age_group` (中学生 / 高校生 / 成人)
+is computed from the birth date on every read, by the Japanese school year: children
+born April 2 – April 1 share a grade, and the year starts on April 1. Age 12–14 on that
+April 1 is junior high, 15–17 high school, older is adult (Japan's age of majority is
+18, and a high-school senior who turns 18 stays 高校生 until March). Nothing needs
+updating each year: the badge moves up on April 1 by itself. Asking users to pick
+"junior high / high school" duplicated the birth date and could go stale or be wrong
+on purpose. See `app/domain/school.py`.
+
 **Home area is a fixed list.** Matching compares a player's area with `venues.area`,
 so free text ("那覇", "那覇市", "Naha") would break it. The list lives in
 `app/domain/areas.py` and is served by `/areas` so the web app does not duplicate it.
 
-**Public vs. private profile.** Other players see nickname, area, student type and
+**Public vs. private profile.** Other players see nickname, area, age group and
 sports. Email and birth date are only in `/users/me`. Profiles are visible to signed-in
 users only. Sign-up is limited to ages 13 and up.
+
+## Sign up and log in with LINE or Google
+
+Instagram is not offered: Meta shut down the Instagram Basic Display API in December
+2024, and Instagram Login now works only for business and creator accounts.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser (web app)
+    participant A as API
+    participant P as LINE / Google
+    B->>A: POST /oauth/line/start
+    A-->>B: authorize_url, flow_token (state, nonce, PKCE verifier; signed, 10 min)
+    Note over B: flow_token → sessionStorage
+    B->>P: authorize_url (state, nonce, code_challenge)
+    P-->>B: /auth/callback/line?code&state
+    B->>A: POST /oauth/line/callback {code, state, flow_token}
+    A->>P: token endpoint (code, verifier, client secret)
+    P-->>A: ID token
+    A-->>B: signed_in + access token, or signup_required + signup_token (30 min)
+    B->>A: POST /oauth/signup {signup_token, nickname, birth_date, …}
+```
+
+**Authorization code flow with PKCE, exchanged by the API.** The client secret stays
+on the server. PKCE (S256) means a stolen `code` is useless without the verifier.
+
+**No server-side state for the flow.** `state`, `nonce` and the PKCE verifier travel
+in a short-lived JWT signed with the app secret, which the web app keeps in
+`sessionStorage` (this tab only). The callback must send a `state` equal to the one in
+that token, so a callback link planted by an attacker (login CSRF) fails in the
+victim's browser. Any API instance can finish the flow, with no Redis entry or sticky
+session. The flow token's `type`, provider and purpose are checked, so a token for
+"log in with Google" cannot finish "link LINE".
+
+**ID token checks.** Issuer, audience (our client id), expiry and the `nonce` from the
+flow token are always checked. LINE web-login tokens are HS256 with the channel secret
+and their signature is verified. Google's token arrives directly from its token
+endpoint over TLS, which OpenID Connect Core 3.1.3.7 allows in place of the RS256
+signature check (no JWKS fetch needed).
+
+**Accounts are matched by the provider's `sub`, never by email.** A table
+`user_identities (provider, subject)` with two unique constraints: one external account
+belongs to one user, and a user links at most one account per provider. Emails change
+and can be reused; `sub` does not.
+
+**Same email as an existing account: no automatic merge.** Email sign-up does not
+verify addresses, so an existing account with `taro@gmail.com` may have been made by
+someone else, waiting for the real owner to sign in with Google and be merged in
+(pre-account takeover). The callback answers 409 `email_in_use` and the app asks the
+user to log in with the password and link Google under Profile → ログイン方法, which
+proves control of both.
+
+**New users fill in a short profile.** The provider proves identity but not age, so a
+new LINE/Google user gets a 30-minute sign-up token and a form for nickname (prefilled
+with the provider's name), birth date (13+ check) and area. Then, as with
+email sign-up, the profile screen prompts for sports. The provider's picture becomes
+the avatar.
+
+**Which email the account gets.** Google's email is used when `email_verified` is
+true. LINE does not say whether an email was verified (and sharing one needs a
+separate permission review), so the app does not ask LINE for it and a LINE account is
+created without an email (the column is nullable; PostgreSQL treats NULLs as distinct under the
+unique constraint). Accounts made this way have no password and cannot log in by
+password; unlinking the last login method is refused.
+
+**Configuration.** A provider is offered only when both its id and secret are set
+(`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `LINE_CHANNEL_ID`/`LINE_CHANNEL_SECRET`).
+Providers send the browser to `{WEB_BASE_URL}/auth/callback/{provider}`, which must be
+registered in each console.
+
+### Console setup
+
+Callback URLs (register both the local and the deployed one):
+
+- `http://localhost:5173/auth/callback/google`, `https://<web host>/auth/callback/google`
+- `http://localhost:5173/auth/callback/line`, `https://<web host>/auth/callback/line`
+
+**Google** (Google Cloud console → APIs & Services): configure the OAuth consent
+screen (External, scopes `openid`, `email`, `profile` only, which need no review), add
+test users while it is in Testing, then Credentials → Create OAuth client ID → Web
+application with the redirect URIs above. Google may refuse a redirect host it treats
+as a shared domain; a custom domain avoids that.
+
+**LINE** (LINE Developers console): create a provider, then a LINE Login channel
+(app type: Web app). Put the callback URLs in the LINE Login tab, one per line. The
+Channel ID and Channel secret are on Basic settings. Switch the channel from
+Developing to Published before people other than its admins/testers can sign in.
+
+**Secrets** go in `.env` locally and in SSM on the server, never in the repo or chat:
+
+```bash
+aws ssm put-parameter --region ap-southeast-2 --type SecureString \
+  --name /sportmate/prod/GOOGLE_CLIENT_SECRET --value '…'
+# likewise GOOGLE_CLIENT_ID, LINE_CHANNEL_ID, LINE_CHANNEL_SECRET (SecureString)
+# and WEB_BASE_URL=https://<web host> (String); then redeploy.
+```
 
 ## Web app
 
@@ -57,6 +169,10 @@ client adds it as `Authorization: Bearer …`. Any 401 on an authenticated reque
 the user out. `RequireAuth` sends signed-out visitors to the login page and back to
 where they were afterwards.
 
+The website lets visitors browse games without an account. The app installed on the
+home screen (standalone display mode) opens on the login screen instead, the way a
+native app would.
+
 Trade-off: a script injected into the page (XSS) could read `localStorage`.
 
 ## Next steps
@@ -64,4 +180,8 @@ Trade-off: a script injected into the page (XSS) could read `localStorage`.
 - Refresh tokens in an httpOnly, SameSite cookie with a short-lived in-memory access
   token, and server-side revocation (logout everywhere).
 - Rate limiting on `/auth/login` (Redis counter per IP and email).
-- Email verification and password reset.
+- Email verification and password reset. With verified emails, a matching email
+  could be linked automatically after the user confirms.
+- Setting a password on an account made with LINE/Google.
+- Sign in with Apple when the app ships to the App Store (required there when other
+  social logins are offered).

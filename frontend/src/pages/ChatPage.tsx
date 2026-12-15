@@ -7,7 +7,7 @@ import { Avatar } from "../components/ui/Avatar";
 import { Icon } from "../components/ui/Icon";
 import { useAuth } from "../hooks/useAuth";
 import { useChat } from "../hooks/useChat";
-import { STUDENT_TYPE_LABELS } from "../labels";
+import { AGE_GROUP_LABELS } from "../labels";
 import { formatTime } from "../time";
 import type { Message } from "../types/api";
 
@@ -82,9 +82,9 @@ export function ChatPage() {
 
   return (
     <Screen title={title} back below={tabs} footer={footer} bodyClassName="soft chat-body">
-      {other && isMinorStudent(other.student_type) && (
+      {other && isMinorStudent(other.age_group) && (
         <p className="alert info small">
-          {other.nickname}さんは{STUDENT_TYPE_LABELS[other.student_type]}
+          {other.nickname}さんは{AGE_GROUP_LABELS[other.age_group]}
           です。DMは友達同士でのみ送れます。困ったことがあれば、プロフィールからブロックできます。
         </p>
       )}

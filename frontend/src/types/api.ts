@@ -16,7 +16,8 @@ export type Venue = {
 };
 
 export type SkillLevel = "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
-export type StudentType = "NONE" | "JUNIOR_HIGH" | "HIGH_SCHOOL" | "UNIVERSITY";
+/** From the birth date by Japanese school year; the server recomputes it every April. */
+export type AgeGroup = "JUNIOR_HIGH" | "HIGH_SCHOOL" | "ADULT";
 
 export type UserSport = { sport: string; skill_level: SkillLevel };
 
@@ -26,7 +27,7 @@ export type PublicProfile = {
   avatar_url: string | null;
   bio: string | null;
   home_area: string | null;
-  student_type: StudentType;
+  age_group: AgeGroup;
   sports: UserSport[];
 };
 
@@ -38,7 +39,8 @@ export type UserProfile = PublicProfile & {
   attendance: { attended: number; no_show: number; late_cancel: number; attendance_rate: number | null };
 };
 
-export type MyProfile = PublicProfile & { email: string; birth_date: string };
+/** `email` is null for a LINE account that did not share one. */
+export type MyProfile = PublicProfile & { email: string | null; birth_date: string };
 
 export type TokenResponse = {
   access_token: string;
@@ -52,11 +54,23 @@ export type SignupInput = {
   password: string;
   nickname: string;
   birth_date: string;
-  student_type?: StudentType;
   home_area?: string | null;
 };
 
-export type ProfileUpdate = Partial<Pick<MyProfile, "nickname" | "avatar_url" | "bio" | "home_area" | "student_type">>;
+export type AuthProviderName = "google" | "line";
+
+export type OAuthResult =
+  | { result: "signed_in"; session: TokenResponse }
+  | { result: "signup_required"; signup_token: string; email: string | null; nickname: string | null };
+
+export type SocialSignupInput = Omit<SignupInput, "email" | "password"> & { signup_token: string };
+
+export type LoginMethods = {
+  has_password: boolean;
+  identities: { provider: AuthProviderName; email: string | null; linked_at: string }[];
+};
+
+export type ProfileUpdate = Partial<Pick<MyProfile, "nickname" | "avatar_url" | "bio" | "home_area">>;
 
 export type Sport = {
   code: string;
@@ -175,7 +189,7 @@ export type Conversation = {
   type: "DM" | "GAME";
   /** The other person's nickname, or the game's title */
   title: string;
-  other: (Member & { student_type: StudentType }) | null;
+  other: (Member & { age_group: AgeGroup }) | null;
   game_id: number | null;
   last_message: { id: number; sender_id: number; body: string; created_at: string } | null;
   unread_count: number;

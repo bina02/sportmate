@@ -16,7 +16,7 @@ async def test_signup_returns_token_and_profile(client, signup):
     user = data["user"]
     assert user["email"] == email  # stored lowercased
     assert user["home_area"] == "那覇市"
-    assert user["student_type"] == "NONE"
+    assert user["age_group"] == "ADULT"
     assert user["sports"] == []
     assert "password" not in user and "password_hash" not in user
 
@@ -52,7 +52,6 @@ async def test_signup_validates_input(client):
         {"password": "short"},
         {"nickname": ""},
         {"home_area": "東京都"},
-        {"student_type": "ELEMENTARY"},
     ]
     for override in cases:
         response = await client.post("/api/v1/auth/signup", json=base | override)
