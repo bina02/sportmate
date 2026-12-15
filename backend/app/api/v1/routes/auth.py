@@ -1,33 +1,18 @@
 from fastapi import APIRouter, HTTPException, status
 
 from app.api.deps import AuthServiceDep
-from app.schemas.auth import LoginRequest, SignupRequest, TokenResponse
+from app.schemas.auth import LoginRequest, TokenResponse
 from app.schemas.user import MyProfile
-from app.services.auth_service import (
-    MIN_AGE,
-    AgeRequirementError,
-    EmailAlreadyRegisteredError,
-    InvalidCredentialsError,
-)
+from app.services.auth_service import InvalidCredentialsError
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-
-@router.post("/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-async def signup(body: SignupRequest, service: AuthServiceDep) -> TokenResponse:
-    """Create an account and sign in right away."""
-    try:
-        user = await service.signup(body)
-    except EmailAlreadyRegisteredError:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Email is already registered") from None
-    except AgeRequirementError:
-        raise HTTPException(422, f"You must be at least {MIN_AGE} to sign up") from None
-    token, expires_in = service.issue_token(user)
-    return TokenResponse(access_token=token, expires_in=expires_in, user=MyProfile.from_user(user))
+# There is no email sign-up: new accounts are made with LINE or Google (oauth.py).
 
 
 @router.post("/login", response_model=TokenResponse)
 async def login(body: LoginRequest, service: AuthServiceDep) -> TokenResponse:
+    """Email + password, for accounts made before sign-up became LINE/Google only."""
     try:
         user = await service.authenticate(body.email, body.password)
     except InvalidCredentialsError:

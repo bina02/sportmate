@@ -79,7 +79,8 @@ games, chats and notifications:
 docker compose exec api python -m scripts.demo_data
 ```
 
-Sign in as `demo@sportmate.dev` with the password `sportmate-demo`. Eight more accounts
+Sign in as `demo@sportmate.dev` with the password `sportmate-demo` (if LINE/Google
+keys are set, open 「メールアドレスでログイン」 under the buttons first). Eight more accounts
 (`kenta@`, `yui@`, `hiro@`, `sakura@`, `daichi@`, `mio@`, `taro@`, `rin@sportmate.dev`)
 use the same password, so a second browser window can play the other side.
 

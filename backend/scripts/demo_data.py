@@ -15,15 +15,18 @@ Local use only: never run this against a shared or production database.
 
 import asyncio
 from dataclasses import dataclass
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from httpx import ASGITransport, AsyncClient
 
 from app.core.config import get_settings
-from app.core.database import engine
+from app.core.database import SessionLocal, engine
 from app.main import app
+from app.repositories.user_repository import UserRepository
+from app.schemas.auth import PasswordAccountData
+from app.services.auth_service import AuthService
 from scripts.seed import seed
 
 PASSWORD = "sportmate-demo"
@@ -143,21 +146,22 @@ class Demo:
         return True
 
     async def create_accounts(self) -> None:
+        # The API only signs up new users through LINE/Google, so the demo accounts are
+        # email + password accounts made directly, then used through the API like any other.
         for i, p in enumerate(PERSONAS):
-            body = await self.call(
-                None,
-                "POST",
-                "/auth/signup",
-                json={
-                    "email": p.email,
-                    "password": PASSWORD,
-                    "nickname": p.nickname,
-                    "birth_date": f"{1996 + i % 6}-0{1 + i % 9}-15",
-                    "home_area": p.home_area,
-                },
-            )
-            self.tokens[p.key] = body["access_token"]
-            self.ids[p.key] = body["user"]["id"]
+            async with SessionLocal() as session:
+                service = AuthService(session, UserRepository(session))
+                user = await service.create_password_account(
+                    PasswordAccountData(
+                        email=p.email,
+                        password=PASSWORD,
+                        nickname=p.nickname,
+                        birth_date=date(1996 + i % 6, 1 + i % 9, 15),
+                        home_area=p.home_area,
+                    )
+                )
+                self.tokens[p.key], _ = service.issue_token(user)
+                self.ids[p.key] = user.id
             if p.bio:
                 await self.call(p.key, "PATCH", "/users/me", json={"bio": p.bio})
             await self.call(

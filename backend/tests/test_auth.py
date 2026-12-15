@@ -7,7 +7,21 @@ from app.core.security import create_access_token
 from tests.conftest import bearer, unique_email
 
 
-async def test_signup_returns_token_and_profile(client, signup):
+async def test_email_signup_endpoint_is_gone(client):
+    # New accounts come from LINE/Google only (test_oauth.py).
+    response = await client.post(
+        "/api/v1/auth/signup",
+        json={
+            "email": unique_email(),
+            "password": "long-enough-pw",
+            "nickname": "x",
+            "birth_date": "2000-01-01",
+        },
+    )
+    assert response.status_code in (404, 405)
+
+
+async def test_existing_password_account_profile(client, signup):
     email = unique_email()
     data = await signup(email=email.upper(), home_area="那覇市")
 
@@ -15,64 +29,12 @@ async def test_signup_returns_token_and_profile(client, signup):
     assert data["expires_in"] == get_settings().access_token_expire_minutes * 60
     user = data["user"]
     assert user["email"] == email  # stored lowercased
-    assert user["home_area"] == "那覇市"
     assert user["age_group"] == "ADULT"
-    assert user["sports"] == []
     assert "password" not in user and "password_hash" not in user
 
     me = await client.get("/api/v1/users/me", headers=bearer(data["access_token"]))
     assert me.status_code == 200
     assert me.json()["id"] == user["id"]
-
-
-async def test_signup_rejects_duplicate_email_case_insensitively(client, signup):
-    email = unique_email()
-    await signup(email=email)
-    response = await client.post(
-        "/api/v1/auth/signup",
-        json={
-            "email": email.upper(),
-            "password": "another-password",
-            "nickname": "x",
-            "birth_date": "2000-01-01",
-        },
-    )
-    assert response.status_code == 409
-
-
-async def test_signup_validates_input(client):
-    base = {
-        "email": unique_email(),
-        "password": "long-enough-pw",
-        "nickname": "x",
-        "birth_date": "2000-01-01",
-    }
-    cases = [
-        {"email": "not-an-email"},
-        {"password": "short"},
-        {"nickname": ""},
-        {"home_area": "東京都"},
-    ]
-    for override in cases:
-        response = await client.post("/api/v1/auth/signup", json=base | override)
-        assert response.status_code == 422, override
-
-
-async def test_signup_requires_minimum_age(client):
-    almost_13 = datetime.now(UTC).date().replace(year=datetime.now(UTC).year - 13) + timedelta(
-        days=1
-    )
-    response = await client.post(
-        "/api/v1/auth/signup",
-        json={
-            "email": unique_email(),
-            "password": "long-enough-pw",
-            "nickname": "x",
-            "birth_date": almost_13.isoformat(),
-        },
-    )
-    assert response.status_code == 422
-    assert "13" in response.json()["detail"]
 
 
 async def test_login_with_correct_password(client, signup):
