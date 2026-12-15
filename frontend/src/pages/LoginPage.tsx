@@ -38,7 +38,6 @@ export function LoginPage() {
             退会しました。ご利用ありがとうございました。
           </p>
         )}
-        <SocialButtons returnTo={from} />
         <label className="field">
           メールアドレス
           <input
@@ -69,6 +68,7 @@ export function LoginPage() {
         <button className="btn" disabled={submitting}>
           {submitting ? "ログイン中…" : "ログイン"}
         </button>
+        <SocialButtons returnTo={from} />
         <p className="muted center">
           はじめての方は <Link to="/signup">新規登録</Link>
         </p>
