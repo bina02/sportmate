@@ -1,3 +1,4 @@
+import { AppLogo } from "../components/ui/AppLogo";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import { Screen } from "../components/layout/Screen";
@@ -78,7 +79,7 @@ export function PracticePage() {
 
   const title = (
     <span className="row">
-      <span className="coach-mark">S</span>
+      <AppLogo size={28} />
       <span className="practice-title">
         <span className="ellipsis">はじめての練習試合</span>
         <small className="muted">参加者 2人</small>
@@ -132,7 +133,7 @@ export function PracticePage() {
             <li key={i} className={line.from === "me" ? "mine" : undefined}>
               <div className="bubble-row">
                 {line.from === "coach" &&
-                  (lines[i + 1]?.from !== "coach" ? <span className="coach-mark">S</span> : <span className="avatar-gap" />)}
+                  (lines[i + 1]?.from !== "coach" ? <AppLogo size={28} /> : <span className="avatar-gap" />)}
                 <p className="bubble pre">{line.text}</p>
               </div>
             </li>
@@ -141,7 +142,7 @@ export function PracticePage() {
         {typing && (
           <li>
             <div className="bubble-row">
-              <span className="coach-mark">S</span>
+              <AppLogo size={28} />
               <p className="bubble typing" aria-label="入力中">
                 <i />
                 <i />

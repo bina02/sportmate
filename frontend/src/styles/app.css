@@ -864,11 +864,11 @@ label.btn2 { cursor: pointer; }
 }
 .login-bottom { position: relative; z-index: 2; padding: 0 24px calc(env(safe-area-inset-bottom) + 44px); display: flex; flex-direction: column; gap: 10px; }
 .login-logo { display: flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 900; letter-spacing: -0.02em; }
-.login-logo span { width: 40px; height: 40px; border-radius: 12px; background: var(--color-primary); display: flex; align-items: center; justify-content: center; font-size: 22px; }
 .login-tagline { font-size: 30px; font-weight: 900; line-height: 1.3; margin-top: 6px; letter-spacing: -0.02em; }
 .login-sub { font-size: 14px; opacity: 0.75; margin-bottom: 12px; }
-.login-bottom .social-btn { height: 54px; border-radius: 16px; font-size: 16px; font-weight: 800; }
-.login-bottom .social-mark { left: 18px; display: flex; }
+.login-bottom .social { gap: 8px; }
+.login-bottom .social-btn { height: 46px; min-height: 46px; border-radius: 13px; font-size: 15px; font-weight: 700; letter-spacing: 0.01em; }
+.login-bottom .social-mark { left: 16px; display: flex; }
 @media (prefers-reduced-motion: reduce) {
   .login-slides img { transition: none; transform: none; }
 }
@@ -938,8 +938,6 @@ label.btn2 { cursor: pointer; }
 .practice-tip::before { content: ""; position: absolute; right: 54px; top: -8px; width: 16px; height: 16px; background: var(--color-elevated); transform: rotate(45deg); border-radius: 3px; }
 .practice-tip-kicker, .practice-sheet-kicker { font-size: 12px; font-weight: 800; color: var(--color-primary-strong); }
 .self-end { align-self: flex-end; }
-.coach-mark { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--color-primary); color: #fff; font-weight: 900; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; }
-.coach-mark.small { width: 20px; height: 20px; font-size: 11px; }
 .practice-facts { display: grid; grid-template-columns: 64px 1fr; margin: 0; }
 .practice-facts dt, .practice-facts dd { margin: 0; padding: 11px 0; border-bottom: 1px solid var(--color-line); font-size: 14px; }
 .practice-facts dt { color: var(--color-muted); font-size: 13px; }
@@ -978,3 +976,5 @@ label.btn2 { cursor: pointer; }
   .confetti, .practice-join { animation: none; }
   .confetti { display: none; }
 }
+
+.app-logo { flex: none; display: block; }

@@ -1,3 +1,4 @@
+import { AppLogo } from "../ui/AppLogo";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { finishPractice } from "../../tutorial";
@@ -27,7 +28,7 @@ export function PracticeSpot({ onSkip }: { onSkip: () => void }) {
           </div>
           <div className="practice-foot">
             <span className="practice-host">
-              <span className="coach-mark small">S</span>主催:SportMateコーチ
+              <AppLogo size={20} />主催:SportMateコーチ
             </span>
             <button className="practice-join" onClick={() => setConfirming(true)}>
               参加
@@ -64,7 +65,7 @@ export function PracticeSpot({ onSkip }: { onSkip: () => void }) {
             <dd>やる気だけ 💪</dd>
           </dl>
           <div className="coach-note">
-            <span className="coach-mark">S</span>
+            <AppLogo size={28} />
             <p>本番では、ここで日時・場所・参加費を確認してから参加します。この練習では誰にも通知されません。</p>
           </div>
           <button className="btn" onClick={() => navigate("/practice")}>

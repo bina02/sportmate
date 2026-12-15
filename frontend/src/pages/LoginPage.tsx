@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { errorMessage } from "../api/errors";
+import { AppLogo } from "../components/ui/AppLogo";
 import { SocialButtons, useOAuthProviders } from "../components/SocialButtons";
 import { useAuth } from "../hooks/useAuth";
 
@@ -27,7 +28,8 @@ export function LoginPage() {
       <div className="login-shade" />
       <div className="login-bottom">
         <div className="login-logo">
-          <span>S</span>SportMate
+          <AppLogo size={42} />
+          SportMate
         </div>
         <h1 className="login-tagline">
           一緒に

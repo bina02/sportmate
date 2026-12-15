@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { FeaturedGameCard, GameCard } from "../components/GameCard";
 import { PracticeSpot } from "../components/practice/PracticeSpot";
 import { Loading } from "../components/layout/Screen";
+import { AppLogo } from "../components/ui/AppLogo";
 import { Avatar } from "../components/ui/Avatar";
 import { Icon } from "../components/ui/Icon";
 import { useAuth } from "../hooks/useAuth";
@@ -20,7 +21,8 @@ export function HomePage() {
   const mine = new Set(user?.sports.map((s) => s.sport) ?? []);
   const [sport, setSport] = useState("");
   // A new player starts with the practice game, until they play or skip it.
-  const [practice, setPractice] = useState(() => !!user && practicePending());
+  const [skipped, setSkipped] = useState(false);
+  const practice = !!user && !skipped && practicePending();
 
   const all = games.data ?? [];
   const open = all.filter((g) => g.remaining > 0 && g.status !== "CANCELLED" && g.status !== "FINISHED");
@@ -40,7 +42,10 @@ export function HomePage() {
             <Avatar person={user} />
           </Link>
         ) : (
-          <span className="brand small-brand">SportMate</span>
+          <span className="brand small-brand row">
+            <AppLogo size={30} />
+            SportMate
+          </span>
         )}
         <div className="grow greeting">
           {user && (
@@ -66,7 +71,7 @@ export function HomePage() {
       </header>
 
       <div className={practice ? "body home-body practicing" : "body home-body"}>
-        {practice && <PracticeSpot onSkip={() => setPractice(false)} />}
+        {practice && <PracticeSpot onSkip={() => setSkipped(true)} />}
         {games.isPending && <Loading />}
         {games.isError && <p className="alert error">試合を読み込めませんでした。</p>}
 

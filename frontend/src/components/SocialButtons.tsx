@@ -37,7 +37,7 @@ export function SocialButtons({ returnTo }: { returnTo: string }) {
       {ORDER.filter((p) => providers.includes(p)).map((p) => (
         <button key={p} type="button" className={`btn social-btn ${p}`} disabled={pending !== null} onClick={() => go(p)}>
           <span className="social-mark" aria-hidden="true">
-            {p === "line" ? <LineMark size={28} /> : <GoogleG />}
+            {p === "line" ? <LineMark size={24} /> : <GoogleG />}
           </span>
           {pending === p ? "移動中…" : LABELS[p]}
         </button>
