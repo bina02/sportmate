@@ -46,8 +46,17 @@ export function ProfilePage() {
           <div className="muted">{user.home_area ?? "エリア未設定"}</div>
         </div>
       </div>
-      {user.bio && <p className="pre">{user.bio}</p>}
-      <ProfilePhotos photos={user.photos} nickname={user.nickname} />
+      <div className="field">
+        自己紹介
+        {user.bio || user.photos.length > 0 ? (
+          <>
+            {user.bio && <p className="pre profile-bio">{user.bio}</p>}
+            <ProfilePhotos photos={user.photos} nickname={user.nickname} />
+          </>
+        ) : (
+          <Link to="/profile/edit">自己紹介と写真を追加する</Link>
+        )}
+      </div>
 
       <div className="field">
         種目別レベル
