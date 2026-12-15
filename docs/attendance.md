@@ -14,7 +14,7 @@ All require a bearer token and a seat in the game (`JOINED`), otherwise 403.
 | POST | `/api/v1/games/{id}/check-in/leave` | `{ "reason": "INJURY" \| "PERSONAL" }`: had to leave during the game. `204` |
 | GET | `/api/v1/games/{id}/attendance` | Who has checked in, what you answered, and whom you may answer for |
 | POST | `/api/v1/games/{id}/attendance-confirmations` | `{ "user_id", "attended" }`: vouch for a player who did not check in, or dispute it. `204` |
-| GET | `/api/v1/users/{id}` | Profile with `attendance`: `attended`, `no_show`, `late_cancel`, `attendance_rate` |
+| GET | `/api/v1/users/{id}` | Profile with `attendance`: `attended`, `no_show`, `late_cancel`, `attendance_rate` (attended / (attended + no_show + late_cancel)). The app shows only `attended` and the rate |
 
 ## Check-in
 
