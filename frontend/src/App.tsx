@@ -18,7 +18,6 @@ import { NotificationsPage } from "./pages/NotificationsPage";
 import { ProfileEditPage } from "./pages/ProfileEditPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { SeatOfferPage } from "./pages/SeatOfferPage";
-import { SignupPage } from "./pages/SignupPage";
 import { SocialSignupPage } from "./pages/SocialSignupPage";
 import { UserPage } from "./pages/UserPage";
 
@@ -40,7 +39,8 @@ export function App() {
             </Route>
 
             <Route path="login" element={<LoginPage />} />
-            <Route path="signup" element={<SignupPage />} />
+            {/* Email sign-up was removed; old links land on the login page. */}
+            <Route path="signup" element={<Navigate to="/login" replace />} />
             <Route path="signup/social" element={<SocialSignupPage />} />
             <Route path="auth/callback/:provider" element={<OAuthCallbackPage />} />
             <Route path="games/:id" element={<GameDetailPage />} />

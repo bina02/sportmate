@@ -7,7 +7,7 @@ game, and the record follows the number, not the account.
 | Signed up with | Before joining or hosting |
 | --- | --- |
 | LINE | Nothing. LINE only registers people with a phone number, so the LINE account stands in |
-| Email + password, Google | One SMS code, once |
+| Google, or an older email + password account | One SMS code, once |
 
 Browsing, profiles, friends and chat need nothing. The gate is on exactly the three
 actions a no-show can follow from: applying (`POST /games/{id}/participations`),
