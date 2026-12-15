@@ -25,14 +25,6 @@ export function LoginPage() {
         ))}
       </div>
       <div className="login-shade" />
-      <div className="login-bars" aria-hidden="true">
-        {SLIDES.map((name, i) => (
-          <i key={name} className={i < slide ? "done" : i === slide ? "now" : ""}>
-            <b key={i === slide ? `run-${slide}` : "idle"} />
-          </i>
-        ))}
-      </div>
-
       <div className="login-bottom">
         <div className="login-logo">
           <span>S</span>SportMate
