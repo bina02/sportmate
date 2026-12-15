@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { createGame } from "../api/games";
-import { listMyFriends } from "../api/users";
 import { searchVenues } from "../api/venues";
 import type { PlacePick } from "../components/place/PlacePicker";
 import { toGameTimes } from "../time";
@@ -27,15 +26,11 @@ export type GameDraft = {
   capacity: string;
   minPlayers: string;
   joinPolicy: JoinPolicy;
-  /** Whether players may apply with friends (each group up to half the roster). */
-  allowCompanions: boolean;
   skillLevel: SkillLevel;
   bookingStatus: BookingStatus;
   courtNo: string;
   feeNote: string;
   notes: string;
-  /** Friends already coming with the host, seated when the game is posted. */
-  memberIds: number[];
 };
 
 const EMPTY: GameDraft = {
@@ -51,13 +46,11 @@ const EMPTY: GameDraft = {
   capacity: "",
   minPlayers: "",
   joinPolicy: "FREE",
-  allowCompanions: true,
   skillLevel: "BEGINNER",
   bookingStatus: "BOOKED",
   courtNo: "",
   feeNote: "",
   notes: "",
-  memberIds: [],
 };
 
 function toRequest(d: GameDraft): GameCreate {
@@ -73,13 +66,11 @@ function toRequest(d: GameDraft): GameCreate {
     capacity: Number(d.capacity),
     min_players: d.minPlayers ? Number(d.minPlayers) : undefined,
     join_policy: d.joinPolicy,
-    allow_companions: d.allowCompanions,
     skill_level: d.skillLevel,
     booking_status: d.bookingStatus,
     court_no: optional(d.courtNo),
     fee_note: optional(d.feeNote),
     notes: optional(d.notes),
-    member_ids: d.memberIds,
   };
 }
 
@@ -94,8 +85,6 @@ export function useGameForm(sports: Sport[]) {
     queryFn: () => searchVenues(draft.sport === OTHER_SPORT ? {} : { sport: draft.sport }),
     enabled: draft.sport !== "",
   });
-
-  const friends = useQuery({ queryKey: ["friends"], queryFn: listMyFriends });
 
   const save = useMutation({
     mutationFn: (d: GameDraft) => createGame(toRequest(d)),
@@ -119,17 +108,6 @@ export function useGameForm(sports: Sport[]) {
   };
 
   const sportMinimum = sports.find((s) => s.code === draft.sport)?.min_players;
-
-  // The host and their friends leave at least one seat open.
-  const maxMembers = Math.max(0, (Number(draft.capacity) || 0) - 2);
-  const toggleMember = (id: number) =>
-    update({
-      memberIds: draft.memberIds.includes(id)
-        ? draft.memberIds.filter((x) => x !== id)
-        : draft.memberIds.length < maxMembers
-          ? [...draft.memberIds, id]
-          : draft.memberIds,
-    });
 
   // The place name the map last filled in, replaced by the next pick unless the host edited it.
   const pickedName = useRef("");
@@ -164,9 +142,6 @@ export function useGameForm(sports: Sport[]) {
     setSport,
     venues: venues.data ?? [],
     sportMinimum,
-    friends: friends.data ?? [],
-    maxMembers,
-    toggleMember,
     pickPlace,
     pinCurrentPosition,
     locating,

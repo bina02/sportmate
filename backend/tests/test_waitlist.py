@@ -25,7 +25,6 @@ from tests.test_capacity_guards import SAFE_STRATEGIES
 from tests.test_min_players import move_start
 from tests.test_participations import (
     answer,
-    befriend,
     create_game,
     game_state,
     join,
@@ -203,31 +202,6 @@ async def test_seat_nobody_waits_for_is_released(client, host, crowd):
     assert await game_state(client, game) == (3, "CONFIRMED")
 
 
-async def test_group_that_does_not_fit_keeps_its_place(client, host, crowd):
-    game, seated = await full_game(client, host, crowd, capacity=4)
-    leader, friend, solo = await crowd(3)
-    await befriend(leader, friend)
-    await joined_ok(client, game, leader, [friend])  # first in line, needs two seats
-    await joined_ok(client, game, solo)  # second in line
-
-    # One seat frees up: the pair does not fit, so it goes to the next who does.
-    assert (await leave(client, game, seated[0])).status_code == 204
-    assert (await my_entry(client, game, solo))["status"] == "JOINED"
-    pair = await my_entry(client, game, leader)
-    assert (pair["status"], pair["waitlist_position"]) == ("WAITLISTED", 1)
-
-    # One more is not enough either, and nobody else is waiting: it becomes free.
-    assert (await leave(client, game, seated[1])).status_code == 204
-    assert await game_state(client, game) == (3, "OPEN")
-
-    # The second free seat makes room for both.
-    assert (await leave(client, game, seated[2])).status_code == 204
-    assert (await my_entry(client, game, leader))["status"] == "JOINED"
-    assert (await my_entry(client, game, friend))["status"] == "JOINED"
-    assert await game_state(client, game) == (4, "CONFIRMED")
-    assert await seats(game) == {"count": 4, "joined": 4, "held": 0, "capacity": 4}
-
-
 async def test_leaving_the_waitlist_frees_no_seat(client, host, crowd):
     game, _ = await full_game(client, host, crowd, capacity=2)
     first, second = await crowd(2)
@@ -343,34 +317,6 @@ async def test_offers_are_not_passed_on_once_the_game_has_started(client, host, 
     assert await expire_offers() == 1
     assert await seats(game) == {"count": 1, "joined": 1, "held": 0, "capacity": 2}
     assert await queued(game, NotificationKind.SEAT_OFFERED) == [uid(first)]
-
-
-async def test_group_members_accept_for_themselves(client, host, crowd):
-    game, seated = await full_game(client, host, crowd, capacity=4)
-    leader, friend, solo = await crowd(3)
-    await befriend(leader, friend)
-    await joined_ok(client, game, leader, [friend])
-    await joined_ok(client, game, solo)
-    await move_start(game, hours_ahead=2.5)
-    for player in seated[:2]:
-        assert (await leave(client, game, player)).status_code == 204
-
-    # Two seats freed one at a time: the first went to the solo player (the pair did
-    # not fit), then the pair could not fit in one seat either, so it became free.
-    assert (await my_entry(client, game, solo))["offer_expires_at"]
-    assert await seats(game) == {"count": 3, "joined": 2, "held": 1, "capacity": 4}
-
-    # The solo player declines: now two seats are available and the pair is offered both.
-    assert (await leave(client, game, solo)).status_code == 204
-    assert await seats(game) == {"count": 4, "joined": 2, "held": 2, "capacity": 4}
-    assert (await accept(client, game, leader)).status_code == 204
-    await let_offers_run_out(game)
-    assert await expire_offers() == 1
-
-    # The leader plays; the friend who did not answer is out and their seat is free.
-    assert (await my_entry(client, game, leader))["status"] == "JOINED"
-    assert await my_entry(client, game, friend) is None
-    assert await seats(game) == {"count": 3, "joined": 3, "held": 0, "capacity": 4}
 
 
 # --- Races --------------------------------------------------------------------------

@@ -3,16 +3,12 @@ from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.abuse import confirm_deadline
-from app.domain.enums import ConversationType, NotificationKind, ParticipationStatus
-from app.domain.notifications import Notification
+from app.domain.enums import ConversationType, ParticipationStatus
 from app.domain.schedule import MIN_PLAYERS_CHECK_BEFORE
 from app.domain.time import start_of_day
 from app.models import Conversation, Game, Participation, User
 from app.repositories.block_repository import BlockRepository
-from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.game_repository import GameFilters, GameRepository
-from app.repositories.notification_repository import NotificationRepository
 from app.repositories.schedule_repository import ScheduleRepository
 from app.repositories.sport_repository import SportRepository
 from app.repositories.venue_repository import VenueRepository
@@ -35,14 +31,6 @@ class ScheduleConflictError(Exception):
         self.user_ids = user_ids
 
 
-class NotFriendsError(Exception):
-    """Only friends can be added as members when posting a game."""
-
-    def __init__(self, user_ids: list[int]) -> None:
-        super().__init__(user_ids)
-        self.user_ids = user_ids
-
-
 class GameService:
     def __init__(
         self,
@@ -52,8 +40,6 @@ class GameService:
         venues: VenueRepository,
         schedules: ScheduleRepository,
         blocks: BlockRepository,
-        friendships: FriendshipRepository,
-        notifications: NotificationRepository,
     ) -> None:
         self._session = session
         self._games = games
@@ -61,14 +47,9 @@ class GameService:
         self._venues = venues
         self._schedules = schedules
         self._blocks = blocks
-        self._friendships = friendships
-        self._notifications = notifications
 
     async def create(self, host: User, data: GameCreate) -> Game:
-        """Post a game. The host takes the first seat, and friends already coming with
-        them (`member_ids`) take theirs at once, without going through an application.
-        Each friend still has to say yes, as when brought along to someone else's game.
-        """
+        """Post a game. The host takes the first seat; everyone else applies for one."""
         sport = (await self._sports.get_by_codes({data.sport})).get(data.sport)
         if sport is None:
             raise InvalidGameError(f"Unknown sport code: {data.sport}")
@@ -84,14 +65,15 @@ class GameService:
             # The sport's usual minimum, but never more than the roster itself.
             min_players=data.min_players or min(sport.min_players, data.capacity),
             join_policy=data.join_policy,
-            allow_companions=data.allow_companions,
+            # Every application is for one seat: applying together with friends is gone.
+            allow_companions=False,
             skill_level=data.skill_level,
             booking_status=data.booking_status,
             court_no=data.court_no or None,
             fee_note=data.fee_note or None,
             notes=data.notes or None,
             # The host plays in their own game and holds the first seat.
-            current_count=1 + len(data.member_ids),
+            current_count=1,
         )
         if data.venue_id is not None:
             venue = await self._venues.get(data.venue_id)
@@ -106,20 +88,11 @@ class GameService:
             game.location_note = data.location.note
             game.area = data.location.area
 
-        members = list(data.member_ids)
-        if members:
-            friends = await self._friendships.friend_ids_among(host.id, members)
-            not_friends = [uid for uid in members if uid not in friends]
-            if not_friends:
-                raise NotFriendsError(not_friends)
-
         # The host plays too, so they cannot host two games at the same time or host
-        # one while signed up for another. The same goes for the friends they bring.
-        everyone = [host.id, *members]
-        await self._schedules.lock(everyone)
-        busy = await self._schedules.busy_user_ids(everyone, data.starts_at, data.ends_at)
-        if busy:
-            raise ScheduleConflictError([uid for uid in everyone if uid in busy])
+        # one while signed up for another.
+        await self._schedules.lock([host.id])
+        if await self._schedules.busy_user_ids([host.id], data.starts_at, data.ends_at):
+            raise ScheduleConflictError([host.id])
         # Posted less than 24 hours ahead: the host knows how many are coming, so the
         # minimum-players check does not apply.
         now = datetime.now(UTC)
@@ -130,34 +103,6 @@ class GameService:
         await self._session.flush()
         self._session.add(
             Participation(game_id=game.id, user_id=host.id, status=ParticipationStatus.JOINED)
-        )
-        # Friends the host lists hold their seat until they say yes, like companions.
-        deadline = confirm_deadline(now, data.starts_at)
-        for uid in members:
-            self._session.add(
-                Participation(
-                    game_id=game.id,
-                    user_id=uid,
-                    status=ParticipationStatus.JOINED,
-                    invited_by_id=host.id,
-                    confirm_by=deadline,
-                )
-            )
-        await self._notifications.enqueue(
-            Notification(
-                user_id=uid,
-                kind=NotificationKind.ADDED_BY_FRIEND,
-                game_id=game.id,
-                dedupe_key=f"added-by-host:{game.id}:{uid}",
-                data={
-                    "user_id": host.id,
-                    "nickname": host.nickname,
-                    "by_host": True,
-                    "status": "JOINED",
-                    "confirm_by": deadline.isoformat(),
-                },
-            )
-            for uid in members
         )
         # Every game comes with its chat.
         self._session.add(Conversation(type=ConversationType.GAME, game_id=game.id))

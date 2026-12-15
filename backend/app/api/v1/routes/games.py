@@ -8,7 +8,6 @@ from app.schemas.game import GameCreate, GameDetail, GameSummary
 from app.services.game_service import (
     GameNotFoundError,
     InvalidGameError,
-    NotFriendsError,
     ScheduleConflictError,
 )
 
@@ -64,8 +63,6 @@ async def create_game(
         game = await service.create(user, body)
     except InvalidGameError as exc:
         raise HTTPException(422, str(exc)) from None
-    except NotFriendsError as exc:
-        raise HTTPException(422, f"Not your friends: {', '.join(map(str, exc.user_ids))}") from None
     except ScheduleConflictError as exc:
         if exc.user_ids == [user.id]:
             raise HTTPException(409, "You already have a game at this time") from None

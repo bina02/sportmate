@@ -48,18 +48,11 @@ class GameCreate(BaseModel):
         None, description="Below this the game is cancelled 24h before. Default: the sport's"
     )
     join_policy: JoinPolicy = JoinPolicy.FREE
-    allow_companions: bool = Field(
-        True, description="Whether players may apply with friends (up to half the roster)"
-    )
     skill_level: SkillLevel
     booking_status: BookingStatus
     court_no: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)] | None = None
     fee_note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None = None
     notes: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None
-    member_ids: list[int] = Field(
-        default_factory=list,
-        description="Friends already coming with the host. They are seated at once",
-    )
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -78,11 +71,6 @@ class GameCreate(BaseModel):
             raise ValueError("games can be posted up to 90 days ahead")
         if self.min_players is not None and self.min_players > self.capacity:
             raise ValueError("min_players cannot exceed capacity")
-        if len(self.member_ids) != len(set(self.member_ids)):
-            raise ValueError("each member can be listed once")
-        # At least one seat stays open: a game is posted to find players.
-        if 1 + len(self.member_ids) >= self.capacity:
-            raise ValueError("the host and their friends must leave at least one seat open")
         return self
 
 

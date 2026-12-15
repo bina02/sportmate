@@ -51,14 +51,9 @@ taps a Google map (Maps JavaScript API with Places and Geocoding), and the pin f
 is one of `GET /areas`). Coordinates outside Okinawa are refused on the map before the
 API's own range check.
 
-Friends who are already coming with the host go in `member_ids`. They are seated when
-the game is posted, without applying, and each gets an `ADDED_BY_FRIEND` notification
-with `data.by_host = true`. Each still has to say yes within 30 minutes, or the seat is
-freed ([abuse.md](abuse.md)). `allow_companions: false` makes players apply one by one:
-
-```json
-"member_ids": [12, 31]
-```
+Every other player applies for their own seat. Bringing friends along (`member_ids`) and
+applying together (`allow_companions`) were removed; the API ignores those fields if an
+older app still sends them, and every new game has `allow_companions: false`.
 
 `GET /sports` lists 29 sports plus `other`. Those with `featured: true` come first and are
 the buttons on the game form; the form's その他 button opens a search over the rest.
@@ -82,9 +77,6 @@ not accepted as a profile sport.
 | Pinned spot lies inside Okinawa Prefecture and names a municipality from `/areas` | 422 |
 | Sport code and venue exist | 422 with the unknown value in `detail` |
 | The host has no other game (hosted, joined, waiting or pending) at an overlapping time | 409 |
-| Everyone in `member_ids` is a friend of the host | 422 `Not your friends: <ids>` |
-| Nobody in `member_ids` has another game at an overlapping time | 409 `Schedule conflict: <ids>` |
-| The host and `member_ids` leave at least one seat open | 422 |
 
 ## Design decisions
 

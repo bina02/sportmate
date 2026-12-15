@@ -5,23 +5,17 @@
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
 | GET | `/api/v1/games/{id}/participations` | Optional | Roster. Signed-in viewers also get their own entry; the host also gets pending requests and the waitlist |
-| POST | `/api/v1/games/{id}/participations` | Bearer | Apply, alone or with friends (up to half the roster, at most 3 friends). Returns `201` with one entry per person. Friends must confirm; see [abuse.md](abuse.md) |
+| POST | `/api/v1/games/{id}/participations` | Bearer | Apply for your own seat; no body. Returns `201` with your entry. Applying together with friends was removed, and `companion_ids` from an older app is ignored |
 | DELETE | `/api/v1/games/{id}/participations/me` | Bearer | Leave the game, the waitlist or a pending request, or decline a held seat. `204` |
 | POST | `/api/v1/games/{id}/participations/me/offer/accept` | Bearer | Take the seat being held for you. `204` |
-| POST | `/api/v1/games/{id}/participations/me/confirm` | Bearer | Say yes to a friend who applied with you (`confirm_by` in your entry). `204`; to say no, `DELETE .../me` |
+| POST | `/api/v1/games/{id}/participations/me/confirm` | Bearer | Kept for invitations made before applying together was removed (`confirm_by` in your entry). `204`; to say no, `DELETE .../me` |
 | POST | `/api/v1/games/{id}/participations/{pid}/remove` | Bearer (host) | Take a seated or waiting player out; they cannot apply again. `204` |
 | POST | `/api/v1/games/{id}/participations/{pid}/approve` | Bearer (host) | Seat a pending request and its whole group. `204` |
 | POST | `/api/v1/games/{id}/participations/{pid}/reject` | Bearer (host) | Turn down a pending request and its whole group. `204` |
-| GET | `/api/v1/users/me/friends` | Bearer | Accepted friends, who can be brought along |
+| GET | `/api/v1/users/me/friends` | Bearer | Accepted friends |
 | GET | `/api/v1/users/me/games?when=upcoming\|past` | Bearer | The player's own games with their status, place in line and any held seat (see below) |
 
 Friends are made with friend requests; see [social.md](social.md).
-
-Example request body:
-
-```json
-{ "companion_ids": [12, 31] }
-```
 
 ## What happens on apply
 
@@ -42,9 +36,8 @@ to `OPEN`.
 | Rule | Response |
 | --- | --- |
 | Game is cancelled, finished or has started | 409 |
-| Someone in the request already has an entry (joined, waiting, pending or rejected) | 409, ids in `detail` |
-| Someone in the request has another game at an overlapping time | 409 `Schedule conflict: <ids>` |
-| Companion is not an accepted friend, is yourself, or more than 3 | 422 |
+| The player already has an entry (joined, waiting, pending or rejected) | 409 |
+| The player has another game at an overlapping time | 409 |
 | The host leaves their own game | 409 |
 | Leaving a game you are not in | 404 |
 | Approve or reject by anyone but the host | 403 |

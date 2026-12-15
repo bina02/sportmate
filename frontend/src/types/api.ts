@@ -145,15 +145,11 @@ export type GameCreate = {
   capacity: number;
   min_players?: number;
   join_policy: JoinPolicy;
-  /** Whether players may apply with friends. Default true */
-  allow_companions?: boolean;
   skill_level: SkillLevel;
   booking_status: BookingStatus;
   court_no?: string;
   fee_note?: string;
   notes?: string;
-  /** Friends already coming with the host; seated at once, and each says yes */
-  member_ids?: number[];
 };
 
 export type ParticipationStatus = "PENDING" | "JOINED" | "WAITLISTED" | "REJECTED" | "CANCELLED";

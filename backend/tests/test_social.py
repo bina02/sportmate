@@ -160,15 +160,6 @@ async def test_unfriend(client, signup):
     assert pending.status_code == 404
 
 
-async def test_accepted_friends_can_apply_together(client, signup, sports):
-    host, a, b = await signup(), await signup(), await signup()
-    game = await create_game(client, host, capacity=4)
-    await make_friends(client, a, b)
-
-    entries = await joined_ok(client, game, a, [b])
-    assert [e["status"] for e in entries] == ["JOINED", "JOINED"]
-
-
 async def test_search_users_by_nickname(client, signup):
     me = await signup(nickname="さがすひと")
     tag = me["user"]["email"][7:19]  # unique per test run
