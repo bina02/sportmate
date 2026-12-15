@@ -5,7 +5,6 @@ import { SportCover } from "../components/ui/SportCover";
 import { GOOGLE_MAPS_API_KEY } from "../components/place/okinawa";
 import { SportPicker } from "../components/game/SportPicker";
 import { PlacePicker } from "../components/place/PlacePicker";
-import { Avatar } from "../components/ui/Avatar";
 import { useGameForm } from "../hooks/useGameForm";
 import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
 import { BOOKING_STATUS_LABELS, SKILL_LEVEL_LABELS } from "../labels";
@@ -82,8 +81,6 @@ export function GameCreatePage() {
     );
   };
 
-  const capacity = Number(draft.capacity);
-  const seated = 1 + draft.memberIds.length;
   const chosen = sports.find((s) => s.code === draft.sport);
   const coverSport = draft.sport ? { code: draft.sport, name: draft.sport === OTHER_SPORT ? draft.sportName || "その他" : chosen?.name ?? "" } : null;
 
@@ -254,7 +251,7 @@ export function GameCreatePage() {
               min={2}
               max={100}
               value={draft.capacity}
-              onChange={(e) => update({ capacity: e.target.value, memberIds: [] })}
+              onChange={(e) => update({ capacity: e.target.value })}
             />
           </label>
           <label className="field">
@@ -312,19 +309,6 @@ export function GameCreatePage() {
             />
             承認制・ホストの承認で参加
           </label>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={draft.allowCompanions}
-              onChange={(e) => update({ allowCompanions: e.target.checked })}
-            />
-            友達と一緒の申し込みを受け付ける
-          </label>
-          <p className="muted">
-            {draft.allowCompanions
-              ? `1組の人数は定員の半分まで${companionLimitNote(draft.capacity)}。`
-              : "参加者は1人ずつ申し込みます。"}
-          </p>
         </fieldset>
         <div className="fields-row">
           <label className="field">
@@ -354,38 +338,6 @@ export function GameCreatePage() {
           />
         </label>
 
-          <section className="stack">
-        <h2 className="field-title">すでに一緒に行くと決まっている人</h2>
-        <p className="muted">
-          フレンドから選ぶと、作成と同時に枠を確保し、本人が30分以内に参加を確認すると確定します。募集のため、最低1枠は空けておく必要があります(最大{form.maxMembers}人)。
-        </p>
-        {form.friends.length === 0 ? (
-          <p className="card soft muted">フレンドがまだいません。プロフィールの「友達」から追加できます。</p>
-        ) : (
-          <div className="stack tight">
-            {form.friends.map((f) => {
-              const checked = draft.memberIds.includes(f.id);
-              return (
-                <label key={f.id} className="check">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={!checked && draft.memberIds.length >= form.maxMembers}
-                    onChange={() => form.toggleMember(f.id)}
-                  />
-                  <Avatar person={f} />
-                  <span className="grow">{f.nickname}</span>
-                </label>
-              );
-            })}
-          </div>
-        )}
-        <div className="card accent">
-          <div className="card-title">
-            {capacity}人中{seated}人確定(自分含む)・{Math.max(0, capacity - seated)}人募集
-          </div>
-        </div>
-          </section>
         {draft.placeMode === "pin" && (
           <p className="muted">
             公園など予約のない場所は、利用ルール(ボール遊びの可否、団体利用の許可)をホストが確認してください。
@@ -404,11 +356,4 @@ export function GameCreatePage() {
       )}
     </Screen>
   );
-}
-
-/** "(この定員なら4人まで)" once a capacity is entered: the same rule as the API's group limit. */
-function companionLimitNote(capacity: string): string {
-  const n = Number(capacity);
-  if (!Number.isInteger(n) || n < 2) return "(最大4人)";
-  return `(この定員なら${Math.max(1, Math.min(4, Math.floor(n / 2)))}人まで)`;
 }

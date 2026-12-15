@@ -1,5 +1,10 @@
 # Misuse of applying together
 
+> **Applying together was removed.** Players now apply for their own seat only, and a
+> host can no longer seat friends when posting a game. The API ignores `companion_ids`,
+> `member_ids` and `allow_companions`. The confirm flow below is kept only for invitations
+> made before the change; removing a player, blocks and rate limits still apply as written.
+
 Applying with friends makes it easy to fill a game in one tap. The same feature lets a
 player drag someone into a game, take a small game over, or flood a host with requests.
 Each rule below answers one of those scenarios.

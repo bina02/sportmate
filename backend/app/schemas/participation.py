@@ -2,27 +2,12 @@ from datetime import datetime
 from typing import Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 from app.domain.enums import Attendance, ParticipationStatus
 from app.models import Participation, User
 from app.schemas.game import GameSummary
-from app.services.participation_service import MAX_COMPANIONS, MyGame, Roster
-
-
-class JoinRequest(BaseModel):
-    companion_ids: list[int] = Field(
-        default_factory=list,
-        max_length=MAX_COMPANIONS,
-        description="Friends applying together with you (up to 3). They join or wait together.",
-    )
-
-    @field_validator("companion_ids")
-    @classmethod
-    def _unique(cls, value: list[int]) -> list[int]:
-        if len(value) != len(set(value)):
-            raise ValueError("each companion can be listed once")
-        return value
+from app.services.participation_service import MyGame, Roster
 
 
 class Member(BaseModel):

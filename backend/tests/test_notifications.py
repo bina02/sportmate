@@ -16,7 +16,7 @@ from tests.conftest import bearer
 from tests.test_attendance import check_in
 from tests.test_chat import connect, next_event, running_server
 from tests.test_min_players import move_start
-from tests.test_participations import answer, befriend, create_game, joined_ok
+from tests.test_participations import answer, create_game, joined_ok
 from tests.test_social import request_friend, uid
 
 API = "/api/v1/notifications"
@@ -82,54 +82,33 @@ async def test_notifications_are_private(client, signup, host):
 
 
 async def test_approval_game_tells_host_and_applicants(client, signup, host):
-    game = await create_game(client, host, capacity=4, join_policy="APPROVAL")
-    a, friend, b, c, d = [
-        await signup(nickname=n) for n in ("あや", "とも", "ぶん", "ちか", "でん")
-    ]
-    await befriend(a, friend)
+    game = await create_game(client, host, capacity=3, join_policy="APPROVAL")
+    a, b, c, d = [await signup(nickname=n) for n in ("あや", "ぶん", "ちか", "でん")]
 
-    (request_a, _) = await joined_ok(client, game, a, [friend])
+    (request_a,) = await joined_ok(client, game, a)
     (request_b,) = await joined_ok(client, game, b)
     (request_c,) = await joined_ok(client, game, c)
     (request_d,) = await joined_ok(client, game, d)
     asked = [n for n in await inbox(client, host) if n["kind"] == "JOIN_REQUESTED"]
     assert [n["data"] for n in reversed(asked)] == [
-        {"user_id": uid(a), "nickname": "あや", "people": 2},
+        {"user_id": uid(a), "nickname": "あや", "people": 1},
         {"user_id": uid(b), "nickname": "ぶん", "people": 1},
         {"user_id": uid(c), "nickname": "ちか", "people": 1},
         {"user_id": uid(d), "nickname": "でん", "people": 1},
     ]
-    (added,) = await inbox(client, friend)
-    assert added["kind"] == "ADDED_BY_FRIEND"
-    confirm_by = added["data"].pop("confirm_by")
-    assert confirm_by is not None  # the friend has to say yes
-    assert added["data"] == {"user_id": uid(a), "nickname": "あや", "status": "PENDING"}
 
     await answer(client, game, host, request_b["id"], "reject")
     assert await kinds(client, b) == ["REQUEST_REJECTED"]
     await answer(client, game, host, request_d["id"], "approve")
-    # Approving the pair fills the game: the request still waiting is turned down.
+    # Approving the last seat fills the game: the request still waiting is turned down.
     await answer(client, game, host, request_a["id"], "approve")
     assert await kinds(client, a) == ["GAME_CONFIRMED", "REQUEST_APPROVED"]
-    assert await kinds(client, friend) == ["GAME_CONFIRMED", "REQUEST_APPROVED", "ADDED_BY_FRIEND"]
     (turned_down,) = await inbox(client, c)
     assert (turned_down["kind"], turned_down["data"]) == (
         "REQUEST_REJECTED",
         {"reason": "GAME_FULL"},
     )
     assert request_c["status"] == "PENDING"
-
-
-async def test_free_game_tells_friends_who_were_brought_along(client, signup, host):
-    game = await create_game(client, host)
-    a, friend = await signup(nickname="あや"), await signup()
-    await befriend(a, friend)
-
-    await joined_ok(client, game, a, [friend])
-    (added,) = await inbox(client, friend)
-    assert added["data"]["status"] == "JOINED"
-    assert await inbox(client, a) == []
-    assert "JOIN_REQUESTED" not in await kinds(client, host)  # nothing to answer
 
 
 async def test_check_in_reminder_is_sent_once(client, signup, host):

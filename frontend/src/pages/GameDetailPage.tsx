@@ -48,7 +48,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
   const { user } = useAuth();
   const location = useLocation();
   const created = (location.state as { created?: boolean } | null)?.created;
-  const p = useParticipation(game.id, game.max_group_size - 1);
+  const p = useParticipation(game.id);
   const [joining, setJoining] = useState(false);
   const { requireVerifiedPhone } = usePhoneGate();
   const [showMembers, setShowMembers] = useState(false);
@@ -59,8 +59,6 @@ function GameDetailView({ game }: { game: GameDetail }) {
   const me = roster?.me ?? null;
   // A friend who was brought along is not in yet: no chat or check-in until they say yes.
   const seated = (me?.status === "JOINED" && !me.confirm_by) || isHost;
-  const inGame = new Set(roster?.joined.map((x) => x.user.id));
-  const friends = p.friends.filter((f) => !inGame.has(f.id));
   const seats = seatSummary(game);
   const coords = game.venue?.lat && game.venue.lng ? game.venue : game.location;
   const mapUrl = coords ? `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}` : null;
@@ -238,7 +236,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
       {isHost && <HostRequests game={game} p={p} open={open} />}
       {roster && <HostTransferPanel game={game} joined={roster.joined} open={open} />}
 
-      {joining && <JoinSheet game={game} p={p} friends={friends} onClose={() => setJoining(false)} />}
+      {joining && <JoinSheet game={game} p={p} onClose={() => setJoining(false)} />}
     </Screen>
   );
 }

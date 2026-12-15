@@ -19,7 +19,6 @@ from app.models import Game, Participation
 from app.repositories.capacity_guard import RedisCounterGuard, build_capacity_guard
 from tests.test_participations import (
     answer,
-    befriend,
     create_game,
     game_state,
     join,
@@ -129,25 +128,6 @@ async def test_rush_fills_the_game_exactly(client, host, crowd, safe_guard):
     assert sorted(p["waitlist_position"] for p in waitlist) == list(
         range(1, applicants - (capacity - 1) + 1)
     )
-
-
-async def test_groups_rushing_are_seated_whole_or_not_at_all(client, host, crowd, safe_guard):
-    capacity = 8  # 7 seats left for five groups of three: two fit, one seat stays free
-    game = await create_game(client, host, capacity=capacity)
-    players = await crowd(15)
-    groups = [players[i : i + 3] for i in range(0, 15, 3)]
-    for leader, *friends in groups:
-        await befriend(leader, *friends)
-
-    responses = await asyncio.gather(
-        *(join(client, game, leader, friends) for leader, *friends in groups)
-    )
-
-    assert [r.status_code for r in responses] == [201] * 5
-    outcomes = [{entry["status"] for entry in r.json()} for r in responses]
-    assert all(len(outcome) == 1 for outcome in outcomes), "a group was split"
-    assert Counter(next(iter(o)) for o in outcomes) == {"JOINED": 2, "WAITLISTED": 3}
-    assert await seats_in_db(game) == (7, 7, capacity)
 
 
 async def test_joins_and_cancellations_keep_the_count_true(client, host, crowd, safe_guard):

@@ -18,7 +18,6 @@ from tests.conftest import bearer
 from tests.test_chat import conversations, messages, open_dm, send
 from tests.test_oauth import callback, fakes, social_signup  # noqa: F401 (fixture)
 from tests.test_participations import (
-    befriend,
     create_game,
     game_state,
     joined_ok,
@@ -204,18 +203,3 @@ async def test_messages_stay_under_an_anonymous_name(client, signup):
     (conversation,) = [c for c in await conversations(client, b) if c["id"] == dm]
     assert conversation["title"] == DELETED_NICKNAME
     assert conversation["can_send"] is False
-
-
-async def test_companion_who_leaves_is_taken_out(client, signup, sports):
-    host = await signup(nickname="ホスト")
-    game = await create_game(client, host, capacity=4)
-    applicant, companion = await signup(nickname="申込者"), await signup(nickname="友達")
-    await befriend(applicant, companion)
-    await joined_ok(client, game, applicant, [companion])
-
-    await deleted_ok(client, companion)
-
-    joined = {e["user"]["id"] for e in (await roster(client, game))["joined"]}
-    assert joined == {uid(host), uid(applicant)}
-    assert await game_state(client, game) == (2, "OPEN")
-    assert await notifications_of(applicant, "COMPANION_DECLINED")

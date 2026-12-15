@@ -9,7 +9,7 @@ from app.api.deps import (
 )
 from app.core.config import get_settings
 from app.core.rate_limit import RateLimiter
-from app.schemas.participation import JoinRequest, ParticipationRead, RosterRead
+from app.schemas.participation import ParticipationRead, RosterRead
 from app.services.game_service import GameNotFoundError, ScheduleConflictError
 from app.services.participation_service import (
     AlreadyAppliedError,
@@ -127,25 +127,21 @@ _DAY = 24 * _HOUR
 @router.post("", response_model=list[ParticipationRead], status_code=status.HTTP_201_CREATED)
 async def join_game(
     game_id: int,
-    body: JoinRequest,
     user: VerifiedUserDep,
     service: ParticipationServiceDep,
     limiter: RateLimiterDep,
 ) -> list[ParticipationRead]:
-    """Apply, alone or with friends. Each entry comes back JOINED, WAITLISTED or PENDING.
+    """Apply for one seat: your own. The entry comes back JOINED, WAITLISTED or PENDING.
 
-    Friends brought along hold their place until they say yes (`confirm_by` in their
-    entry; `POST .../me/confirm`), and are taken out if they do not answer in time.
+    Applying together with friends is no longer offered; a request body is ignored.
 
-    409 `Schedule conflict: <user ids>` when someone in the request already has a game
-    at an overlapping time; the app offers to apply again without those friends.
-    403 `Cannot join this game: <user ids>` when the host took them out or does not
-    want them in. 422 `Group too large: at most <n>` when the group is larger than the
-    game allows. 429 with `Retry-After` when the user applies too often.
+    409 `Schedule conflict: <user id>` when the player has a game at an overlapping
+    time. 403 `Cannot join this game: <user id>` when the host took them out or does
+    not want them in. 429 with `Retry-After` when the user applies too often.
     """
     per_game = await _check_join_rate(limiter, game_id, user.id)
     try:
-        roster = await service.join(game_id, user, body.companion_ids)
+        roster = await service.join(game_id, user)
     except (ParticipationError, GameNotFoundError, ScheduleConflictError) as exc:
         raise _http_error(exc) from None
     if get_settings().join_limit_per_game_per_day > 0:

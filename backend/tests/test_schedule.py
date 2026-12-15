@@ -11,7 +11,6 @@ from tests.test_games import GAMES, game_body, okinawa_time
 from tests.test_participations import (
     PARK,
     answer,
-    befriend,
     create_game,
     join,
     joined_ok,
@@ -141,23 +140,6 @@ async def test_host_cannot_double_book_themselves(client, host, other_host, play
     assert posted.status_code == 409
 
 
-async def test_group_is_refused_and_names_the_busy_friends(client, host, other_host, players):
-    game = await create_game(client, host, **slot(19))
-    other = await create_game(client, other_host, **slot(20))
-    leader, free, busy = await players(3)
-    await befriend(leader, free, busy)
-    await joined_ok(client, other, busy)
-
-    response = await join(client, game, leader, [free, busy])
-    assert response.status_code == 409
-    assert response.json()["detail"] == CONFLICT.format(uid(busy))
-    assert len((await roster(client, game))["joined"]) == 1  # nobody was added
-
-    # Applying again without the busy friend goes through.
-    entries = await joined_ok(client, game, leader, [free])
-    assert [e["status"] for e in entries] == ["JOINED", "JOINED"]
-
-
 async def test_two_overlapping_games_at_once_only_one_succeeds(
     client, host, other_host, players, monkeypatch
 ):
@@ -174,16 +156,3 @@ async def test_two_overlapping_games_at_once_only_one_succeeds(
         assert sorted(r.status_code for r in responses) == [201, 409]
         winner = first if responses[0].status_code == 201 else second
         assert (await leave(client, winner, player)).status_code == 204
-
-
-async def test_friend_cannot_be_added_to_two_games_at_once(client, host, other_host, players):
-    first = await create_game(client, host, **slot(19))
-    second = await create_game(client, other_host, **slot(20))
-    a, b, shared = await players(3)
-    await befriend(a, shared)
-    await befriend(b, shared)
-
-    responses = await asyncio.gather(
-        join(client, first, a, [shared]), join(client, second, b, [shared])
-    )
-    assert sorted(r.status_code for r in responses) == [201, 409]

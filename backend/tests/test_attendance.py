@@ -241,18 +241,17 @@ async def test_codes_that_are_refused(client, signup, host):
     assert await refused(create_check_in_token(game["id"], uid(b), in_a_minute)) == 422
 
 
-async def test_friends_and_companions_cannot_check_each_other_in(client, signup, host):
+async def test_friends_cannot_check_each_other_in(client, signup, host):
     game = await create_game(client, host, capacity=10)
-    a, friend, companion = await signup(), await signup(), await signup()
-    await befriend(a, friend, companion)
-    await joined_ok(client, game, a, [companion])
+    a, friend = await signup(), await signup()
+    await befriend(a, friend)
+    await joined_ok(client, game, a)
     await joined_ok(client, game, friend)
     await move_start(game, hours_ahead=-0.1)
     await check_in(client, game, a)
     code = (await code_of(client, game, a)).json()["code"]
 
     assert (await check_in(client, game, friend, code=code)).status_code == 403
-    assert (await check_in(client, game, companion, code=code)).status_code == 403
     assert (await check_in(client, game, host, code=code)).status_code == 200
 
 

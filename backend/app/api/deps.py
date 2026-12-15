@@ -117,8 +117,6 @@ def get_game_service(session: SessionDep) -> GameService:
         VenueRepository(session),
         ScheduleRepository(session),
         BlockRepository(session),
-        FriendshipRepository(session),
-        NotificationRepository(session),
     )
 
 
