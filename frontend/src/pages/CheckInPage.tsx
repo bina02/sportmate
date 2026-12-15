@@ -1,8 +1,8 @@
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { attendanceErrorMessage } from "../api/errors";
-import { Loading, Screen } from "../components/layout/Screen";
+import { Loading, Screen, useLeave } from "../components/layout/Screen";
 import { Avatar } from "../components/ui/Avatar";
 import { useAttendance } from "../hooks/useAttendance";
 import { useAuth } from "../hooks/useAuth";
@@ -18,6 +18,7 @@ import type { AttendanceSheet, GameDetail } from "../types/api";
  */
 export function CheckInPage() {
   const id = Number(useParams().id);
+  const toGame = useLeave(`/games/${id}`);
   const { user } = useAuth();
   const game = useGameDetail(id);
   const roster = useParticipation(id).roster;
@@ -31,9 +32,9 @@ export function CheckInPage() {
     content = (
       <div className="empty">
         <p>チェックインできるのは、この試合に参加が確定している人だけです。</p>
-        <Link to={`/games/${id}`} className="btn2">
+        <button type="button" className="btn2" onClick={toGame}>
           試合の詳細へ
-        </Link>
+        </button>
       </div>
     );
   } else if (game.data.status === "CANCELLED") content = <p className="empty">この試合は中止になりました。</p>;

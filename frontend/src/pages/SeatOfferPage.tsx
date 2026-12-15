@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { participationErrorMessage } from "../api/errors";
 import { GameCard } from "../components/GameCard";
-import { Loading, Screen } from "../components/layout/Screen";
+import { Loading, Screen, useLeave } from "../components/layout/Screen";
 import { useGameDetail } from "../hooks/useGameDetail";
 import { useParticipation } from "../hooks/useParticipation";
 import { formatTime } from "../time";
@@ -24,6 +24,7 @@ function useCountdown(deadline: string | null | undefined): string | null {
 /** A freed seat held for a waiting player: accept it before the deadline or pass. */
 export function SeatOfferPage() {
   const id = Number(useParams().id);
+  const toGame = useLeave(`/games/${id}`);
   const game = useGameDetail(id);
   const p = useParticipation(id);
   const me = p.roster.data?.me;
@@ -55,9 +56,9 @@ export function SeatOfferPage() {
         <h2 className="offer-title">参加が確定しました</h2>
         <p className="muted center">試合のチャットで参加者と連絡が取れます。</p>
         <GameCard game={game.data} />
-        <Link to={`/games/${id}`} className="btn">
+        <button type="button" className="btn" onClick={toGame}>
           試合の詳細へ
-        </Link>
+        </button>
       </>
     );
   } else if (me?.offer_expires_at && left) {
@@ -94,9 +95,9 @@ export function SeatOfferPage() {
           {me?.status === "WAITLISTED" ? "期限を過ぎたため、次の方に案内されました。" : "この枠はすでに他の方に案内されています。"}
         </p>
         <GameCard game={game.data} />
-        <Link to={`/games/${id}`} className="btn2 block">
+        <button type="button" className="btn2 block" onClick={toGame}>
           試合の詳細へ
-        </Link>
+        </button>
       </>
     );
   }

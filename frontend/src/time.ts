@@ -34,6 +34,24 @@ export function toGameTimes(date: string, start: string, end: string): { starts_
   return { starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() };
 }
 
+const MAX_DURATION_MS = 12 * 3_600_000;
+const MAX_LEAD_TIME_MS = 90 * 86_400_000;
+
+/**
+ * Why a game cannot be posted at these times, or null when it can.
+ * The same rules the API checks, so the host hears about them on the step where the
+ * times are entered instead of after pressing 試合を作成.
+ */
+export function gameTimeProblem(date: string, start: string, end: string, now = new Date()): string | null {
+  if (!date || !start || !end) return null;
+  const { starts_at, ends_at } = toGameTimes(date, start, end);
+  const startsAt = new Date(starts_at).getTime();
+  if (startsAt <= now.getTime()) return "開始時刻がすでに過ぎています。これから始まる日時を選んでください。";
+  if (startsAt > now.getTime() + MAX_LEAD_TIME_MS) return "試合は90日先までしか作成できません。";
+  if (new Date(ends_at).getTime() - startsAt > MAX_DURATION_MS) return "試合時間は最長12時間です。";
+  return null;
+}
+
 /** A date in Okinawa `days` from today, as YYYY-MM-DD. */
 export function okinawaDate(days: number): string {
   return isoDate.format(new Date(Date.now() + days * 86_400_000));

@@ -170,7 +170,7 @@ export function useGameForm(sports: Sport[]) {
     pickPlace,
     pinCurrentPosition,
     locating,
-    submit: () => save.mutate(draft),
+    submit: (onError?: (error: Error) => void) => save.mutate(draft, { onError }),
     saving: save,
   };
 }

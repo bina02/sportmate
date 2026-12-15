@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { gameFormErrorMessage } from "../api/errors";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { gameFormErrorMessage, gameValidationError } from "../api/errors";
 import { Screen } from "../components/layout/Screen";
 import { GOOGLE_MAPS_API_KEY } from "../components/place/okinawa";
 import { SportPicker } from "../components/game/SportPicker";
@@ -8,7 +8,7 @@ import { Avatar } from "../components/ui/Avatar";
 import { useGameForm } from "../hooks/useGameForm";
 import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
 import { BOOKING_STATUS_LABELS, SKILL_LEVEL_LABELS } from "../labels";
-import { todayInOkinawa } from "../time";
+import { gameTimeProblem, todayInOkinawa } from "../time";
 import type { BookingStatus, SkillLevel } from "../types/api";
 
 function options<T extends string>(labels: Record<T, string>) {
@@ -23,17 +23,52 @@ function options<T extends string>(labels: Record<T, string>) {
 export function GameCreatePage() {
   const { sports, areas } = useReferenceData();
   const form = useGameForm(sports);
-  const { draft, update } = form;
+  const { draft } = form;
   const [step, setStep] = useState<1 | 2>(1);
+  // A problem with the basic info, shown on step 1 next to the times.
+  const [stepOneError, setStepOneError] = useState<string | null>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+
+  const update: typeof form.update = (changes) => {
+    setStepOneError(null);
+    form.update(changes);
+  };
+
+  // Back on step 1 with a problem: bring it into view.
+  useEffect(() => {
+    if (step === 1 && stepOneError) errorRef.current?.scrollIntoView({ block: "center" });
+  }, [step, stepOneError]);
+
+  const backToStepOne = (message: string) => {
+    setStepOneError(message);
+    setStep(1);
+  };
 
   const next = (e: FormEvent) => {
     e.preventDefault();
+    const problem = gameTimeProblem(draft.date, draft.startTime, draft.endTime);
+    if (problem) {
+      setStepOneError(problem);
+      return;
+    }
     setStep(2);
     window.scrollTo(0, 0);
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    form.submit();
+    // The start may have passed while the host was choosing friends.
+    const problem = gameTimeProblem(draft.date, draft.startTime, draft.endTime);
+    if (problem) {
+      backToStepOne(problem);
+      return;
+    }
+    form.submit((error) => {
+      const invalid = gameValidationError(error);
+      if (invalid?.step === 1) {
+        form.saving.reset();
+        backToStepOne(invalid.message);
+      }
+    });
   };
 
   if (step === 2) {
@@ -149,6 +184,11 @@ export function GameCreatePage() {
             <input className="input" required type="time" value={draft.endTime} onChange={(e) => update({ endTime: e.target.value })} />
           </label>
         </div>
+        {stepOneError && (
+          <p ref={errorRef} className="alert error" role="alert">
+            {stepOneError}
+          </p>
+        )}
 
         <fieldset className="field">
           <legend>場所</legend>
