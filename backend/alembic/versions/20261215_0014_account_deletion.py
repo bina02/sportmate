@@ -28,6 +28,13 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     # PostgreSQL cannot drop an enum value; HOST_WITHDREW stays in the type.
-    op.execute("UPDATE users SET birth_date = DATE '1900-01-01' WHERE birth_date IS NULL")
+    # Deleted accounts keep their rows for the games and messages that point at them,
+    # but the older schema needs an email, a password and a birth date on every row.
+    # Fill them with values that can never sign in (no hash verifies "!").
+    op.execute(
+        "UPDATE users SET email = 'deleted-' || id || '@invalid',"
+        " password_hash = '!', birth_date = DATE '1900-01-01'"
+        " WHERE deleted_at IS NOT NULL"
+    )
     op.alter_column("users", "birth_date", existing_type=sa.Date(), nullable=False)
     op.drop_column("users", "deleted_at")
