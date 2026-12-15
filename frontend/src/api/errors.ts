@@ -24,10 +24,43 @@ export function gameFormErrorMessage(error: unknown): string {
     }
     return "同じ時間帯にすでに参加予定の試合があります。日時を確認してください。";
   }
-  return errorMessage(error);
+  return gameValidationError(error)?.message ?? errorMessage(error);
 }
 
 const SCHEDULE_CONFLICT = "Schedule conflict: ";
+
+// The API's checks on a new game, by the words of its message, and what to tell the host.
+// `step` is the form step holding the fields the message is about.
+const GAME_RULES: { match: string; message: string; step: 1 | 2 }[] = [
+  { match: "starts_at must be in the future", message: "開始時刻がすでに過ぎています。これから始まる日時を選んでください。", step: 1 },
+  { match: "up to 90 days ahead", message: "試合は90日先までしか作成できません。", step: 1 },
+  { match: "at most 12 hours", message: "試合時間は最長12時間です。", step: 1 },
+  { match: "ends_at must be after starts_at", message: "終了時刻は開始時刻より後にしてください。", step: 1 },
+  { match: "min_players cannot exceed capacity", message: "最少人数は定員以下にしてください。", step: 1 },
+  { match: "leave at least one seat open", message: "募集のため、最低1枠は空けてください。確定メンバーを減らしてください。", step: 2 },
+  { match: "each member can be listed once", message: "同じフレンドが重複しています。", step: 2 },
+];
+
+/** Messages of a 422 response: FastAPI sends a list of `{loc, msg}` validation errors. */
+function validationMessages(error: ApiError): string[] {
+  const detail = (error.body as { detail?: unknown } | null)?.detail;
+  if (typeof detail === "string") return [detail];
+  if (!Array.isArray(detail)) return [];
+  return detail.map((d) => String((d as { msg?: unknown }).msg ?? ""));
+}
+
+/**
+ * What went wrong with a new game and on which step of the form, for a 422 from the API.
+ * Unknown validation errors go back to step 1, where nearly every field is.
+ */
+export function gameValidationError(error: unknown): { message: string; step: 1 | 2 } | null {
+  if (!(error instanceof ApiError) || error.status !== 422) return null;
+  const messages = validationMessages(error);
+  for (const rule of GAME_RULES) {
+    if (messages.some((m) => m.includes(rule.match))) return { message: rule.message, step: rule.step };
+  }
+  return { message: "入力内容に誤りがあります。各項目を確認してください。", step: 1 };
+}
 
 /** Ids of the people in a join request who already have a game at that time. */
 export function scheduleConflictIds(error: unknown): number[] {
