@@ -422,6 +422,8 @@ async def test_leaving_within_three_hours_is_a_late_cancellation(client, signup,
     await leave(client, game, late)
     assert (await result(game, late)).attendance == Attendance.LATE_CANCEL
     assert (await record(client, host, late))["late_cancel"] == 1
+    # The rate counts it like a no-show.
+    assert (await record(client, host, late))["attendance_rate"] == 0.0
 
     # Coming back clears it: the player is judged on whether they show up.
     await joined_ok(client, game, late)

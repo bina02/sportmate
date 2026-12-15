@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from "react-router";
 import { openDm } from "../api/chat";
 import { AttendanceCard, isMinorStudent } from "../components/AttendanceCard";
 import { Loading, Screen } from "../components/layout/Screen";
-import { ProfilePhotos } from "../components/ProfilePhotos";
 import { Avatar } from "../components/ui/Avatar";
 import { Sheet } from "../components/ui/Sheet";
 import { useAuth } from "../hooks/useAuth";
@@ -113,11 +112,10 @@ export function UserPage() {
           <div className="muted">{profile.home_area ?? "エリア未設定"}</div>
         </div>
       </div>
-      {(profile.bio || profile.photos.length > 0) && (
+      {profile.bio && (
         <div className="field">
           自己紹介
-          {profile.bio && <p className="pre profile-bio">{profile.bio}</p>}
-          <ProfilePhotos photos={profile.photos} nickname={profile.nickname} />
+          <p className="pre profile-bio">{profile.bio}</p>
         </div>
       )}
       {profile.sports.length > 0 && (

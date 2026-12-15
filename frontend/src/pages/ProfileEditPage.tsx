@@ -3,7 +3,6 @@ import { errorMessage } from "../api/errors";
 import { Screen } from "../components/layout/Screen";
 import { LoginMethods } from "../components/LoginMethods";
 import { AvatarEditor } from "../components/profile/AvatarEditor";
-import { PhotosEditor } from "../components/profile/PhotosEditor";
 import { SportLevelsEditor } from "../components/profile/SportLevelsEditor";
 import { useAuth } from "../hooks/useAuth";
 import { useProfileEditor } from "../hooks/useProfileEditor";
@@ -55,10 +54,6 @@ function ProfileForm({ user }: { user: MyProfile }) {
             onChange={(e) => update({ bio: e.target.value })}
           />
         </label>
-        <div className="field">
-          自己紹介の写真
-          <PhotosEditor photos={user.photos} addPhoto={photos.addPhoto} removePhoto={photos.removePhoto} />
-        </div>
         <div className="fields-row">
           <div className="field">
             区分

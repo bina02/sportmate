@@ -1,7 +1,6 @@
 import { Link, useLocation } from "react-router";
 import { isMinorStudent } from "../components/AttendanceCard";
 import { Loading } from "../components/layout/Screen";
-import { ProfilePhotos } from "../components/ProfilePhotos";
 import { Avatar } from "../components/ui/Avatar";
 import { Icon } from "../components/ui/Icon";
 import { useAuth } from "../hooks/useAuth";
@@ -58,7 +57,6 @@ export function ProfilePage() {
             プロフィールを編集
           </Link>
         </section>
-        <ProfilePhotos photos={user.photos} nickname={user.nickname} />
 
         {a ? (
           <>
@@ -70,14 +68,6 @@ export function ProfilePage() {
               <div className={rate !== null && rate >= 0.9 ? "good" : rate !== null && rate < 0.8 ? "low" : undefined}>
                 <b>{rate === null ? "—" : `${Math.round(rate * 100)}%`}</b>
                 <small>出席率</small>
-              </div>
-              <div>
-                <b>{a.no_show}</b>
-                <small>無断欠席</small>
-              </div>
-              <div>
-                <b>{a.late_cancel}</b>
-                <small>直前キャンセル</small>
               </div>
             </div>
             <p className={rate === null || rate >= 0.9 ? "record-note good" : "record-note"}>

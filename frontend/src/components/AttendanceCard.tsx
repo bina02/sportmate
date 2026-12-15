@@ -15,14 +15,6 @@ export function AttendanceCard({ title, attendance }: { title: string; attendanc
           <dt>出席率</dt>
           <dd>{rate === null ? "記録なし" : `${Math.round(rate * 100)}%`}</dd>
         </div>
-        <div>
-          <dt>ノーショー(無断欠席)</dt>
-          <dd>{attendance.no_show}回</dd>
-        </div>
-        <div>
-          <dt>直前キャンセル</dt>
-          <dd>{attendance.late_cancel}回</dd>
-        </div>
       </dl>
     </div>
   );
