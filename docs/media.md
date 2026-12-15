@@ -61,11 +61,15 @@ Cost on the free plan: a picture is 20–150 KB, so a thousand players with a fu
 profile come to well under 1 GB of S3 (a few cents a month); transfer goes through
 CloudFront's free tier.
 
+## Account deletion
+
+退会 keeps the user row (anonymised), so the photo rows can't go by cascade.
+`AccountService.delete` clears the avatar and the photo rows in the same commit as
+the rest of the anonymising, then deletes the stored objects.
+
 ## Not done yet
 
 - Moderation (reporting an inappropriate picture). The block feature hides a player's
   profile, pictures included.
-- Account deletion doesn't exist yet. When it does, it must delete the account's
-  objects too (the rows go by cascade, the S3 objects don't).
 - If the API dies between writing an object and committing the row, the object is
   orphaned. Cheap to keep; a sweep of keys with no row could clean them up.

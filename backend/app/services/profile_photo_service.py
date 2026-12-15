@@ -80,6 +80,23 @@ class ProfilePhotoService:
         await self._session.refresh(user, ["photos"])
         return user
 
+    def detach_all(self, user: User) -> list[str]:
+        """Clear the avatar and every photo, for account deletion. Returns their URLs.
+
+        Not committed: the caller commits with the rest of its change, then passes the
+        URLs to `discard_all` so no object goes before the rows that point at it.
+        """
+        urls = [p.url for p in user.photos]
+        if user.avatar_url:
+            urls.append(user.avatar_url)
+        user.avatar_url = None
+        user.photos.clear()  # delete-orphan removes the rows on flush
+        return urls
+
+    async def discard_all(self, urls: list[str]) -> None:
+        for url in urls:
+            await self._discard(url)
+
     async def _store(self, user: User, folder: str, upload: bytes, spec: ImageSpec) -> str:
         # Pillow work takes tens of milliseconds per photo: keep it off the event loop.
         data = await asyncio.to_thread(process_image, upload, spec)

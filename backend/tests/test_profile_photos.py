@@ -2,9 +2,12 @@ import io
 from pathlib import Path
 
 from PIL import Image
+from sqlalchemy import func, select
 
 from app.core.config import get_settings
+from app.core.database import SessionLocal
 from app.domain.images import MAX_UPLOAD_BYTES
+from app.models import UserPhoto
 from app.services.profile_photo_service import MAX_PROFILE_PHOTOS
 from tests.conftest import bearer
 
@@ -143,3 +146,29 @@ async def test_photos_are_limited_and_deletable(client, signup):
 async def test_uploads_need_login(client):
     response = await client.post("/api/v1/users/me/avatar", files=upload(picture()))
     assert response.status_code == 401
+
+
+async def test_account_deletion_removes_pictures(client, signup):
+    account = await signup()
+    headers = bearer(account["access_token"])
+    await client.post("/api/v1/users/me/avatar", headers=headers, files=upload(picture()))
+    me = (
+        await client.post("/api/v1/users/me/photos", headers=headers, files=upload(picture()))
+    ).json()
+    urls = [me["avatar_url"], me["photos"][0]["url"]]
+
+    response = await client.request(
+        "DELETE", "/api/v1/users/me", headers=headers, json={"password": account["password"]}
+    )
+    assert response.status_code == 204, response.text
+
+    # The account row stays (anonymised), so the photo rows can't go by cascade.
+    async with SessionLocal() as session:
+        count = await session.scalar(
+            select(func.count())
+            .select_from(UserPhoto)
+            .where(UserPhoto.user_id == account["user"]["id"])
+        )
+    assert count == 0
+    for url in urls:
+        assert (await client.get(url)).status_code == 404

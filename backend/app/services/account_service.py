@@ -9,6 +9,7 @@ from app.repositories.account_key_repository import AccountKeyRepository
 from app.repositories.identity_repository import IdentityRepository
 from app.repositories.user_repository import UserRepository
 from app.services.participation_service import ParticipationService
+from app.services.profile_photo_service import ProfilePhotoService
 
 # What other players see in place of a deleted account: in games it played or hosted,
 # in game chats and in DMs.
@@ -35,10 +36,12 @@ class AccountService:
         session: AsyncSession,
         users: UserRepository,
         participations: ParticipationService,
+        photos: ProfilePhotoService,
     ) -> None:
         self._session = session
         self._users = users
         self._participations = participations
+        self._photos = photos
 
     async def delete(self, user: User, password: str | None) -> list[int]:
         """Delete the account. Returns the ids of the games it hosted that were called off.
@@ -64,14 +67,17 @@ class AccountService:
             if identity.provider == AuthProvider.LINE:
                 await keys.keep_line(user, identity.subject)
         await self._users.delete_links(user.id)
+        # The row stays, so the photos' ON DELETE CASCADE never fires: remove them here.
+        pictures = self._photos.detach_all(user)
 
         user.deleted_at = now
         user.email = None
         user.password_hash = None
         user.nickname = DELETED_NICKNAME
-        user.avatar_url = None
         user.bio = None
         user.home_area = None
         user.birth_date = None
         await self._session.commit()
+        # Stored files go only once the rows are gone (S3 on AWS).
+        await self._photos.discard_all(pictures)
         return called_off
