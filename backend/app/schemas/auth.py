@@ -10,7 +10,10 @@ from app.schemas.user import HomeArea, MyProfile, Nickname
 Password = Annotated[str, Field(min_length=8, max_length=128)]
 
 
-class SignupRequest(BaseModel):
+class PasswordAccountData(BaseModel):
+    """An email + password account. There is no sign-up endpoint for these any more
+    (new users sign up with LINE or Google); tests and the local demo data create them."""
+
     email: EmailStr
     password: Password
     nickname: Nickname

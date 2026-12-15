@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models import User
 from app.repositories.user_repository import UserRepository
-from app.schemas.auth import SignupRequest
+from app.schemas.auth import PasswordAccountData
 
 MIN_AGE = 13
 
@@ -38,7 +38,11 @@ class AuthService:
         self._session = session
         self._users = users
 
-    async def signup(self, data: SignupRequest, *, today: date | None = None) -> User:
+    async def create_password_account(
+        self, data: PasswordAccountData, *, today: date | None = None
+    ) -> User:
+        """Not reachable from the API: new users sign up with LINE or Google. Used by
+        tests and the local demo data."""
         if age_on(data.birth_date, today or date.today()) < MIN_AGE:
             raise AgeRequirementError(MIN_AGE)
 
@@ -62,6 +66,8 @@ class AuthService:
         return user
 
     async def authenticate(self, email: str, password: str) -> User:
+        """Email + password login, kept for accounts made before LINE/Google-only
+        sign-up so they can still get in and link a provider."""
         user = await self._users.get_by_email(normalize_email(email))
         password_ok = verify_password(password, user.password_hash if user else None)
         if user is None or not password_ok:
