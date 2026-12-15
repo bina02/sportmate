@@ -45,6 +45,12 @@ instead of `venue_id`:
 "location": { "lat": 26.316, "lng": 127.757, "note": "北谷公園 北側コート", "area": "北谷町" }
 ```
 
+The web app never asks the host for these numbers. The host searches for the place or
+taps a Google map (Maps JavaScript API with Places and Geocoding), and the pin fills in
+`lat`/`lng`, a suggested `note` (the place's name) and `area` (its municipality, when it
+is one of `GET /areas`). Coordinates outside Okinawa are refused on the map before the
+API's own range check.
+
 Friends who are already coming with the host go in `member_ids`. They are seated when
 the game is posted, without applying, and each gets an `ADDED_BY_FRIEND` notification
 with `data.by_host = true`:

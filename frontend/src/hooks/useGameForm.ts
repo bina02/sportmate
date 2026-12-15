@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { createGame } from "../api/games";
 import { listMyFriends } from "../api/users";
 import { searchVenues } from "../api/venues";
+import type { PlacePick } from "../components/place/PlacePicker";
 import { toGameTimes } from "../time";
 import type { BookingStatus, GameCreate, JoinPolicy, SkillLevel, Sport } from "../types/api";
 import { gameKey } from "./useGameDetail";
@@ -121,7 +122,19 @@ export function useGameForm(sports: Sport[]) {
           : draft.memberIds,
     });
 
-  // Pin the spot where the host is standing; typing coordinates is the fallback.
+  // The place name the map last filled in, replaced by the next pick unless the host edited it.
+  const pickedName = useRef("");
+  const pickPlace = ({ lat, lng, name, area }: PlacePick) => {
+    save.reset();
+    setDraft((d) => {
+      const noteIsOurs = d.pin.note === "" || d.pin.note === pickedName.current;
+      const note = name && noteIsOurs ? name : d.pin.note;
+      if (name && noteIsOurs) pickedName.current = name;
+      return { ...d, pin: { lat: lat.toFixed(6), lng: lng.toFixed(6), note, area: area ?? d.pin.area } };
+    });
+  };
+
+  // Pin the spot where the host is standing.
   const [locating, setLocating] = useState(false);
   const pinCurrentPosition = () => {
     if (!navigator.geolocation) return;
@@ -129,7 +142,7 @@ export function useGameForm(sports: Sport[]) {
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         setLocating(false);
-        update({ pin: { ...draft.pin, lat: coords.latitude.toFixed(6), lng: coords.longitude.toFixed(6) } });
+        pickPlace({ lat: coords.latitude, lng: coords.longitude });
       },
       () => setLocating(false),
       { enableHighAccuracy: true, timeout: 15_000 },
@@ -145,6 +158,7 @@ export function useGameForm(sports: Sport[]) {
     friends: friends.data ?? [],
     maxMembers,
     toggleMember,
+    pickPlace,
     pinCurrentPosition,
     locating,
     submit: () => save.mutate(draft),
