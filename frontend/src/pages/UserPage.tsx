@@ -113,8 +113,13 @@ export function UserPage() {
           <div className="muted">{profile.home_area ?? "エリア未設定"}</div>
         </div>
       </div>
-      {profile.bio && <p className="pre">{profile.bio}</p>}
-      <ProfilePhotos photos={profile.photos} nickname={profile.nickname} />
+      {(profile.bio || profile.photos.length > 0) && (
+        <div className="field">
+          自己紹介
+          {profile.bio && <p className="pre profile-bio">{profile.bio}</p>}
+          <ProfilePhotos photos={profile.photos} nickname={profile.nickname} />
+        </div>
+      )}
       {profile.sports.length > 0 && (
         <div className="field">
           種目別レベル

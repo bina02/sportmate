@@ -141,8 +141,9 @@ def get_participation_service(session: SessionDep, redis: RedisDep) -> Participa
 def get_account_service(
     session: SessionDep,
     participations: Annotated[ParticipationService, Depends(get_participation_service)],
+    photos: Annotated[ProfilePhotoService, Depends(get_profile_photo_service)],
 ) -> AccountService:
-    return AccountService(session, UserRepository(session), participations)
+    return AccountService(session, UserRepository(session), participations, photos)
 
 
 def get_chat_service(session: SessionDep, redis: RedisDep) -> ChatService:
