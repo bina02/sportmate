@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router";
 import { useAuth } from "../hooks/useAuth";
-import { isStandalone } from "../pwa";
 import { Loading } from "./layout/Screen";
 
 /** Sends signed-out visitors to the login page, then back here after they sign in. */
@@ -14,12 +13,11 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 }
 
 /**
- * The website lets visitors browse games without an account. The app installed on the
- * home screen opens on the login screen instead, like a native app.
+ * SportMate opens on the login screen for anyone signed out, in the browser as well as
+ * in the installed app. Links to a game or a search still open without an account.
  */
 export function AppStartGate({ children }: { children: ReactNode }) {
   const { user, isLoading } = useAuth();
-  if (!isStandalone()) return children;
   if (isLoading) return <Loading />;
   if (!user) return <Navigate to="/login" replace />;
   return children;

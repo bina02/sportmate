@@ -210,9 +210,10 @@ client adds it as `Authorization: Bearer …`. Any 401 on an authenticated reque
 the user out. `RequireAuth` sends signed-out visitors to the login page and back to
 where they were afterwards.
 
-The website lets visitors browse games without an account. The app installed on the
-home screen (standalone display mode) opens on the login screen instead, the way a
-native app would.
+Opening SportMate signed out shows the login screen first, in the browser as well as in
+the app installed on the home screen, the way a native app would. Links to a game
+(`/games/{id}`) and the search page still open without an account, so a shared game can
+be seen before signing up.
 
 Trade-off: a script injected into the page (XSS) could read `localStorage`.
 
