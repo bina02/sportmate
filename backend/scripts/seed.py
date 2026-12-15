@@ -31,6 +31,8 @@ SPORTS: list[tuple[str, str, int, int]] = [
     ("volleyball", "バレーボール", 12, 8),
     ("badminton", "バドミントン", 4, 2),
     ("tennis", "テニス", 4, 2),
+    # Any other sport; the host names it on the game (app/domain/sports.py).
+    ("other", "その他", 10, 2),
 ]
 
 # Municipality values sometimes carry an annotation such as "国頭村(名称から推定)".

@@ -5,7 +5,7 @@ import { GOOGLE_MAPS_API_KEY } from "../components/place/okinawa";
 import { PlacePicker } from "../components/place/PlacePicker";
 import { Avatar } from "../components/ui/Avatar";
 import { useGameForm } from "../hooks/useGameForm";
-import { useReferenceData } from "../hooks/useReferenceData";
+import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
 import { BOOKING_STATUS_LABELS, SKILL_LEVEL_LABELS } from "../labels";
 import { todayInOkinawa } from "../time";
 import type { BookingStatus, SkillLevel } from "../types/api";
@@ -118,6 +118,18 @@ export function GameCreatePage() {
           </div>
           {/* Keeps the browser's required check on the sport. */}
           <input className="visually-hidden" tabIndex={-1} aria-hidden="true" required value={draft.sport} onChange={() => {}} />
+          {draft.sport === OTHER_SPORT && (
+            <input
+              className="input"
+              aria-label="種目名"
+              required
+              maxLength={30}
+              autoFocus
+              placeholder="種目名を入力(例: ピックルボール)"
+              value={draft.sportName}
+              onChange={(e) => update({ sportName: e.target.value })}
+            />
+          )}
         </fieldset>
 
         <label className="field">

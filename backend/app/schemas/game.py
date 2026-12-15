@@ -6,6 +6,7 @@ from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, model_v
 
 from app.domain.areas import OKINAWA_LAT_RANGE, OKINAWA_LNG_RANGE
 from app.domain.enums import BookingStatus, CancelReason, GameStatus, JoinPolicy, SkillLevel
+from app.domain.sports import OTHER_SPORT
 from app.models import Game
 from app.schemas.user import HomeArea
 
@@ -14,6 +15,7 @@ MAX_LEAD_TIME = timedelta(days=90)
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 Players = Annotated[int, Field(ge=2, le=100)]
+SportName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 
 
 class PinnedLocation(BaseModel):
@@ -34,6 +36,9 @@ class PinnedLocation(BaseModel):
 class GameCreate(BaseModel):
     title: Title
     sport: str = Field(description="Sport code, e.g. futsal")
+    sport_name: SportName | None = Field(
+        None, description='The sport\'s name, required when sport is "other" and only then'
+    )
     venue_id: int | None = Field(None, description="A venue from GET /venues")
     location: PinnedLocation | None = Field(None, description="Use instead of venue_id")
     starts_at: AwareDatetime
@@ -55,6 +60,8 @@ class GameCreate(BaseModel):
 
     @model_validator(mode="after")
     def _check(self) -> Self:
+        if (self.sport == OTHER_SPORT) != (self.sport_name is not None):
+            raise ValueError('sport_name is required for sport "other" and only for it')
         if (self.venue_id is None) == (self.location is None):
             raise ValueError("give either venue_id or location, not both")
         if self.ends_at <= self.starts_at:
@@ -176,7 +183,7 @@ def _summary_fields(game: Game) -> dict[str, object]:
     return {
         "id": game.id,
         "title": game.title,
-        "sport": SportSummary(code=game.sport.code, name=game.sport.name),
+        "sport": SportSummary(code=game.sport.code, name=game.sport_name or game.sport.name),
         "area": game.area,
         "place_name": game.venue.name if game.venue else (game.location_note or ""),
         "starts_at": game.starts_at,

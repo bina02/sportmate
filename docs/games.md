@@ -59,11 +59,20 @@ with `data.by_host = true`:
 "member_ids": [12, 31]
 ```
 
+For a sport outside the list, send `sport: "other"` (その他) with the host's own name for
+it. Lists and detail pages show that name, and `?sport=other` finds these games. `other` is
+not accepted as a profile sport.
+
+```json
+"sport": "other", "sport_name": "ピックルボール"
+```
+
 ## Rules checked on creation
 
 | Rule | Response |
 | --- | --- |
 | Exactly one of `venue_id` and `location` | 422 |
+| `sport_name` (1–30 characters) with `sport: "other"`, and only then | 422 |
 | Times carry a UTC offset; start is in the future and at most 90 days ahead | 422 |
 | End is after start; a game lasts at most 12 hours | 422 |
 | Capacity 2–100; `min_players` 2–capacity | 422 |

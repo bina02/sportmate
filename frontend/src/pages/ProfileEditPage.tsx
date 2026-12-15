@@ -3,7 +3,7 @@ import { errorMessage } from "../api/errors";
 import { Screen } from "../components/layout/Screen";
 import { useAuth } from "../hooks/useAuth";
 import { useProfileEditor } from "../hooks/useProfileEditor";
-import { useReferenceData } from "../hooks/useReferenceData";
+import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
 import { SKILL_LEVEL_LABELS, STUDENT_TYPE_LABELS } from "../labels";
 import type { MyProfile, SkillLevel, StudentType } from "../types/api";
 
@@ -15,6 +15,7 @@ export function ProfileEditPage() {
 
 function ProfileForm({ user }: { user: MyProfile }) {
   const { sports, areas } = useReferenceData();
+  const profileSports = sports.filter((s) => s.code !== OTHER_SPORT);
   const { draft, update, setSportLevel, save, saving } = useProfileEditor(user);
 
   const onSubmit = (e: FormEvent) => {
@@ -76,7 +77,7 @@ function ProfileForm({ user }: { user: MyProfile }) {
         <fieldset className="field">
           <legend>種目とレベル</legend>
           <div className="card sport-levels">
-            {sports.map((s) => (
+            {profileSports.map((s) => (
               <label key={s.code} className="row between">
                 <span className="sport-name">{s.name}</span>
                 <select

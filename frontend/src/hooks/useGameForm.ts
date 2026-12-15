@@ -8,6 +8,7 @@ import type { PlacePick } from "../components/place/PlacePicker";
 import { toGameTimes } from "../time";
 import type { BookingStatus, GameCreate, JoinPolicy, SkillLevel, Sport } from "../types/api";
 import { gameKey } from "./useGameDetail";
+import { OTHER_SPORT } from "./useReferenceData";
 import { myGamesKey } from "./useMyGames";
 
 export type PlaceMode = "venue" | "pin";
@@ -15,6 +16,8 @@ export type PlaceMode = "venue" | "pin";
 export type GameDraft = {
   title: string;
   sport: string;
+  /** The sport's name when sport is その他. */
+  sportName: string;
   placeMode: PlaceMode;
   venueId: string;
   pin: { lat: string; lng: string; note: string; area: string };
@@ -36,6 +39,7 @@ export type GameDraft = {
 const EMPTY: GameDraft = {
   title: "",
   sport: "",
+  sportName: "",
   placeMode: "venue",
   venueId: "",
   pin: { lat: "", lng: "", note: "", area: "" },
@@ -58,6 +62,7 @@ function toRequest(d: GameDraft): GameCreate {
   return {
     title: d.title,
     sport: d.sport,
+    sport_name: d.sport === OTHER_SPORT ? d.sportName.trim() : undefined,
     ...(d.placeMode === "venue"
       ? { venue_id: Number(d.venueId) }
       : { location: { lat: Number(d.pin.lat), lng: Number(d.pin.lng), note: d.pin.note, area: d.pin.area } }),
@@ -79,10 +84,10 @@ export function useGameForm(sports: Sport[]) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<GameDraft>(EMPTY);
 
-  // Venues that list the chosen sport.
+  // Venues that list the chosen sport; any venue for a sport outside the list.
   const venues = useQuery({
     queryKey: ["venues", draft.sport],
-    queryFn: () => searchVenues({ sport: draft.sport }),
+    queryFn: () => searchVenues(draft.sport === OTHER_SPORT ? {} : { sport: draft.sport }),
     enabled: draft.sport !== "",
   });
 

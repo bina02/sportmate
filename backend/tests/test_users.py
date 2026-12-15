@@ -97,6 +97,16 @@ async def test_replace_sports_rejects_unknown_or_repeated_codes(client, signup, 
     assert repeated.status_code == 422
 
 
+async def test_other_is_not_a_profile_sport(client, signup, sports):
+    user = await signup()
+    response = await client.put(
+        "/api/v1/users/me/sports",
+        headers=bearer(user["access_token"]),
+        json={"sports": [{"sport": "other", "skill_level": "BEGINNER"}]},
+    )
+    assert response.status_code == 422
+
+
 async def test_public_profile_hides_private_fields(client, signup, sports):
     viewer = await signup()
     target = await signup(home_area="沖縄市")

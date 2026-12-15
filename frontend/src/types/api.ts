@@ -102,6 +102,8 @@ export type PinnedLocation = { lat: number; lng: number; note: string; area: str
 export type GameCreate = {
   title: string;
   sport: string;
+  /** Required with sport "other" (その他), the host's own name for it. */
+  sport_name?: string;
   venue_id?: number;
   location?: PinnedLocation;
   starts_at: string;
