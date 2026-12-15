@@ -1,17 +1,23 @@
 import { AppLogo } from "../ui/AppLogo";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { finishPractice } from "../../tutorial";
+import { finishPractice, practiceAutoStart, practiceAutoStarted } from "../../tutorial";
 import { Icon } from "../ui/Icon";
 import { Sheet } from "../ui/Sheet";
 
 /**
  * The practice game at the top of home for a new player, with a coach's note under it.
  * 参加 opens the same kind of confirmation as a real game, then the practice chat.
+ * Right after signing up, that confirmation opens by itself the first time home shows.
  */
 export function PracticeSpot({ onSkip }: { onSkip: () => void }) {
   const navigate = useNavigate();
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState(practiceAutoStart);
+
+  // Only the first visit to home opens it; closing it leaves the card to tap later.
+  useEffect(() => {
+    practiceAutoStarted();
+  }, []);
 
   return (
     <section className="practice-spot">
