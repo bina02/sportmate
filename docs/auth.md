@@ -210,9 +210,9 @@ client adds it as `Authorization: Bearer …`. Any 401 on an authenticated reque
 the user out. `RequireAuth` sends signed-out visitors to the login page and back to
 where they were afterwards.
 
-The website lets visitors browse games without an account. The app installed on the
-home screen (standalone display mode) opens on the login screen instead, the way a
-native app would.
+Signed-out visitors start on the login screen, on the website and in the app installed
+on the home screen alike. A shared game link (`/games/{id}`) and the game search still
+open without an account, so an invitation can be read before signing up.
 
 Trade-off: a script injected into the page (XSS) could read `localStorage`.
 
