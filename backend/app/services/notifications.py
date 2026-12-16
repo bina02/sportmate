@@ -1,4 +1,6 @@
+import asyncio
 import logging
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -7,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.domain.enums import NotificationKind
 from app.domain.events import EventPublisher
 from app.domain.notifications import Notification, Notifier
-from app.models import User
+from app.models import NotificationOutbox, User
 from app.repositories.notification_repository import NotificationRepository
 
 logger = logging.getLogger(__name__)
@@ -15,6 +17,12 @@ logger = logging.getLogger(__name__)
 
 class LogNotifier:
     """`Notifier` that only logs. For running without Redis, and for tests."""
+
+    async def prepare(self, notifications: Sequence[Notification]) -> None:
+        pass
+
+    async def finish(self) -> None:
+        pass
 
     async def send(self, notification: Notification) -> None:
         logger.info(
@@ -51,14 +59,42 @@ class LiveNotifier:
     def __init__(self, events: EventPublisher) -> None:
         self._events = events
 
+    async def prepare(self, notifications: Sequence[Notification]) -> None:
+        pass
+
+    async def finish(self) -> None:
+        pass
+
     async def send(self, notification: Notification) -> None:
         await self._events.publish([notification.user_id], live_payload(notification))
 
 
+def _to_notification(row: NotificationOutbox) -> Notification:
+    return Notification(
+        user_id=row.user_id,
+        kind=NotificationKind(row.kind),
+        game_id=row.game_id,
+        dedupe_key=row.dedupe_key,
+        data=row.data,
+        id=row.id,
+        created_at=row.created_at,
+    )
+
+
 class NotificationDispatcher:
-    """Delivers queued notifications. Run by the worker; safe to run from several."""
+    """Delivers queued notifications. Run by the worker; safe to run from several.
+
+    Delivery is at most once. A batch is claimed and marked sent in one short
+    transaction, then pushed with no transaction open, so a slow push service holds no
+    locks. If the process dies after the claim, that batch is not pushed; it is in the
+    inbox all the same, which is where the user reads it. A row that cannot be sent
+    (an unknown kind, a notifier that raises) is logged and skipped, never retried, so
+    it cannot hold the queue up.
+    """
 
     BATCH_SIZE = 100
+    # Notifications of one batch being pushed at the same time.
+    CONCURRENCY = 10
 
     def __init__(
         self, session: AsyncSession, outbox: NotificationRepository, notifier: Notifier
@@ -68,30 +104,40 @@ class NotificationDispatcher:
         self._notifier = notifier
 
     async def deliver_pending(self) -> int:
-        """Send one batch and mark it sent. Returns how many were delivered.
-
-        Rows are locked with SKIP LOCKED, so two workers never pick the same one. If
-        the notifier fails, the batch stays queued and the next run tries again.
-        """
-        rows = await self._outbox.claim_unsent(self.BATCH_SIZE)
+        """Claim one batch and push it. Returns how many rows were taken off the queue."""
+        rows = await self._outbox.claim_unsent(self.BATCH_SIZE, datetime.now(UTC))
+        batch: list[Notification] = []
+        for row in rows:
+            try:
+                batch.append(_to_notification(row))
+            except ValueError:
+                logger.error("skipping notification %s of unknown kind %r", row.id, row.kind)
+        # Devices and game titles for the whole batch, before the claim commits. If this
+        # fails the claim rolls back and the next run tries the batch again.
         try:
-            for row in rows:
-                await self._notifier.send(
-                    Notification(
-                        user_id=row.user_id,
-                        kind=NotificationKind(row.kind),
-                        game_id=row.game_id,
-                        dedupe_key=row.dedupe_key,
-                        data=row.data,
-                        id=row.id,
-                        created_at=row.created_at,
+            await self._notifier.prepare(batch)
+        except BaseException:
+            await self._session.rollback()
+            raise
+        await self._session.commit()
+        if not rows:
+            return 0
+
+        gate = asyncio.Semaphore(self.CONCURRENCY)
+
+        async def send(notification: Notification) -> None:
+            async with gate:
+                try:
+                    await self._notifier.send(notification)
+                except Exception:
+                    logger.exception(
+                        "could not push notification %s; it stays in the inbox", notification.id
                     )
-                )
-                self._outbox.mark_sent(row, datetime.now(UTC))
-        finally:
-            # Keep what was delivered even if a later one failed.
-            await self._session.commit()
-        return sum(1 for row in rows if row.sent_at is not None)
+
+        await asyncio.gather(*(send(n) for n in batch))
+        await self._notifier.finish()
+        await self._session.commit()
+        return len(rows)
 
 
 class NotificationService:

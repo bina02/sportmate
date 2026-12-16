@@ -90,8 +90,12 @@ default), each game in its own transaction under its exclusive seat lock:
   are handed over when they free up, so this normally finds nothing. It covers seats
   that became available outside a request, such as a Redis seat counter that was too
   low and has been reloaded.
-- **Deliver notifications** from the outbox, on its own shorter interval
-  (`NOTIFICATION_INTERVAL_SECONDS`, 2 by default).
+- **Deliver notifications** from the outbox, in a loop of its own on a shorter
+  interval (`NOTIFICATION_INTERVAL_SECONDS`, 2 by default), so a slow push service
+  never delays expiring offers.
+
+Each job runs in its own session; one that fails is logged and rolled back, and the
+jobs after it still run on that tick.
 
 Every job can run from several workers at once: the seat lock serializes work on one
 game, and an offer that is already closed is not found again.
@@ -111,9 +115,9 @@ event again does nothing.
 | `SEAT_OFFER_EXPIRED` | A player whose offer ran out | `seat-offer-expired:{offer}` |
 | `WAITLIST_SEAT_FREE` | The host of an approval game | One per freed seat |
 
-The worker picks undelivered rows with `FOR UPDATE SKIP LOCKED`, hands them to the
-`Notifier` and sets `sent_at`. Two workers never pick the same row. If delivery fails
-the row stays queued. [notifications.md](notifications.md) lists every kind and
+The worker claims undelivered rows with `FOR UPDATE SKIP LOCKED`, sets `sent_at` and
+commits, then hands them to the `Notifier` with no transaction open. Two workers never
+pick the same row, and a row is pushed at most once; the inbox has it either way. [notifications.md](notifications.md) lists every kind and
 describes the inbox and live delivery.
 
 ## Tests

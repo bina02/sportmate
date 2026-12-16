@@ -9,6 +9,8 @@ into the text shown on the lock screen.
 
 import json
 import logging
+from collections import defaultdict
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
@@ -103,8 +105,10 @@ def time_to_live(notification: Notification, now: datetime) -> int:
 class WebPushNotifier:
     """`Notifier` that sends a notification to every device the user registered.
 
-    A failing push service does not hold the notification back: it is in the inbox and
-    on open connections already. Devices the push service reports gone are forgotten.
+    Best effort: a failing push service does not hold the notification back, it is in
+    the inbox and on open connections already. Devices and game titles of a whole batch
+    are loaded in `prepare`; devices the push service reports gone are deleted in
+    `finish`, both inside the dispatcher's short transactions.
     """
 
     def __init__(
@@ -116,12 +120,25 @@ class WebPushNotifier:
         self._subscriptions = subscriptions
         self._games = games
         self._sender = sender
+        self._devices: dict[int, list[PushSubscription]] = {}
+        self._titles: dict[int, str] = {}
+        self._gone: set[str] = set()
+
+    async def prepare(self, notifications: Sequence[Notification]) -> None:
+        devices: dict[int, list[PushSubscription]] = defaultdict(list)
+        for device in await self._subscriptions.of_users({n.user_id for n in notifications}):
+            devices[device.user_id].append(device)
+        self._devices = dict(devices)
+        self._titles = await self._games.titles(
+            {n.game_id for n in notifications if n.game_id and n.user_id in self._devices}
+        )
+        self._gone = set()
 
     async def send(self, notification: Notification) -> None:
-        devices = await self._subscriptions.of_user(notification.user_id)
+        devices = self._devices.get(notification.user_id)
         if not devices:
             return
-        title = await self._games.title(notification.game_id) if notification.game_id else None
+        title = self._titles.get(notification.game_id) if notification.game_id else None
         payload = json.dumps(
             push_payload(notification, title),
             default=str,
@@ -129,15 +146,19 @@ class WebPushNotifier:
         )
         ttl = time_to_live(notification, datetime.now(UTC))
         urgency = "high" if notification.kind in _URGENT else "normal"
-        gone = []
         for device in devices:
+            if device.endpoint in self._gone:
+                continue
             try:
                 await self._sender.send(device, payload, ttl=ttl, urgency=urgency)
             except SubscriptionGoneError:
-                gone.append(device.endpoint)
+                self._gone.add(device.endpoint)
             except Exception:
                 logger.warning("web push to user %s failed", notification.user_id, exc_info=True)
-        await self._subscriptions.remove_endpoints(gone)
+
+    async def finish(self) -> None:
+        await self._subscriptions.remove_endpoints(self._gone)
+        self._devices, self._titles, self._gone = {}, {}, set()
 
 
 class FanOutNotifier:
@@ -146,9 +167,17 @@ class FanOutNotifier:
     def __init__(self, *notifiers: Notifier) -> None:
         self._notifiers = notifiers
 
+    async def prepare(self, notifications: Sequence[Notification]) -> None:
+        for notifier in self._notifiers:
+            await notifier.prepare(notifications)
+
     async def send(self, notification: Notification) -> None:
         for notifier in self._notifiers:
             await notifier.send(notification)
+
+    async def finish(self) -> None:
+        for notifier in self._notifiers:
+            await notifier.finish()
 
 
 class PushSubscriptionService:
