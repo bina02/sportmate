@@ -30,7 +30,12 @@ from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.schedule_repository import ScheduleRepository
 from app.repositories.seat_offer_repository import SeatOfferRepository
 from app.services.game_service import GameNotFoundError, ScheduleConflictError
-from app.services.waitlist_service import SeatHandover, game_confirmed, warn_blockers
+from app.services.waitlist_service import (
+    SeatHandover,
+    booking_needed,
+    game_confirmed,
+    warn_blockers,
+)
 
 __all__ = ["MAX_COMPANIONS", "ParticipationService"]
 
@@ -746,6 +751,7 @@ class ParticipationService:
                     ),
                 )
             )
+            await self._notifications.enqueue(await booking_needed(self._games, game_id))
 
     def _fresh_row(
         self, row: Participation | None, game_id: int, user_id: int, group_id: UUID | None

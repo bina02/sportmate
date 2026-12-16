@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Query, Response, UploadFile, statu
 
 from app.api.deps import (
     CurrentUserDep,
+    GameBookingServiceDep,
     GameCoverServiceDep,
     GameServiceDep,
     OptionalUserDep,
@@ -14,7 +15,7 @@ from app.api.deps import (
 from app.api.v1.uploads import UPLOAD_GUARDS, UPLOAD_RESPONSES, read_upload
 from app.domain.images import InvalidImageError
 from app.models import User
-from app.schemas.game import GameCancel, GameCreate, GameDetail, GameSummary
+from app.schemas.game import GameBooked, GameCancel, GameCreate, GameDetail, GameSummary
 from app.services.game_service import (
     GameNotFoundError,
     GameService,
@@ -116,6 +117,38 @@ async def cancel_game(
     except GameClosedError:
         raise HTTPException(409, "This game can no longer be cancelled") from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{game_id}/booked",
+    response_model=GameDetail,
+    responses={
+        403: {"description": "Not the host"},
+        404: {"description": "No such game"},
+        409: {"description": "The game was cancelled or has finished"},
+    },
+)
+async def mark_booked(
+    game_id: int,
+    host: CurrentUserDep,
+    booking: GameBookingServiceDep,
+    games: GameServiceDep,
+    body: GameBooked | None = None,
+) -> GameDetail:
+    """Host only. The venue is booked (予約完了).
+
+    For a game posted with `booking_status` PENDING: it becomes BOOKED, and the game is
+    no longer cancelled for want of a booking 24 hours before the start.
+    """
+    try:
+        await booking.mark_booked(game_id, host, body.court_no if body else None)
+    except GameNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Game not found") from None
+    except NotHostError:
+        raise HTTPException(403, "Only the host can change the booking") from None
+    except GameClosedError:
+        raise HTTPException(409, "This game can no longer be changed") from None
+    return await _detail(game_id, host, games)
 
 
 _cover_errors: dict[int | str, dict[str, object]] = {

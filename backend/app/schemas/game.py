@@ -6,6 +6,7 @@ from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, model_v
 
 from app.domain.areas import OKINAWA_LAT_RANGE, OKINAWA_LNG_RANGE
 from app.domain.enums import BookingStatus, CancelReason, GameLevel, GameStatus, JoinPolicy
+from app.domain.schedule import BOOKING_DEADLINE_BEFORE
 from app.domain.sports import OTHER_SPORT
 from app.models import Game
 from app.schemas.user import HomeArea
@@ -15,6 +16,7 @@ MAX_LEAD_TIME = timedelta(days=90)
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 Players = Annotated[int, Field(ge=2, le=100)]
+CourtNo = Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)]
 SportName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 
 
@@ -49,8 +51,11 @@ class GameCreate(BaseModel):
     )
     join_policy: JoinPolicy = JoinPolicy.FREE
     skill_level: GameLevel = Field(description="ANY: open to every level")
-    booking_status: BookingStatus
-    court_no: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)] | None = None
+    booking_status: BookingStatus = Field(
+        description="PENDING: booked once enough players join; cancelled if still "
+        "unbooked 24 hours before the start"
+    )
+    court_no: CourtNo | None = None
     fee_note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None = None
     notes: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None
 
@@ -71,6 +76,14 @@ class GameCreate(BaseModel):
             raise ValueError("games can be posted up to 90 days ahead")
         if self.min_players is not None and self.min_players > self.capacity:
             raise ValueError("min_players cannot exceed capacity")
+        if (
+            self.booking_status == BookingStatus.PENDING
+            and self.starts_at - now <= BOOKING_DEADLINE_BEFORE
+        ):
+            # It would be cancelled by the next run of the worker.
+            raise ValueError(
+                "booking_status PENDING needs a start more than 24 hours away; book the venue first"
+            )
         return self
 
 
@@ -118,6 +131,7 @@ class GameSummary(BaseModel):
     cancel_note: str | None = Field(description="The host's words when they called it off")
     join_policy: JoinPolicy
     skill_level: GameLevel
+    booking_status: BookingStatus = Field(description="PENDING: the venue is not booked yet")
     cover_url: str | None = Field(
         description="The host's photo. None: show the sport's preset picture"
     )
@@ -132,7 +146,6 @@ class GameDetail(GameSummary):
     venue: VenueSummary | None
     location: LocationRead | None
     min_players: int | None
-    booking_status: BookingStatus
     court_no: str | None
     fee_note: str | None
     notes: str | None
@@ -169,7 +182,6 @@ class GameDetail(GameSummary):
             ),
             location=location,
             min_players=game.min_players,
-            booking_status=game.booking_status,
             court_no=game.court_no,
             fee_note=game.fee_note,
             notes=game.notes,
@@ -197,8 +209,13 @@ def _summary_fields(game: Game) -> dict[str, object]:
         "cancel_note": game.cancel_note,
         "join_policy": game.join_policy,
         "skill_level": game.skill_level,
+        "booking_status": game.booking_status,
         "cover_url": game.cover_url,
     }
+
+
+class GameBooked(BaseModel):
+    court_no: CourtNo | None = Field(None, description="Replaces the court number, if given")
 
 
 class GameCancel(BaseModel):

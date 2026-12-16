@@ -14,6 +14,9 @@ export const getGame = (id: number) => apiGet<GameDetail>(`/games/${id}`);
 export const createGame = (body: GameCreate) => apiPost<GameDetail>("/games", body);
 /** Host only. Calls the game off; `note` is shown to everyone in it. */
 export const cancelGame = (id: number, note: string) => apiPost<void>(`/games/${id}/cancel`, { note: note.trim() || null });
+/** Host only. The venue is booked (予約完了); `courtNo` replaces the court number when given. */
+export const markBooked = (id: number, courtNo: string) =>
+  apiPost<GameDetail>(`/games/${id}/booked`, { court_no: courtNo.trim() || null });
 /** Host only. The photo at the top of the game, in place of the sport's preset picture. */
 export const uploadCover = (id: number, file: Blob, name: string) =>
   apiUpload<GameDetail>(`/games/${id}/cover`, file, name, "PUT");

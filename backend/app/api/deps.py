@@ -34,6 +34,7 @@ from app.services.account_service import AccountService
 from app.services.attendance_service import AttendanceService
 from app.services.auth_service import AuthService
 from app.services.chat_service import ChatService
+from app.services.game_booking_service import GameBookingService
 from app.services.game_cover_service import GameCoverService
 from app.services.game_service import GameService
 from app.services.host_transfer_service import HostTransferService
@@ -104,6 +105,10 @@ def get_game_cover_service(
     session: SessionDep, storage: Annotated[MediaStorage, Depends(get_media_storage)]
 ) -> GameCoverService:
     return GameCoverService(session, storage, get_settings().media_base_url)
+
+
+def get_game_booking_service(session: SessionDep) -> GameBookingService:
+    return GameBookingService(session)
 
 
 def get_social_service(session: SessionDep) -> SocialService:
@@ -229,6 +234,7 @@ OAuthServiceDep = Annotated[OAuthService, Depends(get_oauth_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 ProfilePhotoServiceDep = Annotated[ProfilePhotoService, Depends(get_profile_photo_service)]
 GameCoverServiceDep = Annotated[GameCoverService, Depends(get_game_cover_service)]
+GameBookingServiceDep = Annotated[GameBookingService, Depends(get_game_booking_service)]
 AccountServiceDep = Annotated[AccountService, Depends(get_account_service)]
 AttendanceServiceDep = Annotated[AttendanceService, Depends(get_attendance_service)]
 HostTransferServiceDep = Annotated[HostTransferService, Depends(get_host_transfer_service)]

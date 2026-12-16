@@ -94,9 +94,10 @@ export type Sport = {
 
 export type GameStatus = "OPEN" | "CONFIRMED" | "CANCELLED" | "FINISHED";
 export type JoinPolicy = "FREE" | "APPROVAL";
-export type BookingStatus = "BOOKED" | "NOT_NEEDED";
+/** PENDING: 人数が集まり次第予約. The host books once the game fills. */
+export type BookingStatus = "BOOKED" | "NOT_NEEDED" | "PENDING";
 
-export type CancelReason = "NOT_ENOUGH_PLAYERS" | "HOST_WITHDREW" | "HOST_CANCELLED";
+export type CancelReason = "NOT_ENOUGH_PLAYERS" | "HOST_WITHDREW" | "HOST_CANCELLED" | "BOOKING_NOT_MADE";
 
 export type GameSummary = {
   id: number;
@@ -115,6 +116,8 @@ export type GameSummary = {
   cancel_note: string | null;
   join_policy: JoinPolicy;
   skill_level: GameLevel;
+  /** PENDING: the venue is not booked yet. */
+  booking_status: BookingStatus;
   /** The host's own photo. null: the sport's preset picture (sportCover.ts). */
   cover_url: string | null;
 };
@@ -124,7 +127,6 @@ export type GameDetail = GameSummary & {
   venue: Pick<Venue, "id" | "name" | "area" | "address" | "lat" | "lng" | "booking_url"> | null;
   location: { lat: string; lng: string; note: string | null } | null;
   min_players: number | null;
-  booking_status: BookingStatus;
   court_no: string | null;
   fee_note: string | null;
   notes: string | null;
@@ -222,6 +224,7 @@ export type NotificationKind =
   | "REMOVED_BY_HOST"
   | "CHECK_IN_OPEN"
   | "NO_SHOW_RECORDED"
+  | "BOOKING_NEEDED"
   | "BLOCKED_USER_JOINED"
   | "HOST_TRANSFER_REQUESTED"
   | "HOST_TRANSFER_ACCEPTED"

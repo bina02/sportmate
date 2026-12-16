@@ -41,6 +41,9 @@ class CancelReason(StrEnum):
     HOST_WITHDREW = "HOST_WITHDREW"
     # The host called the game off (rain, no court, ...). `games.cancel_note` may say why.
     HOST_CANCELLED = "HOST_CANCELLED"
+    # The host chose to book the venue once enough players joined (BookingStatus.PENDING)
+    # and had not marked it booked by the deadline. Not charged to the host.
+    BOOKING_NOT_MADE = "BOOKING_NOT_MADE"
 
 
 class JoinPolicy(StrEnum):
@@ -51,6 +54,9 @@ class JoinPolicy(StrEnum):
 class BookingStatus(StrEnum):
     BOOKED = "BOOKED"
     NOT_NEEDED = "NOT_NEEDED"
+    # 人数が集まり次第予約: the host books once the game fills, and marks it BOOKED.
+    # Still PENDING at BOOKING_DEADLINE_BEFORE the start: the game is cancelled.
+    PENDING = "PENDING"
 
 
 class ParticipationStatus(StrEnum):
@@ -140,6 +146,9 @@ class NotificationKind(StrEnum):
     # To the former host.
     HOST_TRANSFER_ACCEPTED = "HOST_TRANSFER_ACCEPTED"
     HOST_TRANSFER_DECLINED = "HOST_TRANSFER_DECLINED"
+    # To the host of a game whose venue is still to be booked: it has filled up, book
+    # it now. `data.deadline` is when the game is cancelled if it is still not booked.
+    BOOKING_NEEDED = "BOOKING_NEEDED"
     # Attendance is final and this player was recorded as a no-show.
     NO_SHOW_RECORDED = "NO_SHOW_RECORDED"
 

@@ -34,6 +34,19 @@ export function formatTime(instant: string): string {
   return timeFormat.format(new Date(instant));
 }
 
+/** "12/19(金) 19:00" */
+export function formatDayTime(instant: string): string {
+  return `${dayFormat.format(new Date(instant))} ${formatTime(instant)}`;
+}
+
+/** Before this long ahead of the start, a venue left as 人数が集まり次第予約 must be booked. */
+export const BOOKING_DEADLINE_BEFORE_MS = 24 * 3_600_000;
+
+/** When a game still waiting for its venue booking is cancelled. */
+export function bookingDeadline(startsAt: string): string {
+  return new Date(new Date(startsAt).getTime() - BOOKING_DEADLINE_BEFORE_MS).toISOString();
+}
+
 /** Today's date in Okinawa as YYYY-MM-DD, for date inputs. */
 export function todayInOkinawa(): string {
   return isoDate.format(new Date());
