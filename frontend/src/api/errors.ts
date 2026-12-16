@@ -38,6 +38,7 @@ const GAME_RULES: { match: string; message: string; step: 1 | 2 }[] = [
   { match: "at most 12 hours", message: "試合時間は最長12時間です。", step: 1 },
   { match: "ends_at must be after starts_at", message: "終了時刻は開始時刻より後にしてください。", step: 1 },
   { match: "min_players cannot exceed capacity", message: "最少人数は定員以下にしてください。", step: 1 },
+  { match: "booking_status PENDING needs a start", message: "「人数が集まり次第予約」は開始の24時間以上前の試合でのみ選べます。会場を予約してから公開してください。", step: 2 },
   { match: "leave at least one seat open", message: "募集のため、最低1枠は空けてください。確定メンバーを減らしてください。", step: 2 },
   { match: "each member can be listed once", message: "同じフレンドが重複しています。", step: 2 },
 ];

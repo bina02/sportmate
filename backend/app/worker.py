@@ -48,6 +48,10 @@ async def run_jobs() -> None:
         cancelled = await lifecycle.cancel_underfilled_games()
         if cancelled:
             logger.info("cancelled %d game(s) below their minimum: %s", len(cancelled), cancelled)
+        # After the minimum-players check: a game short of players says so, not this.
+        unbooked = await lifecycle.cancel_unbooked_games()
+        if unbooked:
+            logger.info("cancelled %d game(s) never booked: %s", len(unbooked), unbooked)
 
         waitlist = WaitlistService(
             session,

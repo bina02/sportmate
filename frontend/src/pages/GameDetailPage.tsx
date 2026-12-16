@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useParams } from "react-router";
 import { GameTags, SeatBar, seatSummary } from "../components/GameCard";
 import { SportCover } from "../components/ui/SportCover";
 import { GameTabs } from "../components/game/GameTabs";
+import { BookingNotice } from "../components/game/BookingNotice";
 import { CancelGame } from "../components/game/CancelGame";
 import { CoverEditor } from "../components/game/CoverEditor";
 import { HostRequests } from "../components/game/HostRequests";
@@ -122,6 +123,10 @@ function GameDetailView({ game }: { game: GameDetail }) {
         <SeatBar game={game} />
       </div>
 
+      {game.booking_status === "PENDING" && (game.status === "OPEN" || game.status === "CONFIRMED") && (
+        <BookingNotice game={game} isHost={isHost} />
+      )}
+
       <div className="row">
         <Avatar person={game.host} />
         <div className="grow">
@@ -181,7 +186,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
         <div>
           <dt>会場予約</dt>
           <dd>
-            {BOOKING_STATUS_LABELS[game.booking_status]}
+            {game.booking_status === "PENDING" ? `未予約(${BOOKING_STATUS_LABELS.PENDING})` : BOOKING_STATUS_LABELS[game.booking_status]}
             {game.court_no && `・コート ${game.court_no}`}
             {game.venue?.booking_url && (
               <a href={game.venue.booking_url} target="_blank" rel="noreferrer">

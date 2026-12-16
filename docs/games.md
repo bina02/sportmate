@@ -167,6 +167,26 @@ the same order as leaving and accepting a hand-over. `host_id` is read under the
 lock, so a hand-over accepted a moment earlier makes the old host's request a 403,
 and one accepted afterwards finds the game cancelled (409).
 
+## Booking the venue once enough players join
+
+Courts and gyms are often booked only once the game is sure to happen. A host can post
+with `booking_status = PENDING` (人数が集まり次第予約) instead of `BOOKED` or `NOT_NEEDED`.
+
+| Rule | Detail |
+| --- | --- |
+| Posting | Only for a game starting more than 24 hours ahead (422 otherwise): it would be cancelled at once |
+| Shown | `booking_status` is on list rows too, so cards say 会場予約前 and the detail page says until when it must be booked |
+| Filled up | When the game fills (`OPEN -> CONFIRMED`), the host gets `BOOKING_NEEDED` with `data.deadline`, once per game |
+| Booked | `POST /games/{id}/booked` (host only, live games): `PENDING -> BOOKED`, with an optional `court_no` that replaces the game's. Repeating it is harmless |
+| Deadline | `BOOKING_DEADLINE_BEFORE` (24 hours) before the start the worker cancels games still `PENDING`: `cancel_reason = BOOKING_NOT_MADE`, `GAME_CANCELLED` to everyone in the game, the host included |
+| Records | Nobody is charged for it, the host included: the host said up front the booking depended on players |
+
+24 hours is the same moment as the minimum-players check, so players learn a day ahead
+whether the game is on, and the worker runs that check first: a game that is short of
+players says so rather than "not booked". The cancel is one `UPDATE ... WHERE
+booking_status = 'PENDING'`, and marking it booked locks the game row first, so a host
+booking at the deadline either lands first (the game stays) or finds it cancelled (409).
+
 ## Cover photo
 
 The picture on a game's card and at the top of its page.

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.domain.capacity import CapacityGuard
 from app.domain.enums import JoinPolicy, NotificationKind, ParticipationStatus, SeatOfferStatus
 from app.domain.notifications import Notification
+from app.domain.schedule import BOOKING_DEADLINE_BEFORE
 from app.domain.waitlist import offer_deadline
 from app.models import Participation
 from app.models.game import LIVE_GAME_STATUSES
@@ -101,6 +102,7 @@ class SeatHandover:
                     ),
                 )
             )
+            await self._notifications.enqueue(await booking_needed(self._games, game_id))
         return freed
 
     async def _seat(self, game_id: int, group: list[Participation]) -> None:
@@ -147,6 +149,27 @@ def game_confirmed(game_id: int, user_ids: list[int]) -> list[Notification]:
             dedupe_key=f"game-confirmed:{game_id}:{user_id}",
         )
         for user_id in user_ids
+    ]
+
+
+async def booking_needed(games: GameRepository, game_id: int) -> list[Notification]:
+    """Ask the host to book the venue, if they were waiting for the game to fill.
+
+    Once per game, however often it fills up again. The deadline is when the worker
+    cancels the game if the host has still not marked the venue booked.
+    """
+    pending = await games.booking_pending(game_id)
+    if pending is None:
+        return []
+    host_id, starts_at = pending
+    return [
+        Notification(
+            user_id=host_id,
+            kind=NotificationKind.BOOKING_NEEDED,
+            game_id=game_id,
+            dedupe_key=f"booking-needed:{game_id}",
+            data={"deadline": (starts_at - BOOKING_DEADLINE_BEFORE).isoformat()},
+        )
     ]
 
 

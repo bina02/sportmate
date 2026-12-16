@@ -5,7 +5,13 @@ from sqlalchemy import ColumnElement, Row, Select, case, cast, func, literal, se
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from app.domain.enums import CancelReason, GameStatus, JoinPolicy, ParticipationStatus
+from app.domain.enums import (
+    BookingStatus,
+    CancelReason,
+    GameStatus,
+    JoinPolicy,
+    ParticipationStatus,
+)
 from app.models import Game, Participation, Sport, User, Venue
 from app.models._types import Geography
 from app.models.game import LIVE_GAME_STATUSES
@@ -267,3 +273,42 @@ class GameRepository:
         )
         rows = (await self._session.execute(stmt)).all()
         return sorted(game_id for game_id, status in rows if status == GameStatus.CANCELLED)
+
+    async def cancel_unbooked(self, now: datetime, until: datetime) -> list[int]:
+        """Cancel live games starting in (`now`, `until`] whose venue is still unbooked.
+
+        Like the minimum-players check, one UPDATE does it, so several workers never
+        cancel a game twice, and a host marking the venue booked at the same moment
+        either lands first (and the game stays) or finds it cancelled.
+        Returns the ids of the games cancelled by this call.
+        """
+        stmt = (
+            update(Game)
+            .where(
+                Game.booking_status == BookingStatus.PENDING,
+                Game.status.in_(LIVE_GAME_STATUSES),
+                Game.starts_at > now,
+                Game.starts_at <= until,
+            )
+            .values(
+                status=GameStatus.CANCELLED,
+                cancel_reason=CancelReason.BOOKING_NOT_MADE,
+                version=Game.version + 1,
+            )
+            .returning(Game.id)
+            .execution_options(synchronize_session=False)
+        )
+        return sorted((await self._session.scalars(stmt)).all())
+
+    async def booking_pending(self, game_id: int) -> tuple[int, datetime] | None:
+        """(host id, start) if the game is live and its venue is still to be booked."""
+        row = (
+            await self._session.execute(
+                select(Game.host_id, Game.starts_at).where(
+                    Game.id == game_id,
+                    Game.booking_status == BookingStatus.PENDING,
+                    Game.status.in_(LIVE_GAME_STATUSES),
+                )
+            )
+        ).one_or_none()
+        return None if row is None else (row.host_id, row.starts_at)

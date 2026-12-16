@@ -1,5 +1,5 @@
 import { CANCEL_REASON_MESSAGES } from "./labels";
-import { formatTime } from "./time";
+import { formatDayTime, formatTime } from "./time";
 import type { AppNotification, CancelReason } from "./types/api";
 
 /** The sentence shown for a notification, and where tapping it leads. */
@@ -61,6 +61,13 @@ export function describeNotification(n: AppNotification): { text: string; to: st
         text: `${game}のチェックインが始まりました。会場に着いたらチェックインしてください。`,
         to: n.game_id ? `/games/${n.game_id}/check-in` : null,
       };
+    case "BOOKING_NEEDED": {
+      const until = typeof n.data.deadline === "string" ? `${formatDayTime(n.data.deadline)}までに` : "";
+      return {
+        text: `${game}の定員が埋まりました。${until}会場を予約して「予約完了」にしてください。過ぎると自動で中止になります。`,
+        to: gamePage,
+      };
+    }
     case "NO_SHOW_RECORDED":
       return { text: `${game}はチェックインの記録がなく、無断欠席として記録されました。`, to: gamePage };
     case "BLOCKED_USER_JOINED":

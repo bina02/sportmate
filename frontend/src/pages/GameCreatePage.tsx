@@ -10,16 +10,8 @@ import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
 import { BOOKING_STATUS_LABELS, GAME_LEVEL_LABELS } from "../labels";
 import { usePhoneGate } from "../phone/PhoneVerification";
 import { ACCEPTED_IMAGE_TYPES } from "../photoUpload";
-import { endsNextDay, gameTimeProblem, todayInOkinawa } from "../time";
+import { BOOKING_DEADLINE_BEFORE_MS, bookingDeadline, endsNextDay, formatDayTime, gameTimeProblem, toGameTimes, todayInOkinawa } from "../time";
 import type { BookingStatus, GameLevel } from "../types/api";
-
-function options<T extends string>(labels: Record<T, string>) {
-  return Object.entries<string>(labels).map(([value, label]) => (
-    <option key={value} value={value}>
-      {label}
-    </option>
-  ));
-}
 
 const STEPS = 3;
 
@@ -81,6 +73,13 @@ export function GameCreatePage() {
       }),
     );
   };
+
+  // 人数が集まり次第予約 needs time to fill the game and book before the 24-hour deadline.
+  const startsAt = draft.date && draft.startTime && draft.endTime ? toGameTimes(draft.date, draft.startTime, draft.endTime).starts_at : null;
+  const canWaitToBook = startsAt !== null && new Date(startsAt).getTime() - Date.now() > BOOKING_DEADLINE_BEFORE_MS;
+  useEffect(() => {
+    if (!canWaitToBook && draft.bookingStatus === "PENDING") form.update({ bookingStatus: "BOOKED" });
+  }, [canWaitToBook, draft.bookingStatus, form]);
 
   const chosen = sports.find((s) => s.code === draft.sport);
   const coverSport = draft.sport ? { code: draft.sport, name: draft.sport === OTHER_SPORT ? draft.sportName || "その他" : chosen?.name ?? "" } : null;
@@ -352,7 +351,11 @@ export function GameCreatePage() {
               value={draft.bookingStatus}
               onChange={(e) => update({ bookingStatus: e.target.value as BookingStatus })}
             >
-              {options(BOOKING_STATUS_LABELS)}
+              {Object.entries<string>(BOOKING_STATUS_LABELS).map(([value, label]) => (
+                <option key={value} value={value} disabled={value === "PENDING" && !canWaitToBook}>
+                  {value === "PENDING" && !canWaitToBook ? `${label}(開始24時間前を過ぎているため不可)` : label}
+                </option>
+              ))}
             </select>
           </label>
           <label className="field">
@@ -372,6 +375,11 @@ export function GameCreatePage() {
           />
         </label>
 
+        {draft.bookingStatus === "PENDING" && startsAt && (
+          <p className="alert info">
+            定員が埋まったらお知らせします。{formatDayTime(bookingDeadline(startsAt))}までに会場を予約して「予約完了」にしてください。過ぎると試合は自動で中止になり、参加者に通知されます(あなたの記録には残りません)。
+          </p>
+        )}
         {draft.placeMode === "pin" && (
           <p className="muted">
             公園など予約のない場所は、利用ルール(ボール遊びの可否、団体利用の許可)をホストが確認してください。

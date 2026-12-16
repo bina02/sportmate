@@ -30,16 +30,20 @@ export function GameTags({ game, extra }: { game: GameSummary; extra?: ReactNode
       {game.status === "CANCELLED" || game.status === "FINISHED" ? (
         <span className="tag danger">{GAME_STATUS_LABELS[game.status]}</span>
       ) : (
-        game.remaining === 0 && <span className="tag warn">満員</span>
+        <>
+          {game.remaining === 0 && <span className="tag warn">満員</span>}
+          {game.booking_status === "PENDING" && <span className="tag warn">会場予約前</span>}
+        </>
       )}
     </div>
   );
 }
 
-/** On a list only what is out of the ordinary: full, cancelled, needs approval. */
+/** On a list only what is out of the ordinary: full, cancelled, needs approval, venue not booked. */
 function ListTags({ game }: { game: GameSummary }) {
   const ended = game.status === "CANCELLED" || game.status === "FINISHED";
-  if (!ended && game.remaining > 0 && game.join_policy === "FREE") return null;
+  const unbooked = !ended && game.booking_status === "PENDING";
+  if (!ended && game.remaining > 0 && game.join_policy === "FREE" && !unbooked) return null;
   return (
     <div className="row wrap">
       {ended ? (
@@ -48,6 +52,7 @@ function ListTags({ game }: { game: GameSummary }) {
         game.remaining === 0 && <span className="tag warn">満員・キャンセル待ち</span>
       )}
       {!ended && game.join_policy === "APPROVAL" && <span className="tag gray">{JOIN_POLICY_SHORT[game.join_policy]}</span>}
+      {unbooked && <span className="tag warn">会場予約前</span>}
     </div>
   );
 }
