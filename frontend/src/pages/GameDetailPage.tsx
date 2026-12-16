@@ -20,7 +20,7 @@ import { useGameDetail } from "../hooks/useGameDetail";
 import { useParticipation } from "../hooks/useParticipation";
 import { BOOKING_STATUS_LABELS, CANCEL_REASON_MESSAGES, GAME_LEVEL_LABELS, JOIN_POLICY_LABELS } from "../labels";
 import { usePhoneGate } from "../phone/PhoneVerification";
-import { formatGameTime, formatTime } from "../time";
+import { formatGameTime, formatTimeRange } from "../time";
 import type { GameDetail } from "../types/api";
 
 export function GameDetailPage() {
@@ -138,7 +138,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
 
 
       {me?.status === "JOINED" && !me.confirm_by && game.status !== "CANCELLED" && <CheckInEntry game={game} />}
-      {me && user && !isHost && (
+      {me && user && !isHost && game.status !== "CANCELLED" && (
         <MyStatus
           me={me}
           group={roster?.my_group ?? []}
@@ -149,7 +149,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
           onConfirm={() => requireVerifiedPhone(p.confirm)}
         />
       )}
-      {isHost && <p className="alert info">あなたはこの試合のホストです。</p>}
+      {isHost && game.status !== "CANCELLED" && <p className="alert info">あなたはこの試合のホストです。</p>}
       {!joining && p.error && <p className="alert error">{participationErrorMessage(p.error)}</p>}
 
       <div className="card info-rows">
@@ -268,7 +268,7 @@ function CheckInEntry({ game }: { game: GameDetail }) {
           <div className="muted">
             {now > closes
               ? "チェックインしていない参加者が来ていたか回答できます"
-              : `${formatTime(new Date(opens).toISOString())}〜${formatTime(new Date(closes).toISOString())}に会場で`}
+              : `${formatTimeRange(new Date(opens).toISOString(), new Date(closes).toISOString())}に会場で`}
           </div>
         </div>
         <span className={open ? "btn2 small primary" : "btn2 small"}>{open ? "チェックイン" : "開く"}</span>

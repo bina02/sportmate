@@ -9,7 +9,7 @@ import { useAuth } from "../hooks/useAuth";
 import { useGameDetail } from "../hooks/useGameDetail";
 import { useParticipation } from "../hooks/useParticipation";
 import { ATTENDANCE_LABELS } from "../labels";
-import { formatTime } from "../time";
+import { formatTime, formatTimeRange } from "../time";
 import type { AttendanceSheet, GameDetail } from "../types/api";
 
 /**
@@ -68,7 +68,7 @@ function CheckIn({ game, sheet, a }: { game: GameDetail; sheet: AttendanceSheet;
       <div>
         <div className="strong">{game.title}</div>
         <div className="muted">
-          チェックイン可能時間 {formatTime(sheet.check_in_opens_at)}〜{formatTime(sheet.check_in_closes_at)}・{game.place_name}
+          チェックイン可能時間 {formatTimeRange(sheet.check_in_opens_at, sheet.check_in_closes_at)}・{game.place_name}
         </div>
       </div>
 

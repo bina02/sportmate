@@ -10,7 +10,7 @@ import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
 import { BOOKING_STATUS_LABELS, GAME_LEVEL_LABELS } from "../labels";
 import { usePhoneGate } from "../phone/PhoneVerification";
 import { ACCEPTED_IMAGE_TYPES } from "../photoUpload";
-import { gameTimeProblem, todayInOkinawa } from "../time";
+import { endsNextDay, gameTimeProblem, todayInOkinawa } from "../time";
 import type { BookingStatus, GameLevel } from "../types/api";
 
 function options<T extends string>(labels: Record<T, string>) {
@@ -194,6 +194,9 @@ export function GameCreatePage() {
             <input className="input" required type="time" value={draft.endTime} onChange={(e) => update({ endTime: e.target.value })} />
           </label>
         </div>
+        {!timeError && endsNextDay(draft.startTime, draft.endTime) && (
+          <span className="hint">終了は翌日の{draft.endTime}です(日をまたぐ試合)。</span>
+        )}
         {timeError && (
           <p ref={errorRef} className="alert error" role="alert">
             {timeError}

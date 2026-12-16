@@ -187,17 +187,17 @@ class ParticipationRepository:
     ) -> Sequence[tuple[Participation, Game]]:
         """A player's games, with their own row in each.
 
-        Upcoming: games that have not ended where the player holds a seat, waits for
-        one or waits for the host, cancelled ones included so the player sees why a
-        game is gone. Soonest first. Past: games that ended with the player seated,
-        latest first.
+        Upcoming: games still to be played where the player holds a seat, waits for
+        one or waits for the host. Cancelled games leave the list at once: the
+        GAME_CANCELLED notification tells the player why. Soonest first. Past: games
+        that ended with the player seated, latest first.
         """
         stmt = select(Participation, Game).join(Game, Game.id == Participation.game_id)
         stmt = stmt.where(Participation.user_id == user_id)
         if upcoming:
             stmt = stmt.where(
                 Game.ends_at > now,
-                Game.status != GameStatus.FINISHED,
+                Game.status.in_((GameStatus.OPEN, GameStatus.CONFIRMED)),
                 Participation.status.in_(ACTIVE_STATUSES),
             ).order_by(Game.starts_at, Game.id)
         else:
