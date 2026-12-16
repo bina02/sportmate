@@ -12,10 +12,12 @@ const SLIDE_MS = 4500;
 export function LoginPage() {
   const { accountDeleted } = useAuth();
   const from = (useLocation().state as { from?: string } | null)?.from ?? "/";
-  const { data: providers, isPending: providersPending } = useOAuthProviders();
-  // LINE and Google are the only way in. A server without their keys (local development)
-  // falls back to the email form so the app can still be tried.
-  const noProviders = !providersPending && (providers?.length ?? 0) === 0;
+  const { data: providers, isSuccess: providersLoaded } = useOAuthProviders();
+  // LINE and Google are the only way in. A server that answers with no providers (local
+  // development without keys) falls back to the email form so the app can still be tried.
+  // A failed request (the API restarting during a deploy) is not "no providers": the
+  // query keeps retrying and the buttons appear once the API answers.
+  const noProviders = providersLoaded && providers.length === 0;
   const slide = useSlideshow(SLIDES.length);
 
   return (
