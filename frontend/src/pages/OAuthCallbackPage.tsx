@@ -23,9 +23,9 @@ export function OAuthCallbackPage() {
   useEffect(() => {
     if (handled.current) return;
     handled.current = true;
-    const flow = takePendingFlow();
     const code = params.get("code");
     const state = params.get("state");
+    const flow = takePendingFlow(state);
     if (flow?.purpose === "link") setBackTo("/profile/edit");
 
     if (params.get("error")) {
