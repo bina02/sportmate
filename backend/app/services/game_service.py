@@ -1,4 +1,3 @@
-from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,7 +7,7 @@ from app.domain.schedule import MIN_PLAYERS_CHECK_BEFORE
 from app.domain.time import start_of_day
 from app.models import Conversation, Game, Participation, User
 from app.repositories.block_repository import BlockRepository
-from app.repositories.game_repository import GameFilters, GameRepository
+from app.repositories.game_repository import GameFilters, GameRepository, GeoPoint
 from app.repositories.schedule_repository import ScheduleRepository
 from app.repositories.sport_repository import SportRepository
 from app.repositories.venue_repository import VenueRepository
@@ -134,11 +133,22 @@ class GameService:
         only_with_seats: bool,
         limit: int,
         offset: int,
-    ) -> Sequence[Game]:
-        """Upcoming games that are still on, soonest first. Dates are Okinawa dates."""
+        within_hours: int | None = None,
+        near: GeoPoint | None = None,
+        radius_km: float | None = None,
+        nearest_first: bool = False,
+    ) -> list[tuple[Game, float | None]]:
+        """Upcoming games that are still on, soonest (or nearest) first.
+
+        Dates are Okinawa dates. `within_hours` keeps games starting in the next few hours.
+        With `near`, each game comes with its distance in metres.
+        """
         now = datetime.now(UTC)
         starts_from = max(now, start_of_day(date_from)) if date_from else now
         starts_before = start_of_day(date_to) + timedelta(days=1) if date_to else None
+        if within_hours is not None:
+            soon = now + timedelta(hours=within_hours)
+            starts_before = min(starts_before, soon) if starts_before else soon
         filters = GameFilters(
             starts_from=starts_from,
             starts_before=starts_before,
@@ -147,5 +157,8 @@ class GameService:
             only_with_seats=only_with_seats,
             viewer_id=viewer.id if viewer else None,
             only_with_friends=only_with_friends,
+            near=near,
+            within_m=radius_km * 1000 if radius_km is not None else None,
+            order_by_distance=nearest_first,
         )
         return await self._games.search(filters, limit=limit, offset=offset)

@@ -358,3 +358,127 @@ async def befriend(a: dict, *others: dict) -> None:
     from tests.test_participations import befriend as _befriend
 
     await _befriend(a, *others)
+
+
+# The seeded venue is in Naha; these spots are measured from Naha (Kencho-mae).
+NAHA = {"lat": 26.2124, "lng": 127.6792}
+
+
+async def _rows(client, **params: object) -> list[dict]:
+    response = await client.get(GAMES, params={"limit": 100} | params)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def test_search_nearest_first_with_distance(client, host, venue):
+    async with SessionLocal() as session:
+        mapped_venue = await session.scalar(
+            select(Venue)
+            .where(Venue.area == "那覇市", Venue.lat.is_not(None))
+            .order_by(Venue.id)
+            .limit(1)
+        )
+    # Days 50-52 are used by this test only.
+    window = {
+        "date_from": okinawa_time(50, 0).date().isoformat(),
+        "date_to": okinawa_time(52, 0).date().isoformat(),
+    }
+    nago = await create_game(  # about 60 km north, but the soonest
+        client,
+        host,
+        location={"lat": 26.5917, "lng": 127.9775, "note": "名護の公園", "area": "名護市"},
+        starts_at=okinawa_time(50, 10).isoformat(),
+        ends_at=okinawa_time(50, 12).isoformat(),
+    )
+    chatan = await create_game(  # about 13 km north
+        client,
+        host,
+        location={"lat": 26.316, "lng": 127.757, "note": "公園コート", "area": "北谷町"},
+        starts_at=okinawa_time(51, 10).isoformat(),
+        ends_at=okinawa_time(51, 12).isoformat(),
+    )
+    at_venue = await create_game(  # in Naha, measured to the venue
+        client,
+        host,
+        venue_id=mapped_venue.id,
+        starts_at=okinawa_time(52, 10).isoformat(),
+        ends_at=okinawa_time(52, 12).isoformat(),
+    )
+    mine = {nago["id"], chatan["id"], at_venue["id"]}
+
+    def only_mine(rows: list[dict]) -> list[dict]:
+        return [r for r in rows if r["id"] in mine]
+
+    # Soonest first by default, with no distances.
+    soon = only_mine(await _rows(client, **window))
+    assert [r["id"] for r in soon] == [nago["id"], chatan["id"], at_venue["id"]]
+    assert all(r["distance_m"] is None for r in soon)
+
+    # With a position: nearest first, each with its distance.
+    near = only_mine(await _rows(client, sort="near", **NAHA, **window))
+    assert [r["id"] for r in near] == [at_venue["id"], chatan["id"], nago["id"]]
+    by_id = {r["id"]: r["distance_m"] for r in near}
+    assert by_id[at_venue["id"]] < 10_000
+    assert 11_000 < by_id[chatan["id"]] < 16_000
+    assert 45_000 < by_id[nago["id"]] < 65_000
+
+    # A position without sort=near keeps the order but still shows distances.
+    soon_with_distance = only_mine(await _rows(client, **NAHA, **window))
+    assert [r["id"] for r in soon_with_distance] == [nago["id"], chatan["id"], at_venue["id"]]
+    assert all(r["distance_m"] is not None for r in soon_with_distance)
+
+    # A venue with no coordinates has no distance: last when nearest first, out of a radius.
+    unmapped = await create_game(
+        client,
+        host,
+        venue_id=venue.id,
+        starts_at=okinawa_time(50, 8).isoformat(),
+        ends_at=okinawa_time(50, 9).isoformat(),
+    )
+    assert venue.lat is None
+    mine.add(unmapped["id"])
+    near = only_mine(await _rows(client, sort="near", **NAHA, **window))
+    assert near[-1] == {**near[-1], "id": unmapped["id"], "distance_m": None}
+
+    # Radius filter.
+    within_20 = only_mine(await _rows(client, sort="near", radius_km=20, **NAHA, **window))
+    assert [r["id"] for r in within_20] == [at_venue["id"], chatan["id"]]
+
+
+async def test_search_within_hours(client, host, venue):
+    soon = datetime.now(OKINAWA_TZ).replace(microsecond=0) + timedelta(hours=2)
+    later = soon + timedelta(hours=3)
+    in_two = await create_game(
+        client,
+        host,
+        venue_id=venue.id,
+        starts_at=soon.isoformat(),
+        ends_at=(soon + timedelta(hours=1)).isoformat(),
+    )
+    in_five = await create_game(
+        client,
+        host,
+        location={"lat": 26.316, "lng": 127.757, "note": "公園コート", "area": "北谷町"},
+        starts_at=later.isoformat(),
+        ends_at=(later + timedelta(hours=1)).isoformat(),
+    )
+    ids = await _ids(client, within_hours=3)
+    assert in_two["id"] in ids
+    assert in_five["id"] not in ids
+    assert in_five["id"] in await _ids(client, within_hours=6)
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"sort": "near"},
+        {"radius_km": 5},
+        {"lat": 26.2},
+        {"sort": "near", "lat": 26.2, "lng": 127.6, "radius_km": 0},
+        {"within_hours": 0},
+        {"sort": "far"},
+    ],
+)
+async def test_search_rejects_bad_location_params(client, params):
+    response = await client.get(GAMES, params=params)
+    assert response.status_code == 422
