@@ -87,7 +87,6 @@ function GameDetailView({ game }: { game: GameDetail }) {
       footer={footer}
       below={seated && game.status !== "CANCELLED" ? <GameTabs gameId={game.id} active="info" /> : undefined}
     >
-      {created && <PublishedCard game={game} />}
       {game.status === "CANCELLED" && game.cancel_reason && (
         <div className="card danger">
           <div className="card-title">この試合は中止になりました</div>
@@ -106,6 +105,8 @@ function GameDetailView({ game }: { game: GameDetail }) {
           </div>
         </div>
       </SportCover>
+
+      {created && <PublishedCard game={game} />}
 
       <div className="card seat-card">
         <div className="row between">
@@ -279,12 +280,19 @@ function PublishedCard({ game }: { game: GameDetail }) {
   const text = `${game.title}\n${formatGameTime(game.starts_at, game.ends_at)}・${game.place_name}\n${url}`;
   return (
     <div className="card published">
-      <div className="strong">試合を公開しました！</div>
-      {game.current_count > 1 && (
-        <p className="muted">
-          一緒に行く{game.current_count - 1}人に参加確認の通知を送りました。30分以内に確認されると確定します。
-        </p>
-      )}
+      <div className="row published-head">
+        <span className="published-icon">
+          <Icon name="check" size={18} />
+        </span>
+        <div className="grow">
+          <div className="card-title">試合を公開しました</div>
+          <div className="muted small">
+            {game.current_count > 1
+              ? `一緒に行く${game.current_count - 1}人に参加確認の通知を送りました。30分以内に確認されると確定します。`
+              : "友達に共有してメンバーを集めましょう"}
+          </div>
+        </div>
+      </div>
       <div className="row">
         <a className="btn2 grow line-share" href={`https://line.me/R/share?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
           <LineMark />

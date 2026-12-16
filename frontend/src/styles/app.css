@@ -801,8 +801,12 @@ label.btn2 { cursor: pointer; }
 .segmented { display: flex; background: var(--color-surface-soft); border-radius: 14px; padding: 4px; }
 .segmented button { flex: 1; border: 0; background: none; color: var(--color-muted); font-size: 13px; font-weight: 700; padding: 10px 0; border-radius: 11px; cursor: pointer; }
 .segmented button[aria-checked="true"] { background: var(--color-primary); color: #fff; }
-.card.published { background: linear-gradient(135deg, #173a9e, #0d1f55); border-color: #1d5bff66; gap: 10px; }
+.card.published { gap: 14px; }
+.published-head { align-items: flex-start; gap: 12px; }
+.published-icon { width: 36px; height: 36px; border-radius: 11px; background: var(--color-success-soft); color: var(--color-success); display: flex; align-items: center; justify-content: center; flex: none; }
+.published-head .muted { margin-top: 2px; line-height: 1.5; }
 .btn2.line-share { background: #06c755; border-color: #06c755; color: #fff; font-weight: 700; }
+.btn2.line-share:hover { background: #05b34c; }
 
 /* ---------- Chat ---------- */
 .big-title { font-size: 26px; font-weight: 900; }
