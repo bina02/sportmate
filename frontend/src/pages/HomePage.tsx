@@ -53,13 +53,8 @@ export function HomePage() {
             SportMate
           </span>
         )}
-        <div className="grow greeting">
-          {user && (
-            <>
-              <small>{greeting()}</small>
-              <span className="ellipsis">{user.nickname}さん 👋</span>
-            </>
-          )}
+        <div className="grow home-name">
+          {user && <span className="ellipsis">{user.nickname}</span>}
         </div>
         <Link to="/search" className="round-btn" aria-label="さがす">
           <Icon name="search" size={19} />
@@ -139,11 +134,4 @@ export function HomePage() {
       </div>
     </div>
   );
-}
-
-function greeting() {
-  const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Tokyo" }).format(new Date()));
-  if (hour >= 5 && hour < 11) return "おはようございます";
-  if (hour >= 11 && hour < 18) return "こんにちは";
-  return "こんばんは";
 }
