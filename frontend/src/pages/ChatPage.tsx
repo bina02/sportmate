@@ -10,7 +10,7 @@ import { useChat } from "../hooks/useChat";
 import { useGameDetail } from "../hooks/useGameDetail";
 import { SportCover } from "../components/ui/SportCover";
 import { AGE_GROUP_LABELS } from "../labels";
-import { formatGameTime, formatTime } from "../time";
+import { formatTime } from "../time";
 import type { Message } from "../types/api";
 
 /** A DM (`/messages/:conversationId`) or a game's chat (`/games/:gameId/chat`). */
@@ -22,12 +22,21 @@ export function ChatPage() {
     conversationId: params.conversationId ? Number(params.conversationId) : undefined,
     gameId,
   });
+  const { data: game } = useGameDetail(gameId ?? NaN);
   const [draft, setDraft] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
   const count = chat.messages.length;
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
   }, [count]);
+  // Grow with the text, up to the max-height in CSS; shrink back once it is sent.
+  useEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  }, [draft]);
 
   const c = chat.conversation;
   const other = c?.other;
@@ -59,10 +68,14 @@ export function ChatPage() {
       </p>
     ) : (
       <form className="composer" onSubmit={submit}>
-        <input
-          className="input"
+        {/* A textarea, so the keyboard's return key starts a new line; only the button sends. */}
+        <textarea
+          ref={field}
+          className="input composer-input"
           aria-label="メッセージ"
           placeholder="メッセージを入力"
+          rows={1}
+          enterKeyHint="enter"
           maxLength={2000}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -78,6 +91,11 @@ export function ChatPage() {
       <Avatar person={other} size="sm" />
       <span className="ellipsis">{other.nickname}</span>
     </Link>
+  ) : game ? (
+    <span className="row">
+      <SportCover sport={game.sport} variant="thumb" className="title-thumb" />
+      <span className="ellipsis">{c?.title ?? game.title}</span>
+    </span>
   ) : (
     (c?.title ?? "チャット")
   );
@@ -90,7 +108,6 @@ export function ChatPage() {
           です。DMは友達同士でのみ送れます。困ったことがあれば、プロフィールからブロックできます。
         </p>
       )}
-      {gameId !== undefined && <PinnedGame gameId={gameId} />}
       {c?.type === "GAME" && <p className="muted small center">参加が確定した人だけが見られるチャットです。</p>}
       {chat.loading && <Loading />}
       {!chat.loading && count === 0 && <p className="empty">最初のメッセージを送ってみましょう。</p>}
@@ -109,22 +126,6 @@ export function ChatPage() {
       {chat.sendFailed && <p className="alert error">送信できませんでした。</p>}
       <div ref={bottom} />
     </Screen>
-  );
-}
-
-/** The game this chat belongs to, kept at the top. */
-function PinnedGame({ gameId }: { gameId: number }) {
-  const { data: game } = useGameDetail(gameId);
-  if (!game) return null;
-  return (
-    <Link to={`/games/${gameId}`} replace className="pinned-game">
-      <SportCover sport={game.sport} variant="thumb" className="pinned-thumb" />
-      <div className="grow">
-        <div className="strong small">{formatGameTime(game.starts_at, game.ends_at)}</div>
-        <div className="muted small ellipsis">{game.place_name}</div>
-      </div>
-      <span className="text-btn small">詳細</span>
-    </Link>
   );
 }
 

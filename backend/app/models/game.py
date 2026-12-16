@@ -21,10 +21,10 @@ from app.domain.abuse import group_limit
 from app.domain.enums import (
     BookingStatus,
     CancelReason,
+    GameLevel,
     GameStatus,
     HostTransferStatus,
     JoinPolicy,
-    SkillLevel,
 )
 from app.models._types import geography_point, pg_enum
 from app.models.base import Base, TimestampMixin
@@ -90,7 +90,7 @@ class Game(TimestampMixin, Base):
     )
     # Whether players may apply with friends. Off: everyone applies on their own.
     allow_companions: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
-    skill_level: Mapped[SkillLevel] = mapped_column(pg_enum(SkillLevel, "skill_level"))
+    skill_level: Mapped[GameLevel] = mapped_column(pg_enum(GameLevel, "game_level"))
     booking_status: Mapped[BookingStatus] = mapped_column(pg_enum(BookingStatus, "booking_status"))
     court_no: Mapped[str | None] = mapped_column(String(20))
     fee_note: Mapped[str | None] = mapped_column(String(100))

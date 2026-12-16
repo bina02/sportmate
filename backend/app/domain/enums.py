@@ -17,6 +17,16 @@ class SkillLevel(StrEnum):
     ADVANCED = "ADVANCED"
 
 
+class GameLevel(StrEnum):
+    """The level a game is aimed at. A user's own level is a SkillLevel, never ANY."""
+
+    # Open to every level (レベル不問).
+    ANY = "ANY"
+    BEGINNER = "BEGINNER"
+    INTERMEDIATE = "INTERMEDIATE"
+    ADVANCED = "ADVANCED"
+
+
 class GameStatus(StrEnum):
     OPEN = "OPEN"
     CONFIRMED = "CONFIRMED"

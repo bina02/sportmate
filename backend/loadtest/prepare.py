@@ -21,7 +21,7 @@ from sqlalchemy import insert, select
 
 from app.core.database import SessionLocal, engine
 from app.core.security import create_access_token
-from app.domain.enums import BookingStatus, ParticipationStatus, SkillLevel
+from app.domain.enums import BookingStatus, GameLevel, ParticipationStatus
 from app.models import Game, Participation, Sport, User
 from scripts.seed import upsert_sports
 
@@ -66,7 +66,7 @@ async def prepare(users: int, games: int, plan_path: Path) -> dict:
                 capacity=CAPACITY,
                 min_players=14,
                 current_count=1,
-                skill_level=SkillLevel.BEGINNER,
+                skill_level=GameLevel.BEGINNER,
                 booking_status=BookingStatus.BOOKED,
             )
             session.add(game)
