@@ -21,7 +21,7 @@ import { useGameDetail } from "../hooks/useGameDetail";
 import { useParticipation } from "../hooks/useParticipation";
 import { BOOKING_STATUS_LABELS, CANCEL_REASON_MESSAGES, GAME_LEVEL_LABELS, JOIN_POLICY_LABELS } from "../labels";
 import { usePhoneGate } from "../phone/PhoneVerification";
-import { formatGameTime, formatTimeRange } from "../time";
+import { checkInWindow, formatGameTime, formatTimeRange } from "../time";
 import type { GameDetail } from "../types/api";
 
 export function GameDetailPage() {
@@ -255,8 +255,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
 /** Where check-in stands for a seated player, with the way to the check-in screen. */
 function CheckInEntry({ game }: { game: GameDetail }) {
   const now = Date.now();
-  const opens = new Date(game.starts_at).getTime() - CHECK_IN_WINDOW_MS;
-  const closes = new Date(game.starts_at).getTime() + CHECK_IN_WINDOW_MS;
+  const { opens, closes } = checkInWindow(game.starts_at);
   // After the window, the same screen collects answers about who was there.
   const reviewUntil = new Date(game.ends_at).getTime() + 24 * 3_600_000;
   // Shown from the day before; until then the game's time on the card is enough.
@@ -346,6 +345,3 @@ function InfoRow({ icon, title, sub, action }: { icon: IconName; title: string; 
     </div>
   );
 }
-
-// Check-in opens 30 minutes before the start and closes 30 minutes after it.
-const CHECK_IN_WINDOW_MS = 30 * 60_000;

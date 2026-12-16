@@ -5,7 +5,7 @@
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
 | POST | `/api/v1/games` | Bearer | Post a game. Returns `201` with the game and a `Location` header |
-| GET | `/api/v1/games` | – | Upcoming games, soonest first |
+| GET | `/api/v1/games` | – | Upcoming games, soonest first (or nearest first with `sort=near`) |
 | GET | `/api/v1/games/{id}` | – | One game, including the host, the venue or pinned spot, and remaining seats |
 | PUT / DELETE | `/api/v1/games/{id}/cover` | Bearer (host) | Upload the game's cover photo (multipart `file`), or go back to the sport's preset picture. See [Cover photo](#cover-photo) |
 | POST | `/api/v1/games/{id}/cancel` | Bearer (host) | Call the game off, with an optional `{ "note": "..." }` (≤ 200 characters). `204`. See [Calling a game off](#calling-a-game-off) |
@@ -17,7 +17,11 @@
 | `sport` | Sport code, e.g. `futsal` |
 | `area` | Municipality from `GET /areas`, e.g. `那覇市` |
 | `date_from`, `date_to` | Calendar days in Okinawa time, both inclusive |
+| `within_hours` | Only games starting in the next N hours (1–72). 「3時間以内」 sends `3` |
 | `has_seats` | `true` hides full games |
+| `lat`, `lng` | The viewer's position. Every game then carries `distance_m` |
+| `sort` | `soon` (default) or `near`: nearest first. `near` needs `lat`/`lng` |
+| `radius_km` | Only games within this many km (≤ 100). Needs `lat`/`lng` |
 | `limit`, `offset` | Paging (`limit` ≤ 100) |
 
 The list only shows games that have not started yet and are `OPEN` or `CONFIRMED`.
@@ -102,6 +106,13 @@ filter means 00:00 on 12/20 in Japan time, so a game at 00:30 JST belongs to the
 20th even though it is still the 19th in UTC. Japan has no daylight saving time, so
 the fixed UTC+9 offset in `app/domain/time.py` is exact and the container needs no
 tz database.
+
+**Distance is measured with PostGIS.** A game's place is its pinned spot, or its
+venue when it is held at one (`COALESCE` of the two points, as `geography`), and
+`ST_Distance` / `ST_DWithin` give metres on the spheroid. The web app asks for the
+browser's position only when 近い順 is pressed, rounds it to about 100 m, and sends
+it with the search; the server does not store it. A venue without coordinates has no
+distance: it goes last with `sort=near` and is left out by `radius_km`.
 
 **Minimum players default to the sport's.** When the host leaves `min_players` empty,
 the sport's `min_players` is used, capped at the capacity (a 4-player futsal game

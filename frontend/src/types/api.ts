@@ -117,6 +117,8 @@ export type GameSummary = {
   skill_level: GameLevel;
   /** The host's own photo. null: the sport's preset picture (sportCover.ts). */
   cover_url: string | null;
+  /** Metres from the position given to the search. null without one, or when the place has no coordinates. */
+  distance_m?: number | null;
 };
 
 export type GameDetail = GameSummary & {

@@ -20,7 +20,7 @@ export function formatTimeRange(startsAt: string, endsAt: string): string {
 }
 
 /** Days since the epoch on the Okinawa calendar (UTC+9, no DST). */
-function okinawaDayNumber(instant: Date): number {
+export function okinawaDayNumber(instant: Date): number {
   return Math.floor((instant.getTime() + 9 * 3_600_000) / 86_400_000);
 }
 
@@ -73,7 +73,10 @@ export function okinawaDate(days: number): string {
   return isoDate.format(new Date(Date.now() + days * 86_400_000));
 }
 
-export type Period = "" | "today" | "tomorrow" | "weekend" | "week";
+export type Period = "" | "3h" | "today" | "tomorrow" | "weekend" | "week";
+
+/** Hours ahead for the periods counted from now instead of by day. */
+export const PERIOD_HOURS: Partial<Record<Period, number>> = { "3h": 3 };
 
 /** First and last day (inclusive, YYYY-MM-DD) of a period counted from today in Okinawa. */
 export function periodRange(period: Period): { from?: string; to?: string } {
@@ -93,4 +96,24 @@ export function periodRange(period: Period): { from?: string; to?: string } {
     default:
       return {};
   }
+}
+
+// Check-in opens 30 minutes before the start and closes 30 minutes after it (the API's rule).
+const CHECK_IN_WINDOW_MS = 30 * 60_000;
+
+/** When check-in opens and closes for a game starting at `startsAt`, in epoch ms. */
+export function checkInWindow(startsAt: string): { opens: number; closes: number } {
+  const start = new Date(startsAt).getTime();
+  return { opens: start - CHECK_IN_WINDOW_MS, closes: start + CHECK_IN_WINDOW_MS };
+}
+
+/** How soon a game is: "開催中", "あと40分", "あと3時間", "今日", "明日" or "5日後". */
+export function untilGame(startsAt: string, endsAt: string, now: number): string {
+  const start = new Date(startsAt).getTime();
+  if (now >= start) return now <= new Date(endsAt).getTime() ? "開催中" : "終了";
+  const minutes = Math.ceil((start - now) / 60_000);
+  if (minutes < 60) return `あと${minutes}分`;
+  if (minutes < 6 * 60) return `あと${Math.floor(minutes / 60)}時間`;
+  const days = okinawaDayNumber(new Date(start)) - okinawaDayNumber(new Date(now));
+  return days === 0 ? "今日" : days === 1 ? "明日" : `${days}日後`;
 }

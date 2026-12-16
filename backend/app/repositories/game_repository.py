@@ -1,19 +1,25 @@
-from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Row, Select, case, func, literal, select, update
+from sqlalchemy import ColumnElement, Row, Select, case, cast, func, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.domain.enums import CancelReason, GameStatus, JoinPolicy, ParticipationStatus
-from app.models import Game, Participation, Sport, User
+from app.models import Game, Participation, Sport, User, Venue
+from app.models._types import Geography
 from app.models.game import LIVE_GAME_STATUSES
 from app.repositories.block_repository import blocked_ids
 from app.repositories.friendship_repository import friend_ids
 
 # First key of the advisory lock that guards a game's seats; the second is the game id.
 _SEAT_LOCK_CLASS = 1
+
+
+@dataclass(frozen=True)
+class GeoPoint:
+    lat: float
+    lng: float
 
 
 @dataclass(frozen=True)
@@ -28,6 +34,22 @@ class GameFilters:
     viewer_id: int | None = None
     # Only games a friend of the viewer hosts or has joined.
     only_with_friends: bool = False
+    # Measure each game's distance from here (metres).
+    near: GeoPoint | None = None
+    # Only games within this many metres of `near`.
+    within_m: float | None = None
+    # Nearest first instead of soonest first. Needs `near`.
+    order_by_distance: bool = False
+
+
+def _point(lng: ColumnElement, lat: ColumnElement) -> ColumnElement:
+    # Same expression as the GiST indexes on games and venues (models/_types.py).
+    return cast(func.ST_SetSRID(func.ST_MakePoint(lng, lat), 4326), Geography())
+
+
+def _game_point() -> ColumnElement:
+    """Where a game takes place: its pinned spot, else its venue. NULL if neither has one."""
+    return func.coalesce(_point(Game.location_lng, Game.location_lat), _point(Venue.lng, Venue.lat))
 
 
 def _with_relations(stmt: Select[tuple[Game]]) -> Select[tuple[Game]]:
@@ -110,8 +132,15 @@ class GameRepository:
         )
         return list((await self._session.scalars(stmt)).all())
 
-    async def search(self, filters: GameFilters, *, limit: int, offset: int) -> Sequence[Game]:
-        stmt = select(Game).where(
+    async def search(
+        self, filters: GameFilters, *, limit: int, offset: int
+    ) -> list[tuple[Game, float | None]]:
+        """Matching games with their distance in metres from `filters.near` (else None)."""
+        distance: ColumnElement | None = None
+        if filters.near is not None:
+            here = _point(literal(filters.near.lng), literal(filters.near.lat))
+            distance = func.ST_Distance(_game_point(), here)
+        stmt = select(Game, distance if distance is not None else literal(None)).where(
             Game.starts_at >= filters.starts_from, Game.status.in_(filters.statuses)
         )
         if filters.starts_before is not None:
@@ -137,8 +166,20 @@ class GameRepository:
                 )
                 # The host holds a JOINED row too, so this covers games friends host.
                 stmt = stmt.where(friend_joined)
-        stmt = _with_relations(stmt.order_by(Game.starts_at, Game.id).limit(limit).offset(offset))
-        return (await self._session.scalars(stmt)).all()
+        if filters.near is not None:
+            # Venue coordinates for games at a venue; the eager load below joins its own copy.
+            stmt = stmt.outerjoin(Venue, Game.venue_id == Venue.id)
+            if filters.within_m is not None:
+                here = _point(literal(filters.near.lng), literal(filters.near.lat))
+                stmt = stmt.where(func.ST_DWithin(_game_point(), here, filters.within_m))
+        if filters.order_by_distance and distance is not None:
+            # Games with no coordinates at all go last.
+            stmt = stmt.order_by(distance.asc().nulls_last(), Game.starts_at, Game.id)
+        else:
+            stmt = stmt.order_by(Game.starts_at, Game.id)
+        stmt = _with_relations(stmt.limit(limit).offset(offset))
+        rows = (await self._session.execute(stmt)).unique().all()
+        return [(game, None if d is None else float(d)) for game, d in rows]
 
     async def finish(self, game_id: int) -> bool:
         """Mark a game that took place as FINISHED. False if it no longer was live."""
