@@ -71,9 +71,11 @@ API process B ── SUBSCRIBE events:user:<ids connected to B> ──> WebSocke
 - Each user has a Redis channel. A process subscribes to the channels of the users
   connected to it (`ConnectionHub`), so it does not matter which process holds a
   socket, and a user with two tabs gets the event on both.
-- The message is committed before anything is published. An event is a hint to
-  refresh: a client that was offline, or a Redis hiccup, loses nothing, because the
-  next fetch returns the message.
+- The message is committed before anything is published. The event carries the whole
+  message, so the web app adds it to the open chat and updates the conversation list
+  and unread counts in place, without asking the API again. Still, a client that was
+  offline, or a Redis hiccup, loses nothing: on every (re)connect (`ready`) the app
+  reads conversations and messages again, and the next fetch returns the message.
 - Recipients are worked out when the message is sent, so a player who left the game
   gets nothing more.
 
@@ -109,4 +111,6 @@ an unread count on each. A game's chat opens at `/games/:id/chat`; seated player
 switch between it and the game page with the 情報 / チャット tabs at the top. A DM opens
 at `/messages/:id`, and when the other person is a junior high or high school student
 the screen says so above the messages. When sending is closed (the game has ended, or
-the two are no longer friends) the input is replaced by a short note.
+the two are no longer friends) the input is replaced by a short note. A chat opens on the newest 50 messages; 以前のメッセージを表示 at the top loads
+the 50 before them (`before=<first id>`) and keeps the screen where it was. Opening a
+chat with a new message from someone else marks it read.
