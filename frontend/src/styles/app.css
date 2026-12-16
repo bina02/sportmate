@@ -185,6 +185,7 @@ a.card:hover { border-color: var(--color-input); }
 .card.warn .card-title { color: var(--color-warn); }
 .card.danger { background: var(--color-danger-soft); border-color: var(--color-danger-soft); }
 .card.danger .card-title { color: var(--color-danger); }
+.card.danger .cancel-note { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .card-title { font-weight: 700; }
 
 .row { display: flex; align-items: center; gap: 8px; }

@@ -66,10 +66,10 @@ with several workers, each game is judged once.
 | --- | --- |
 | `ATTENDED` | Checked in, or vouched for as above (`check_in_method = PEER`). Leaving early does not change it |
 | `NO_SHOW` | Held a seat, no check-in, not vouched for. The player gets `NO_SHOW_RECORDED` |
-| `LATE_CANCEL` | Gave up a seat within 3 hours of the start. Recorded at that moment, counted separately from no-shows |
+| `LATE_CANCEL` | Gave up a seat within 3 hours of the start, or, for the host, called the game off within that time ([games.md](games.md#calling-a-game-off)). Recorded at that moment, counted separately from no-shows |
 | `VOID` | Fewer than two players checked in: the game is taken not to have happened (rain, no court) and nobody is a no-show |
 
-Games cancelled before they start are never judged. Leaving a waitlist or turning down
+Games cancelled before they start are never judged (apart from the host's late cancellation above). Leaving a waitlist or turning down
 a held seat is never a late cancellation. Applying again to the same game clears a late
 cancellation: the player is in again and is judged on whether they show up.
 

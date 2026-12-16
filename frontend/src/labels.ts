@@ -28,6 +28,7 @@ export const GAME_STATUS_LABELS: Record<GameStatus, string> = {
 export const CANCEL_REASON_MESSAGES: Record<CancelReason, string> = {
   NOT_ENOUGH_PLAYERS: "開始24時間前までに最少催行人数に達しなかったため、この試合は中止になりました。",
   HOST_WITHDREW: "ホストが退会したため、この試合は中止になりました。",
+  HOST_CANCELLED: "ホストがこの試合を中止しました。",
 };
 
 export const JOIN_POLICY_LABELS: Record<JoinPolicy, string> = {

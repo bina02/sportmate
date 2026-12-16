@@ -369,6 +369,59 @@ class ParticipationService:
         )
         return called_off
 
+    async def call_off(self, game_id: int, host: User, note: str | None = None) -> None:
+        """The host cancels their own game before it starts.
+
+        Everyone in it, waiting for a seat or for the host's answer is told
+        (GAME_CANCELLED, HOST_CANCELLED) with the host's note. Players are never charged
+        for it. Calling it off within three hours of the start is recorded on the host
+        as a late cancellation, the same rule as a player giving up a seat. An open
+        request to hand the game over is closed.
+        """
+        game = await self._games.get(game_id)
+        if game is None:
+            raise GameNotFoundError(game_id)
+        # Same order as leaving and accepting a hand-over: seat lock, participation row,
+        # then the game row. Reading host_id under the game lock means a hand-over that
+        # was accepted a moment ago is seen, and one accepted after this sees the game
+        # cancelled.
+        await self._games.lock_seats(game_id, exclusive=True)
+        host_row = (await self._participations.lock_for_users(game_id, [host.id])).get(host.id)
+        await self._games.lock(game_id)
+        state = await self._games.seat_state(game_id)
+        if state.host_id != host.id:
+            raise NotHostError(game_id)
+        now = datetime.now(UTC)
+        if state.status not in (GameStatus.OPEN, GameStatus.CONFIRMED) or state.starts_at <= now:
+            raise GameClosedError(game_id)
+        note = (note or "").strip() or None
+        if not await self._games.cancel(game_id, CancelReason.HOST_CANCELLED, note):
+            raise GameClosedError(game_id)
+        await self._transfers.cancel_pending(game_id, now)
+        if (
+            host_row is not None
+            and host_row.status == ParticipationStatus.JOINED
+            and state.starts_at - now <= LATE_CANCEL_WITHIN
+        ):
+            host_row.attendance = Attendance.LATE_CANCEL
+
+        data = {"reason": CancelReason.HOST_CANCELLED.value}
+        if note:
+            data["note"] = note
+        recipients = await self._participations.active_user_ids([game_id])
+        await self._notifications.enqueue(
+            Notification(
+                user_id=user_id,
+                kind=NotificationKind.GAME_CANCELLED,
+                game_id=game_id,
+                dedupe_key=f"game-cancelled:{game_id}:{user_id}",
+                data=data,
+            )
+            for user_id in recipients[game_id]
+            if user_id != host.id
+        )
+        await self._session.commit()
+
     async def confirm(self, game_id: int, user: User) -> None:
         """Say yes to a friend who applied with this player. Their place stops being on hold.
 

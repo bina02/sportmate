@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useParams } from "react-router";
 import { GameTags, SeatBar, seatSummary } from "../components/GameCard";
 import { SportCover } from "../components/ui/SportCover";
 import { GameTabs } from "../components/game/GameTabs";
+import { CancelGame } from "../components/game/CancelGame";
 import { HostRequests } from "../components/game/HostRequests";
 import { JoinSheet } from "../components/game/JoinSheet";
 import { LineMark } from "../components/ui/LineMark";
@@ -91,6 +92,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
         <div className="card danger">
           <div className="card-title">この試合は中止になりました</div>
           <p className="muted">{CANCEL_REASON_MESSAGES[game.cancel_reason]}</p>
+          {game.cancel_note && <p className="cancel-note">「{game.cancel_note}」</p>}
         </div>
       )}
       {game.blocked_user_joined && <p className="alert error">ブロックしたユーザーが参加中です。</p>}
@@ -236,6 +238,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
 
       {isHost && <HostRequests game={game} p={p} open={open} />}
       {roster && <HostTransferPanel game={game} joined={roster.joined} open={open} />}
+      {isHost && open && <CancelGame game={game} />}
 
       {joining && <JoinSheet game={game} p={p} onClose={() => setJoining(false)} />}
     </Screen>

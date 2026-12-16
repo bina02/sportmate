@@ -80,6 +80,8 @@ class Game(TimestampMixin, Base):
     cancel_reason: Mapped[CancelReason | None] = mapped_column(
         pg_enum(CancelReason, "cancel_reason")
     )
+    # What the host told the players when calling the game off (HOST_CANCELLED).
+    cancel_note: Mapped[str | None] = mapped_column(String(200))
     # When the minimum-players check ran, or was waived because the game was posted
     # less than 24 hours before it starts. Set once, so the check never runs twice.
     min_players_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
