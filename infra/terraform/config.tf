@@ -34,6 +34,8 @@ locals {
     VAPID_SUBJECT    = var.vapid_subject
     MEDIA_STORAGE    = "s3"
     MEDIA_BUCKET     = aws_s3_bucket.media.bucket
+    # CloudFront appends the viewer's address to X-Forwarded-For (per-IP rate limits).
+    FORWARDED_PROXY_HOPS = "1"
     # Firebase project that sends the SMS codes; unset turns phone verification off.
     FIREBASE_PROJECT_ID = var.firebase_project_id
   }

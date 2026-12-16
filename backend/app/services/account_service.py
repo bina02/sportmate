@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,8 +51,8 @@ class AccountService:
         and no password has nothing to check; the app asks for an explicit
         confirmation instead.
         """
-        if user.password_hash is not None and not verify_password(
-            password or "", user.password_hash
+        if user.password_hash is not None and not await asyncio.to_thread(
+            verify_password, password or "", user.password_hash
         ):
             raise PasswordMismatchError
 

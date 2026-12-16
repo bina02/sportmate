@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator, Awaitable, Callable
+from random import randrange
 from uuid import uuid4
 
 import pytest
@@ -15,7 +16,11 @@ from scripts.seed import upsert_sports
 
 @pytest.fixture(scope="session")
 async def client() -> AsyncIterator[AsyncClient]:
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+    # An address of its own per run: per-IP limits (login) are counted in Redis, which
+    # outlives a run.
+    address = f"10.{randrange(256)}.{randrange(256)}.{randrange(1, 255)}"
+    transport = ASGITransport(app=app, client=(address, 123))
+    async with AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
 
 
