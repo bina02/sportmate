@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, Row, Select, case, cast, func, literal, select, update
+from sqlalchemy import ColumnElement, Row, Select, case, cast, func, literal, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
@@ -54,8 +54,9 @@ def _point(lng: ColumnElement, lat: ColumnElement) -> ColumnElement:
 
 
 def _game_point() -> ColumnElement:
-    """Where a game takes place: its pinned spot, else its venue. NULL if neither has one."""
-    return func.coalesce(_point(Game.location_lng, Game.location_lat), _point(Venue.lng, Venue.lat))
+    """Where a game takes place (its pinned spot, else its venue), as ix_games_point
+    indexes it. NULL if neither has one."""
+    return _point(Game.point_lng, Game.point_lat)
 
 
 def _with_relations(stmt: Select[tuple[Game]]) -> Select[tuple[Game]]:
@@ -172,12 +173,9 @@ class GameRepository:
                 )
                 # The host holds a JOINED row too, so this covers games friends host.
                 stmt = stmt.where(friend_joined)
-        if filters.near is not None:
-            # Venue coordinates for games at a venue; the eager load below joins its own copy.
-            stmt = stmt.outerjoin(Venue, Game.venue_id == Venue.id)
-            if filters.within_m is not None:
-                here = _point(literal(filters.near.lng), literal(filters.near.lat))
-                stmt = stmt.where(func.ST_DWithin(_game_point(), here, filters.within_m))
+        if filters.near is not None and filters.within_m is not None:
+            here = _point(literal(filters.near.lng), literal(filters.near.lat))
+            stmt = stmt.where(func.ST_DWithin(_game_point(), here, filters.within_m))
         if filters.order_by_distance and distance is not None:
             # Games with no coordinates at all go last.
             stmt = stmt.order_by(distance.asc().nulls_last(), Game.starts_at, Game.id)
@@ -186,6 +184,25 @@ class GameRepository:
         stmt = _with_relations(stmt.limit(limit).offset(offset))
         rows = (await self._session.execute(stmt)).unique().all()
         return [(game, None if d is None else float(d)) for game, d in rows]
+
+    async def refresh_venue_points(self) -> None:
+        """Copy each venue's coordinates onto the games held there (`Game.point_*`).
+
+        For when venues are placed or moved, e.g. by the seed.
+        """
+        await self._session.execute(
+            update(Game)
+            .where(
+                Game.venue_id == Venue.id,
+                Game.location_lat.is_(None),
+                or_(
+                    Game.point_lat.is_distinct_from(Venue.lat),
+                    Game.point_lng.is_distinct_from(Venue.lng),
+                ),
+            )
+            .values(point_lat=Venue.lat, point_lng=Venue.lng)
+            .execution_options(synchronize_session=False)
+        )
 
     async def finish(self, game_id: int) -> bool:
         """Mark a game that took place as FINISHED. False if it no longer was live."""

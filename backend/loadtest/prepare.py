@@ -60,6 +60,8 @@ async def prepare(users: int, games: int, plan_path: Path) -> dict:
                 title=f"load test {run} #{n + 1}",
                 location_lat=26.316,
                 location_lng=127.757,
+                point_lat=26.316,
+                point_lng=127.757,
                 area="北谷町",
                 starts_at=starts_at,
                 ends_at=starts_at + timedelta(hours=2),

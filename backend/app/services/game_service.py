@@ -78,14 +78,11 @@ class GameService:
             venue = await self._venues.get(data.venue_id)
             if venue is None:
                 raise InvalidGameError(f"Venue {data.venue_id} not found")
-            game.venue_id = venue.id
-            game.area = venue.area
+            game.place_at_venue(venue)
         else:
             assert data.location is not None  # GameCreate requires one of the two
-            game.location_lat = data.location.lat
-            game.location_lng = data.location.lng
-            game.location_note = data.location.note
-            game.area = data.location.area
+            loc = data.location
+            game.pin(loc.lat, loc.lng, loc.note, loc.area)
 
         # The host plays too, so they cannot host two games at the same time or host
         # one while signed up for another.

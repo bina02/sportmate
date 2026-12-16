@@ -7,6 +7,7 @@ from app.core.database import SessionLocal
 from app.domain.enums import GameStatus, ParticipationStatus
 from app.domain.time import OKINAWA_TZ
 from app.models import Game, Participation, Venue
+from app.repositories.game_repository import GameRepository
 from scripts.seed import seed
 from tests.conftest import bearer
 
@@ -448,6 +449,21 @@ async def test_search_nearest_first_with_distance(client, host, venue):
     # Radius filter.
     within_20 = only_mine(await _rows(client, sort="near", radius_km=20, **NAHA, **window))
     assert [r["id"] for r in within_20] == [at_venue["id"], chatan["id"]]
+
+
+async def test_moving_a_venue_moves_its_games_for_distance_search(client, host, venue):
+    game = await create_game(client, host, venue_id=venue.id)
+    async with SessionLocal() as session:
+        stored = await session.get(Game, game["id"])
+        assert (stored.point_lat, stored.point_lng) == (venue.lat, venue.lng)
+
+        # What the seed does after a venue's coordinates change; rolled back, as the
+        # venues are shared with the other tests.
+        await session.execute(update(Venue).where(Venue.id == venue.id).values(lat=26.5917))
+        await GameRepository(session).refresh_venue_points()
+        point = await session.scalar(select(Game.point_lat).where(Game.id == game["id"]))
+        assert float(point) == 26.5917
+        await session.rollback()
 
 
 async def test_search_within_hours(client, host, venue):

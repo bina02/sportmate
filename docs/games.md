@@ -108,8 +108,9 @@ the fixed UTC+9 offset in `app/domain/time.py` is exact and the container needs 
 tz database.
 
 **Distance is measured with PostGIS.** A game's place is its pinned spot, or its
-venue when it is held at one (`COALESCE` of the two points, as `geography`), and
-`ST_Distance` / `ST_DWithin` give metres on the spheroid. The web app asks for the
+venue when it is held at one. That point is copied onto the game
+(`games.point_lat/lng`, GiST-indexed; see [database.md](database.md#location)), and
+`ST_Distance` / `ST_DWithin` on it give metres on the spheroid. The web app asks for the
 browser's position only when 近い順 is pressed, rounds it to about 100 m, and sends
 it with the search; the server does not store it. A venue without coordinates has no
 distance: it goes last with `sort=near` and is left out by `radius_km`.

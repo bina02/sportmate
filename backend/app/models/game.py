@@ -49,9 +49,10 @@ class Game(TimestampMixin, Base):
             "venue_id IS NOT NULL OR (location_lat IS NOT NULL AND location_lng IS NOT NULL)",
             name="has_location",
         ),
+        # Distance search (sort=near, radius_km) runs on this one expression.
         Index(
-            "ix_games_location",
-            geography_point("location_lng", "location_lat"),
+            "ix_games_point",
+            geography_point("point_lng", "point_lat"),
             postgresql_using="gist",
         ),
     )
@@ -69,6 +70,12 @@ class Game(TimestampMixin, Base):
     location_lat: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
     location_lng: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
     location_note: Mapped[str | None] = mapped_column(String(200))
+    # Where the game takes place, for distance search: the pinned spot, else the venue's
+    # point; NULL when neither is known. A copy, so the nearby search uses one GiST
+    # index (ix_games_point) instead of measuring COALESCE(pin, venue) row by row. Set
+    # by `place_at_venue` / `pin`; the seed refreshes it when a venue's coordinates change.
+    point_lat: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
+    point_lng: Mapped[Decimal | None] = mapped_column(Numeric(9, 6))
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     capacity: Mapped[int] = mapped_column(SmallInteger)
@@ -106,6 +113,18 @@ class Game(TimestampMixin, Base):
     host: Mapped[User] = relationship(lazy="raise")
     sport: Mapped[Sport] = relationship(lazy="raise")
     venue: Mapped[Venue | None] = relationship(lazy="raise")
+
+    def place_at_venue(self, venue: Venue) -> None:
+        self.venue_id = venue.id
+        self.area = venue.area
+        self.point_lat, self.point_lng = venue.lat, venue.lng
+
+    def pin(self, lat: Decimal, lng: Decimal, note: str | None, area: str | None) -> None:
+        """Hold the game at a spot on the map instead of a registered venue."""
+        self.location_lat = self.point_lat = lat
+        self.location_lng = self.point_lng = lng
+        self.location_note = note
+        self.area = area
 
     @property
     def remaining(self) -> int:
