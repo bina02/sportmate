@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import select, update
@@ -428,14 +429,18 @@ async def test_search_nearest_first_with_distance(client, host, venue):
     assert all(r["distance_m"] is not None for r in soon_with_distance)
 
     # A venue with no coordinates has no distance: last when nearest first, out of a radius.
+    async with SessionLocal() as session:
+        unplaced = Venue(name=f"座標なしテスト会場 {uuid4().hex[:8]}", area="那覇市")
+        session.add(unplaced)
+        await session.commit()
+        unplaced_id = unplaced.id
     unmapped = await create_game(
         client,
         host,
-        venue_id=venue.id,
+        venue_id=unplaced_id,
         starts_at=okinawa_time(50, 8).isoformat(),
         ends_at=okinawa_time(50, 9).isoformat(),
     )
-    assert venue.lat is None
     mine.add(unmapped["id"])
     near = only_mine(await _rows(client, sort="near", **NAHA, **window))
     assert near[-1] == {**near[-1], "id": unmapped["id"], "distance_m": None}
