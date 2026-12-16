@@ -22,9 +22,12 @@ browser ──multipart──▶ API ──check, resize, WebP──▶ S3 media
    as soon as the bytes received pass the limit. It has to sit in front: FastAPI reads
    and parses the whole form (spooling the file to disk) before it resolves a route's
    dependencies, so a check there would come after an anonymous client had already
-   streamed everything. Other bodies (JSON) are capped at 1 MB the same way. The route
-   then checks sign-in and counts the upload against a limit of 20 per user per hour
-   (Redis).
+   streamed everything. Other bodies (JSON) are capped at 1 MB the same way. Next,
+   `UploadAuthMiddleware` answers `401` to a multipart request without a valid access
+   token (signature and expiry only, no database), also before the body is read, so an
+   anonymous client cannot make the server receive even a 10 MB file. The route then
+   loads the user (turning away deleted accounts) and counts the upload against a
+   limit of 20 per user per hour (Redis).
 3. `app/domain/images.py` decodes the file with Pillow and encodes it again as WebP:
    - avatar: cropped to a 400px square; photo: fitted inside 1600px; game cover:
      fitted inside 1280px;
@@ -40,7 +43,7 @@ browser ──multipart──▶ API ──check, resize, WebP──▶ S3 media
 | --- | --- |
 | A file that isn't an image (HTML, SVG with script, an executable named .jpg) | Only what Pillow decodes as JPEG/PNG/WebP is accepted, and it is re-encoded, so no uploaded bytes are ever served. SVG and GIF are refused. |
 | Decompression bomb (a small file that decodes to a huge canvas) | Refused above 25 megapixels, checked from the header before the pixels are decoded. 25 MP is about 75 MB decoded, a few hundred MB while resizing: as much as one upload should take on the 2 GB app server. The app shrinks photos over 1.5 MB to 2048px first, so a 48 MP phone photo is not refused. |
-| Huge uploads | 10 MB, refused before the body is read (`Content-Length`) or while it streams (chunked), signed in or not; the file read stops at 10 MB too. |
+| Huge uploads | 10 MB, refused before the body is read (`Content-Length`) or while it streams (chunked), signed in or not; an upload without a valid token is refused with `401` before the body is read too; the file read stops at 10 MB too. |
 | Many uploads | 20 an hour per user; at most 6 photos, counted under a row lock so two uploads at once can't both take the last place. |
 | Location leaks | Metadata is not written to the WebP. |
 | Pointing the avatar at any URL (tracking pixel, `javascript:`) | `PATCH /users/me` no longer sets `avatar_url`; only an upload does. The Google picture copied at sign-up stays until replaced. |

@@ -44,15 +44,14 @@ async def test_large_content_length_is_refused_unread_and_before_auth(client):
 
 async def test_chunked_body_is_cut_off_once_over_the_limit(client, signup):
     headers = bearer((await signup())["access_token"])
-    for auth in ({}, headers):
-        body = Body(MAX_MULTIPART_BYTES * 3, start=FILE_PART)
-        # No Content-Length: httpx sends it chunked.
-        response = await client.post(
-            AVATAR, content=body, headers={"Content-Type": MULTIPART} | auth
-        )
-        assert response.status_code == 413
-        # Reading stopped at the first chunk past the limit.
-        assert body.sent <= MAX_MULTIPART_BYTES + MB
+    body = Body(MAX_MULTIPART_BYTES * 3, start=FILE_PART)
+    # No Content-Length: httpx sends it chunked.
+    response = await client.post(
+        AVATAR, content=body, headers={"Content-Type": MULTIPART} | headers
+    )
+    assert response.status_code == 413
+    # Reading stopped at the first chunk past the limit.
+    assert body.sent <= MAX_MULTIPART_BYTES + MB
 
 
 async def test_other_bodies_have_a_smaller_limit(client, signup):
@@ -77,3 +76,16 @@ async def test_other_bodies_have_a_smaller_limit(client, signup):
     # An ordinary request is untouched.
     response = await client.patch("/api/v1/users/me", headers=headers, json={"bio": "よろしく"})
     assert response.status_code == 200
+
+
+async def test_upload_without_a_valid_token_is_refused_unread(client):
+    for auth in ({}, {"Authorization": "Bearer not-a-token"}, {"Authorization": "Basic eDp5"}):
+        body = Body(5 * MB, start=FILE_PART)
+        response = await client.post(
+            AVATAR,
+            content=body,
+            headers={"Content-Type": MULTIPART, "Content-Length": str(body.total)} | auth,
+        )
+        assert response.status_code == 401
+        assert response.headers["www-authenticate"] == "Bearer"
+        assert body.sent == 0

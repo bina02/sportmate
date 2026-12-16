@@ -2,6 +2,7 @@
 
 `BodySizeLimitMiddleware`: request bodies over a size limit.
 `OriginVerifyMiddleware`: requests that did not come through our CloudFront.
+`UploadAuthMiddleware`: picture uploads without a valid access token.
 
 FastAPI reads and parses the whole body (a multipart upload is spooled to disk) before
 it resolves a route's dependencies, so a size check in a dependency runs too late: an
@@ -21,6 +22,7 @@ import json
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.core.security import InvalidTokenError, decode_access_token
 from app.domain.images import MAX_UPLOAD_BYTES
 
 # Room for the multipart boundary and part headers around the file.
@@ -44,26 +46,39 @@ def body_limit(scope: Scope) -> int:
     return MAX_OTHER_BYTES
 
 
+def _is_multipart(scope: Scope) -> bool:
+    for name, value in scope["headers"]:
+        if name == b"content-type":
+            return value.lower().startswith(b"multipart/form-data")
+    return False
+
+
+async def _send_json(
+    send: Send, status: int, detail: str, extra: tuple[tuple[bytes, bytes], ...] = ()
+) -> None:
+    body = json.dumps({"detail": detail}).encode()
+    await send(
+        {
+            "type": "http.response.start",
+            "status": status,
+            "headers": [
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(body)).encode()),
+                *extra,
+            ],
+        }
+    )
+    await send({"type": "http.response.body", "body": body})
+
+
 async def _refuse(send: Send, limit: int) -> None:
     detail = (
         "Image must be 10 MB or less"
         if limit == MAX_MULTIPART_BYTES
         else "Request body is too large"
     )
-    body = json.dumps({"detail": detail}).encode()
-    await send(
-        {
-            "type": "http.response.start",
-            "status": 413,
-            "headers": [
-                (b"content-type", b"application/json"),
-                (b"content-length", str(len(body)).encode()),
-                # The rest of the body is not read, so the connection cannot be reused.
-                (b"connection", b"close"),
-            ],
-        }
-    )
-    await send({"type": "http.response.body", "body": body})
+    # The rest of the body is not read, so the connection cannot be reused.
+    await _send_json(send, 413, detail, ((b"connection", b"close"),))
 
 
 class BodySizeLimitMiddleware:
@@ -160,3 +175,38 @@ class OriginVerifyMiddleware:
             }
         )
         await send({"type": "http.response.body", "body": body})
+
+
+class UploadAuthMiddleware:
+    """401 for a multipart upload without a valid access token, before the body is read.
+
+    Every multipart route (the picture uploads) needs a signed-in user, but FastAPI
+    parses the form before it runs the route's auth dependency, so an anonymous client
+    could still make the server receive and spool up to 10 MB per request. Checking the
+    token's signature here costs no database work; the route still loads the user and
+    turns away deleted accounts.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or not _is_multipart(scope):
+            await self.app(scope, receive, send)
+            return
+        auth = next((v for n, v in scope["headers"] if n == b"authorization"), b"")
+        scheme, _, token = auth.decode("latin-1").partition(" ")
+        try:
+            if scheme.lower() != "bearer" or not token:
+                raise InvalidTokenError("no bearer token")
+            decode_access_token(token.strip())
+        except InvalidTokenError:
+            await _send_json(
+                send,
+                401,
+                "Not authenticated",
+                # The body is not read, so the connection cannot be reused.
+                ((b"www-authenticate", b"Bearer"), (b"connection", b"close")),
+            )
+            return
+        await self.app(scope, receive, send)
