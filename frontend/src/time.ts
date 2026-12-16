@@ -7,10 +7,26 @@ const dayFormat = new Intl.DateTimeFormat("ja-JP", { timeZone: TZ, month: "numer
 const timeFormat = new Intl.DateTimeFormat("ja-JP", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
 const isoDate = new Intl.DateTimeFormat("sv-SE", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
 
-/** "12/20(土) 19:00〜21:00" */
+/** "12/20(土) 19:00〜21:00", or "12/17(水) 23:00〜翌02:00" for a game past midnight. */
 export function formatGameTime(startsAt: string, endsAt: string): string {
-  const start = new Date(startsAt);
-  return `${dayFormat.format(start)} ${timeFormat.format(start)}〜${timeFormat.format(new Date(endsAt))}`;
+  return `${dayFormat.format(new Date(startsAt))} ${formatTimeRange(startsAt, endsAt)}`;
+}
+
+/** "19:00〜21:00". An end on a later day in Okinawa gets 翌 (or "2日後" beyond that). */
+export function formatTimeRange(startsAt: string, endsAt: string): string {
+  const days = okinawaDayNumber(new Date(endsAt)) - okinawaDayNumber(new Date(startsAt));
+  const prefix = days === 1 ? "翌" : days > 1 ? `${days}日後` : "";
+  return `${formatTime(startsAt)}〜${prefix}${formatTime(endsAt)}`;
+}
+
+/** Days since the epoch on the Okinawa calendar (UTC+9, no DST). */
+function okinawaDayNumber(instant: Date): number {
+  return Math.floor((instant.getTime() + 9 * 3_600_000) / 86_400_000);
+}
+
+/** True when an end time typed at or before the start means the next day. */
+export function endsNextDay(start: string, end: string): boolean {
+  return Boolean(start && end) && end <= start;
 }
 
 /** "19:15" */

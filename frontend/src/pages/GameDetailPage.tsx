@@ -19,7 +19,7 @@ import { useGameDetail } from "../hooks/useGameDetail";
 import { useParticipation } from "../hooks/useParticipation";
 import { BOOKING_STATUS_LABELS, CANCEL_REASON_MESSAGES, GAME_LEVEL_LABELS, JOIN_POLICY_LABELS } from "../labels";
 import { usePhoneGate } from "../phone/PhoneVerification";
-import { formatGameTime, formatTime } from "../time";
+import { formatGameTime, formatTimeRange } from "../time";
 import type { GameDetail } from "../types/api";
 
 export function GameDetailPage() {
@@ -263,7 +263,7 @@ function CheckInEntry({ game }: { game: GameDetail }) {
           <div className="muted">
             {now > closes
               ? "チェックインしていない参加者が来ていたか回答できます"
-              : `${formatTime(new Date(opens).toISOString())}〜${formatTime(new Date(closes).toISOString())}に会場で`}
+              : `${formatTimeRange(new Date(opens).toISOString(), new Date(closes).toISOString())}に会場で`}
           </div>
         </div>
         <span className={open ? "btn2 small primary" : "btn2 small"}>{open ? "チェックイン" : "開く"}</span>
