@@ -21,8 +21,8 @@ async def list_my_games(
 ) -> list[MyGameRead]:
     """Games the player hosts, has joined, waits for, or has asked to join.
 
-    Upcoming games include ones that were cancelled, so the player sees why a game is
-    gone; past games are the ones they played in.
+    Upcoming games are the ones still on (cancelled games drop out; the notification
+    says why); past games are the ones they played in.
     """
     games = await service.games_of(user, upcoming=when == "upcoming", limit=limit, offset=offset)
     return [MyGameRead.build(entry) for entry in games]

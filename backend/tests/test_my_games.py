@@ -62,7 +62,7 @@ async def test_lists_hosted_joined_and_waiting_games_soonest_first(client, host,
     assert all(g["is_host"] for g in hosted)
 
 
-async def test_left_games_drop_out_and_cancelled_ones_stay(client, host, signup):
+async def test_left_and_cancelled_games_drop_out(client, host, signup):
     player = await signup(nickname="プレイヤー")
     left = await create_game(client, host, title="抜けた試合", **on_day(3))
     cancelled = await create_game(client, host, title="中止の試合", **on_day(4))
@@ -75,10 +75,8 @@ async def test_left_games_drop_out_and_cancelled_ones_stay(client, host, signup)
         )
         await session.commit()
 
-    games = await my_games(client, player)
-    assert [(g["game"]["title"], g["game"]["status"]) for g in games] == [
-        ("中止の試合", "CANCELLED")
-    ]
+    assert await my_games(client, player) == []
+    assert [g["game"]["title"] for g in await my_games(client, host)] == ["抜けた試合"]
 
 
 async def test_past_games_are_the_ones_played_latest_first(client, host, signup):
