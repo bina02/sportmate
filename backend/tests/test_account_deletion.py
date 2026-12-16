@@ -20,10 +20,11 @@ from tests.test_oauth import callback, fakes, social_signup  # noqa: F401 (fixtu
 from tests.test_participations import (
     create_game,
     game_state,
+    join,
     joined_ok,
     roster,
 )
-from tests.test_social import block, make_friends, uid
+from tests.test_social import block, make_friends, request_friend, uid
 
 ME = "/api/v1/users/me"
 
@@ -121,15 +122,16 @@ async def test_friends_blocks_and_devices_are_removed(client, signup):
     await deleted_ok(client, user)
 
     async with SessionLocal() as session:
-        for model, columns in (
-            (Friendship, (Friendship.user_id, Friendship.friend_id)),
-            (Block, (Block.blocker_id, Block.blocked_id)),
-        ):
-            for column in columns:
-                count = await session.scalar(
-                    select(func.count()).select_from(model).where(column == uid(user))
-                )
-                assert count == 0
+        for column in (Friendship.user_id, Friendship.friend_id, Block.blocker_id):
+            count = await session.scalar(
+                select(func.count()).select_from(column.table).where(column == uid(user))
+            )
+            assert count == 0
+        # A block on the deleted account stays, for a new account of the same person.
+        kept = await session.scalar(
+            select(func.count()).select_from(Block).where(Block.blocked_id == uid(user))
+        )
+        assert kept == 1
         devices = await session.scalar(
             select(func.count())
             .select_from(PushSubscription)
@@ -203,3 +205,74 @@ async def test_messages_stay_under_an_anonymous_name(client, signup):
     (conversation,) = [c for c in await conversations(client, b) if c["id"] == dm]
     assert conversation["title"] == DELETED_NICKNAME
     assert conversation["can_send"] is False
+
+
+# --- Blocks and removals follow the person to a new account --------------------------
+
+
+async def line_again(client, line, subject: str) -> dict:
+    """Sign up again with the LINE account of a deleted account."""
+    line.accounts["again"] = ExternalAccount(AuthProvider.LINE, subject, None, False, "x", None)
+    r = await callback(client, "line", "again")
+    assert r.json()["result"] == "signup_required"
+    r = await client.post(
+        "/api/v1/auth/oauth/signup",
+        json={"signup_token": r.json()["signup_token"], "nickname": "新しい人"}
+        | {"birth_date": "2000-04-01"},
+    )
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+async def test_a_block_holds_against_the_same_person_signing_up_again(
+    client,
+    signup,
+    sports,
+    fakes,  # noqa: F811
+):
+    _, line = fakes
+    blocker = await signup(nickname="ブロックした人")
+    old, subject = await social_signup(client, line, email=None)
+    await block(client, blocker, old)
+    await deleted_ok(client, old, password=None)
+
+    new = await line_again(client, line, subject)
+    assert (await request_friend(client, new, blocker)).status_code == 404
+    assert (await open_dm(client, new, blocker)).status_code == 404
+    profile = await client.get(f"/api/v1/users/{uid(blocker)}", headers=bearer(new["access_token"]))
+    assert profile.status_code == 404
+    game = await create_game(client, blocker)
+    assert (await join(client, game, new)).status_code == 403
+    # The blocker sees the new account in their list and can lift the block from there.
+    listed = await client.get("/api/v1/blocks", headers=bearer(blocker["access_token"]))
+    assert [u["id"] for u in listed.json()] == [uid(new)]
+    r = await client.delete(f"/api/v1/blocks/{uid(new)}", headers=bearer(blocker["access_token"]))
+    assert r.status_code == 204
+    assert (await request_friend(client, new, blocker)).status_code == 201
+
+
+async def test_a_host_removal_holds_against_the_same_person_signing_up_again(
+    client,
+    signup,
+    sports,
+    fakes,  # noqa: F811
+):
+    _, line = fakes
+    host = await signup(nickname="ホスト")
+    old, subject = await social_signup(client, line, email=None)
+    game = await create_game(client, host)
+    (seat,) = await joined_ok(client, game, old)
+    r = await client.post(
+        f"/api/v1/games/{game['id']}/participations/{seat['id']}/remove",
+        headers=bearer(host["access_token"]),
+    )
+    assert r.status_code == 204
+    await deleted_ok(client, old, password=None)
+
+    new = await line_again(client, line, subject)
+    again = await join(client, game, new)
+    assert again.status_code == 403
+    assert again.json()["detail"] == f"Cannot join this game: {uid(new)}"
+    # Someone else is not affected, and the person may play in other games.
+    assert (await join(client, game, await signup())).status_code == 201
+    assert (await join(client, await create_game(client, await signup()), new)).status_code == 201

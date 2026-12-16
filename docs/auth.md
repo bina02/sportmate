@@ -96,8 +96,10 @@ users only. Sign-up is limited to ages 13 and up.
 4. **Anonymise, don't delete.** Games, results, host transfers and chat messages point
    at the user, and other players' history should not change under them. So the row
    stays with `deleted_at` set and nickname 退会したユーザー; email, password, birth date,
-   photo, bio, area and sports are wiped. Friendships and blocks (both directions),
-   LINE/Google links, push devices, the inbox and read markers are deleted.
+   photo, bio, area and sports are wiped. Friendships, the blocks the user made,
+   LINE/Google links, push devices, the inbox and read markers are deleted. Blocks
+   others made on the user stay, so they hold against a new account of the same person
+   ([social.md](social.md#a-block-follows-the-person-to-a-new-account)).
 5. **Gone everywhere at once.** `UserRepository.get` treats a deleted row as missing,
    so the token, the WebSocket, profiles, search, friend requests and DMs all stop
    working without checks scattered around the code.

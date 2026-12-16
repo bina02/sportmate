@@ -64,6 +64,21 @@ The one exception is the blocker's own games: a host decides who plays in theirs
 A block is one row in `blocks` and has a direction: the effects in the game list, the
 warning and the notification apply to the person who blocked only.
 
+### A block follows the person to a new account
+
+Deleting the account and signing up again would otherwise be a way out of every block.
+So when a blocked account is deleted (退会), the blocks *on* it stay (the blocks it made
+itself are deleted with it), and every check reads them through the account keys
+(`same_person`, [phone-verification.md](phone-verification.md#how-the-record-follows)):
+a new account that verifies the same phone number or signs up with the same LINE
+account is blocked by everyone who blocked the old one, with all the effects above. The
+blocker's list shows the new account (a deleted one with no successor is not listed),
+and unblocking it lifts the block on the earlier accounts too. The row keeps only the
+two ids; the deleted account's personal data is wiped as before
+([auth.md](auth.md)). A new account that has verified neither (Google only, no phone)
+is not recognised; with phone verification on it cannot join or host until it verifies,
+and verifying the old number brings the blocks back.
+
 ## Web app
 
 - `/friends`: search by nickname, answer incoming requests (承認 / 拒否), open a DM with

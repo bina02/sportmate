@@ -239,9 +239,10 @@ class ParticipationService:
         await self._schedules.lock(member_ids)
         await self._games.lock_seats(game_id, exclusive=False)
         existing = await self._participations.lock_for_users(game_id, member_ids)
-        removed = [uid for uid, row in existing.items() if row.removed_at is not None]
+        # Removed by the host: on this account, or on a deleted one of the same person.
+        removed = await self._participations.removed_among(game_id, member_ids)
         if removed:
-            raise JoinNotAllowedError(removed)
+            raise JoinNotAllowedError([uid for uid in member_ids if uid in removed])
         # Cancelled rows are reused; anything else (joined, waiting, rejected) blocks.
         taken = [uid for uid, row in existing.items() if row.status != _CANCELLED]
         if taken:
