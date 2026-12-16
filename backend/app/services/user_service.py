@@ -54,7 +54,7 @@ class UserService:
         A block in either direction hides the profile, with the same answer as for an
         account that does not exist.
         """
-        user = await self._users.get(user_id)
+        user = await self._users.get(user_id, with_profile=True)
         if user is None or await self._blocks.exists_between(viewer.id, user_id):
             raise UserNotFoundError(user_id)
         return Profile(

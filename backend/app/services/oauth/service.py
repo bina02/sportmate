@@ -150,7 +150,7 @@ class OAuthService:
 
         identity = await self._identities.find(account.provider, account.subject)
         if identity is not None:
-            user = await self._users.get(identity.user_id)
+            user = await self._users.get(identity.user_id, with_profile=True)
             assert user is not None  # the FK cascades, so a linked user exists
             return SignedIn(user)
 

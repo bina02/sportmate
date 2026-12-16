@@ -297,6 +297,17 @@ async def get_optional_user(
 
 
 CurrentUserDep = Annotated[User, Depends(get_current_user)]
+
+
+async def get_current_profile_user(session: SessionDep, user: CurrentUserDep) -> User:
+    """The signed-in user with the sports and photos that `MyProfile` shows.
+
+    Only the routes that answer with the user's own profile pay for loading them.
+    """
+    return await UserRepository(session).load_profile(user)
+
+
+CurrentProfileUserDep = Annotated[User, Depends(get_current_profile_user)]
 OptionalUserDep = Annotated[User | None, Depends(get_optional_user)]
 
 

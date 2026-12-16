@@ -3,7 +3,6 @@ from collections.abc import Collection, Sequence
 from sqlalchemy import Select, and_, delete, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import lazyload
 
 from app.domain.enums import ParticipationStatus
 from app.models import Block, Participation, User
@@ -60,7 +59,6 @@ class BlockRepository:
             select(User)
             .join(Block, Block.blocked_id == User.id)
             .where(Block.blocker_id == user_id)
-            .options(lazyload(User.sports))
             .order_by(Block.created_at.desc(), User.id)
         )
         return (await self._session.scalars(stmt)).all()

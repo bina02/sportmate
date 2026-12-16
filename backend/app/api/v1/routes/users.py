@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Query, Response, UploadFile, statu
 
 from app.api.deps import (
     AccountServiceDep,
+    CurrentProfileUserDep,
     CurrentUserDep,
     PhoneVerificationServiceDep,
     ProfilePhotoServiceDep,
@@ -50,13 +51,13 @@ async def search_users(
 
 
 @router.get("/me", response_model=MyProfile)
-async def read_me(user: CurrentUserDep) -> MyProfile:
+async def read_me(user: CurrentProfileUserDep) -> MyProfile:
     return MyProfile.from_user(user)
 
 
 @router.patch("/me", response_model=MyProfile)
 async def update_me(
-    body: ProfileUpdate, user: CurrentUserDep, service: UserServiceDep
+    body: ProfileUpdate, user: CurrentProfileUserDep, service: UserServiceDep
 ) -> MyProfile:
     return MyProfile.from_user(await service.update_profile(user, body))
 
@@ -82,7 +83,7 @@ async def delete_me(
 @router.post("/me/phone", response_model=MyProfile)
 async def verify_phone(
     body: PhoneVerification,
-    user: CurrentUserDep,
+    user: CurrentProfileUserDep,
     service: PhoneVerificationServiceDep,
     limiter: RateLimiterDep,
 ) -> MyProfile:
@@ -116,7 +117,7 @@ async def verify_phone(
 
 @router.put("/me/sports", response_model=MyProfile)
 async def replace_my_sports(
-    body: UserSportsUpdate, user: CurrentUserDep, service: UserServiceDep
+    body: UserSportsUpdate, user: CurrentProfileUserDep, service: UserServiceDep
 ) -> MyProfile:
     """Replace the sports the user plays and their skill level in each."""
     try:
@@ -136,7 +137,7 @@ async def replace_my_sports(
     responses=UPLOAD_RESPONSES,
 )
 async def upload_avatar(
-    file: UploadFile, user: CurrentUserDep, service: ProfilePhotoServiceDep
+    file: UploadFile, user: CurrentProfileUserDep, service: ProfilePhotoServiceDep
 ) -> MyProfile:
     """Set the profile picture. JPEG, PNG or WebP up to 10 MB.
 
@@ -150,7 +151,7 @@ async def upload_avatar(
 
 
 @router.delete("/me/avatar", response_model=MyProfile)
-async def delete_avatar(user: CurrentUserDep, service: ProfilePhotoServiceDep) -> MyProfile:
+async def delete_avatar(user: CurrentProfileUserDep, service: ProfilePhotoServiceDep) -> MyProfile:
     """Go back to the initial-letter avatar."""
     return MyProfile.from_user(await service.remove_avatar(user))
 
@@ -163,7 +164,7 @@ async def delete_avatar(user: CurrentUserDep, service: ProfilePhotoServiceDep) -
     responses=UPLOAD_RESPONSES | {409: {"description": "Already has the most photos"}},
 )
 async def add_photo(
-    file: UploadFile, user: CurrentUserDep, service: ProfilePhotoServiceDep
+    file: UploadFile, user: CurrentProfileUserDep, service: ProfilePhotoServiceDep
 ) -> MyProfile:
     """Add a photo to the self-introduction, up to 6 (409 beyond that).
 
@@ -182,7 +183,7 @@ async def add_photo(
 
 @router.delete("/me/photos/{photo_id}", response_model=MyProfile)
 async def delete_photo(
-    photo_id: int, user: CurrentUserDep, service: ProfilePhotoServiceDep
+    photo_id: int, user: CurrentProfileUserDep, service: ProfilePhotoServiceDep
 ) -> MyProfile:
     try:
         user = await service.delete_photo(user, photo_id)

@@ -12,7 +12,7 @@ from app.domain.enums import (
     JoinPolicy,
     ParticipationStatus,
 )
-from app.models import Game, Participation, Sport, User, Venue
+from app.models import Game, Participation, Sport, Venue
 from app.models._types import Geography
 from app.models.game import LIVE_GAME_STATUSES
 from app.repositories.block_repository import blocked_ids
@@ -63,7 +63,7 @@ def _with_relations(stmt: Select[tuple[Game]]) -> Select[tuple[Game]]:
     return stmt.options(
         joinedload(Game.sport),
         joinedload(Game.venue),
-        joinedload(Game.host).lazyload(User.sports),
+        joinedload(Game.host),
     )
 
 

@@ -68,7 +68,7 @@ class AccountService:
                 await keys.keep_line(user, identity.subject)
         await self._users.delete_links(user.id)
         # The row stays, so the photos' ON DELETE CASCADE never fires: remove them here.
-        pictures = self._photos.detach_all(user)
+        pictures = await self._photos.detach_all(user)
 
         user.deleted_at = now
         user.email = None

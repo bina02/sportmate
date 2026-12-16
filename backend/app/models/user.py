@@ -35,16 +35,17 @@ class User(TimestampMixin, Base):
     def is_deleted(self) -> bool:
         return self.deleted_at is not None
 
-    # Loaded with the user (one extra SELECT) because every profile response shows them.
+    # Never loaded implicitly: most requests only need the user's own columns. Code that
+    # shows a profile loads both with `UserRepository.load_profile` (or selectinload).
     sports: Mapped[list["UserSport"]] = relationship(
         back_populates="user",
         cascade="all, delete-orphan",
-        lazy="selectin",
+        lazy="raise",
         order_by="UserSport.sport_id",
     )
     photos: Mapped[list["UserPhoto"]] = relationship(
         cascade="all, delete-orphan",
-        lazy="selectin",
+        lazy="raise",
         order_by="UserPhoto.id",
     )
 

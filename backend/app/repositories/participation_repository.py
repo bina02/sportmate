@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.domain.enums import GameStatus, ParticipationStatus, SeatOfferStatus
-from app.models import Block, Game, Participation, SeatOffer, User
+from app.models import Block, Game, Participation, SeatOffer
 from app.models.game import LIVE_GAME_STATUSES
 from app.models.participation import ACTIVE_STATUSES, WAITLIST_NO_SEQ
 
@@ -88,7 +88,7 @@ class ParticipationRepository:
         stmt = (
             select(Participation)
             .where(Participation.game_id == game_id, Participation.status.in_(ACTIVE_STATUSES))
-            .options(joinedload(Participation.user).lazyload(User.sports))
+            .options(joinedload(Participation.user))
             .order_by(Participation.joined_at, Participation.id)
             .execution_options(populate_existing=True)
         )
@@ -177,7 +177,7 @@ class ParticipationRepository:
         stmt = (
             select(Participation)
             .where(Participation.id.in_(ids))
-            .options(joinedload(Participation.user).lazyload(User.sports))
+            .options(joinedload(Participation.user))
             .execution_options(populate_existing=True)
         )
         return (await self._session.scalars(stmt)).all()
@@ -209,7 +209,7 @@ class ParticipationRepository:
         stmt = stmt.options(
             joinedload(Game.sport),
             joinedload(Game.venue),
-            joinedload(Game.host).lazyload(User.sports),
+            joinedload(Game.host),
         )
         rows = await self._session.execute(stmt.limit(limit).offset(offset))
         return [(row.Participation, row.Game) for row in rows.unique()]

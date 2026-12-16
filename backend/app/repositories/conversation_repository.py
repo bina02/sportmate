@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import Row, and_, exists, func, select, union
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import aliased, joinedload, lazyload
+from sqlalchemy.orm import aliased, joinedload
 
 from app.domain.enums import ConversationType, ParticipationStatus
 from app.models import (
@@ -123,7 +123,7 @@ class ConversationRepository:
         stmt = (
             select(Message)
             .where(Message.conversation_id == conversation_id)
-            .options(joinedload(Message.sender).lazyload(User.sports))
+            .options(joinedload(Message.sender))
             .order_by(Message.id.desc())
             .limit(limit)
         )
@@ -203,7 +203,6 @@ class ConversationRepository:
                 .scalar_subquery(),
             )
             .where(ConversationMember.user_id == user_id)
-            .options(lazyload(User.sports))
         )
         games = (
             select(Conversation, Game, last_id, unread)
@@ -304,9 +303,5 @@ class ConversationRepository:
     async def _messages_by_id(self, ids: Collection[int]) -> dict[int, Message]:
         if not ids:
             return {}
-        stmt = (
-            select(Message)
-            .where(Message.id.in_(ids))
-            .options(joinedload(Message.sender).lazyload(User.sports))
-        )
+        stmt = select(Message).where(Message.id.in_(ids)).options(joinedload(Message.sender))
         return {message.id: message for message in await self._session.scalars(stmt)}
