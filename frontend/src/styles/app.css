@@ -398,7 +398,7 @@ span.chip { cursor: default; }
 .facts dd { margin: 0; text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 
 /* Game list card */
-.game-card .title { font-weight: 700; font-size: 16px; }
+.game-card .title, .next-game .title { font-weight: 700; font-size: 16px; }
 .game-card .count { font-size: 14px; }
 .card-link { display: flex; flex-direction: column; gap: 6px; color: inherit; text-decoration: none; }
 .game-card .seats { font-size: 14px; font-weight: 700; color: var(--color-primary-strong); }
@@ -702,8 +702,8 @@ label.btn2 { cursor: pointer; }
 /* A game in a list */
 .game-row { display: flex; gap: 12px; }
 .game-text { gap: 3px; }
-.game-card .when { font-size: 12px; font-weight: 700; color: var(--color-primary-strong); }
-.game-card .title { font-size: 15px; line-height: 1.4; }
+.game-card .when, .next-game .when { font-size: 12px; font-weight: 700; color: var(--color-primary-strong); }
+.game-card .title, .next-game .title { font-size: 15px; line-height: 1.4; }
 .game-card .tag { font-size: 11px; padding: 1px 7px; }
 .seat-line { margin-top: 4px; }
 .seat-bar { height: 5px; border-radius: 3px; background: var(--color-line); overflow: hidden; }
@@ -775,6 +775,16 @@ label.btn2 { cursor: pointer; }
 }
 .dot-badge { position: absolute; top: 9px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: #ff4d4f; border: 2px solid var(--color-surface-soft); }
 .home-body { gap: 22px; padding-top: 8px; }
+/* Home: the player's next game, with check-in once it opens */
+.next-game { gap: 12px; border-color: var(--color-primary-soft); background: linear-gradient(160deg, #141d36 0%, var(--color-surface) 60%); }
+.next-game-label { font-size: 12px; font-weight: 800; color: var(--color-primary-strong); letter-spacing: 0.04em; }
+.next-game-until { font-size: 12px; font-weight: 800; color: var(--color-text-2); background: var(--color-elevated); padding: 3px 10px; border-radius: 999px; }
+.next-game-until.live { background: var(--color-success-soft); color: var(--color-success); }
+.next-game .tag { font-size: 11px; padding: 1px 7px; }
+.next-game-foot { padding-top: 10px; border-top: 1px solid var(--color-line-soft); }
+.next-game-foot .tag { display: inline-flex; align-items: center; gap: 4px; }
+.btn.next-game-checkin { height: 48px; box-shadow: 0 8px 22px rgb(29 91 255 / 0.35); }
+.next-game-sub { font-size: 12px; font-weight: 600; opacity: 0.8; margin-left: 4px; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; }
 .section-head .section-title { margin: 0; font-size: 19px; font-weight: 900; }
 .text-btn.small { font-size: 12px; font-weight: 700; }

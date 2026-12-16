@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { FeaturedGameCard, GameCard } from "../components/GameCard";
+import { NextGameCard } from "../components/NextGameCard";
 import { PracticeSpot } from "../components/practice/PracticeSpot";
 import { Loading } from "../components/layout/Screen";
 import { AppLogo } from "../components/ui/AppLogo";
@@ -12,7 +13,7 @@ import { useUnreadNotificationCount } from "../hooks/useNotifications";
 import { useReferenceData } from "../hooks/useReferenceData";
 import { practicePending } from "../tutorial";
 
-/** Home: games picked from the sports you play, then this week's games by sport. */
+/** Home: your next game, then games picked from the sports you play, then this week's games by sport. */
 export function HomePage() {
   const { user } = useAuth();
   const { sports } = useReferenceData();
@@ -70,6 +71,7 @@ export function HomePage() {
 
       <div className={practice ? "body home-body practicing" : "body home-body"}>
         {practice && <PracticeSpot onSkip={() => setSkipped(true)} />}
+        {user && <NextGameCard />}
         {games.isPending && <Loading />}
         {games.isError && <p className="alert error">試合を読み込めませんでした。</p>}
 
