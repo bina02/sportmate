@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { isMinorStudent } from "../components/AttendanceCard";
+import { LeaveChatSheet } from "../components/chat/LeaveChat";
 import { GameTabs } from "../components/game/GameTabs";
 import { Loading, Screen } from "../components/layout/Screen";
 import { Avatar } from "../components/ui/Avatar";
@@ -24,6 +25,8 @@ export function ChatPage() {
   });
   const { data: game } = useGameDetail(gameId ?? NaN);
   const [draft, setDraft] = useState("");
+  const [leaving, setLeaving] = useState(false);
+  const navigate = useNavigate();
   const bottom = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const count = chat.messages.length;
@@ -46,7 +49,9 @@ export function ChatPage() {
     return (
       <Screen title={gameId !== undefined ? "試合チャット" : "メッセージ"} back below={tabs}>
         <p className="empty">
-          {gameId !== undefined
+          {chat.left
+            ? "このチャットからは退出済みです。"
+            : gameId !== undefined
             ? "試合チャットは参加が確定した人だけが見られます。"
             : "このメッセージは表示できません。"}
         </p>
@@ -101,7 +106,20 @@ export function ChatPage() {
   );
 
   return (
-    <Screen title={title} back below={tabs} footer={footer} bodyClassName="chat-body">
+    <Screen
+      title={title}
+      back
+      actions={
+        c?.can_leave && (
+          <button className="text-btn danger small" onClick={() => setLeaving(true)}>
+            退出する
+          </button>
+        )
+      }
+      below={tabs}
+      footer={footer}
+      bodyClassName="chat-body"
+    >
       {other && isMinorStudent(other.age_group) && (
         <p className="alert info small">
           {other.nickname}さんは{AGE_GROUP_LABELS[other.age_group]}
@@ -125,6 +143,9 @@ export function ChatPage() {
       </ol>
       {chat.sendFailed && <p className="alert error">送信できませんでした。</p>}
       <div ref={bottom} />
+      {leaving && c && (
+        <LeaveChatSheet conversation={c} onClose={() => setLeaving(false)} onLeft={() => navigate("/messages", { replace: true })} />
+      )}
     </Screen>
   );
 }

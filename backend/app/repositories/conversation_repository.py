@@ -2,7 +2,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Row, and_, func, select
+from sqlalchemy import Row, and_, exists, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, lazyload
@@ -10,6 +10,7 @@ from sqlalchemy.orm import joinedload, lazyload
 from app.domain.enums import ConversationType, ParticipationStatus
 from app.models import (
     Conversation,
+    ConversationLeave,
     ConversationMember,
     ConversationRead,
     Game,
@@ -77,11 +78,38 @@ class ConversationRepository:
         return list((await self._session.scalars(stmt)).all())
 
     async def game_member_ids(self, game_id: int) -> list[int]:
-        """Members of a game chat are the players holding a seat, the host included."""
+        """Members of a game chat are the players holding a seat, the host included,
+        except those who left the chat once the game was over."""
         stmt = select(Participation.user_id).where(
-            Participation.game_id == game_id, Participation.status == ParticipationStatus.JOINED
+            Participation.game_id == game_id,
+            Participation.status == ParticipationStatus.JOINED,
+            ~exists().where(
+                Conversation.game_id == game_id,
+                ConversationLeave.conversation_id == Conversation.id,
+                ConversationLeave.user_id == Participation.user_id,
+            ),
         )
         return list((await self._session.scalars(stmt)).all())
+
+    async def has_left(self, conversation_id: int, user_id: int) -> bool:
+        return bool(
+            await self._session.scalar(
+                select(
+                    exists().where(
+                        ConversationLeave.conversation_id == conversation_id,
+                        ConversationLeave.user_id == user_id,
+                    )
+                )
+            )
+        )
+
+    async def leave(self, conversation_id: int, user_id: int) -> None:
+        """Record that the user left the chat; leaving twice is the same as once."""
+        await self._session.execute(
+            insert(ConversationLeave)
+            .values(conversation_id=conversation_id, user_id=user_id)
+            .on_conflict_do_nothing()
+        )
 
     def add_message(self, conversation_id: int, sender: User, body: str) -> Message:
         message = Message(conversation_id=conversation_id, sender=sender, body=body)
@@ -129,7 +157,8 @@ class ConversationRepository:
     ) -> list[ConversationRow]:
         """The user's DMs and the chats of games they hold a seat in.
 
-        Game chats are listed for games that end after `game_chats_since`. Most recent
+        Game chats are listed for games that end after `game_chats_since`, unless the
+        user has left them. Most recent
         activity first; conversations without messages come last.
         """
         last_id = (
@@ -187,7 +216,13 @@ class ConversationRepository:
                     Participation.status == ParticipationStatus.JOINED,
                 ),
             )
-            .where(Game.ends_at > game_chats_since)
+            .where(
+                Game.ends_at > game_chats_since,
+                ~exists().where(
+                    ConversationLeave.conversation_id == Conversation.id,
+                    ConversationLeave.user_id == user_id,
+                ),
+            )
         )
         rows: list[tuple[Row, bool]] = [(row, True) for row in await self._session.execute(dms)]
         rows += [(row, False) for row in await self._session.execute(games)]

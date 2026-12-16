@@ -204,9 +204,12 @@ export type Conversation = {
   title: string;
   other: (Member & { age_group: AgeGroup }) | null;
   game_id: number | null;
+  game_status: GameStatus | null;
   last_message: { id: number; sender_id: number; body: string; created_at: string } | null;
   unread_count: number;
   can_send: boolean;
+  /** Game chat only: the game has ended or was cancelled, so you may leave */
+  can_leave: boolean;
 };
 
 export type NotificationKind =

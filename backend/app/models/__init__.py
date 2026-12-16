@@ -4,7 +4,13 @@ from app.models.account_key import AccountKey
 from app.models.base import Base
 from app.models.game import Game, HostTransfer
 from app.models.identity import UserIdentity
-from app.models.messaging import Conversation, ConversationMember, ConversationRead, Message
+from app.models.messaging import (
+    Conversation,
+    ConversationLeave,
+    ConversationMember,
+    ConversationRead,
+    Message,
+)
 from app.models.notification import NotificationOutbox
 from app.models.participation import AttendanceConfirmation, Participation, SeatOffer
 from app.models.push import PushSubscription
@@ -19,6 +25,7 @@ __all__ = [
     "Base",
     "Block",
     "Conversation",
+    "ConversationLeave",
     "ConversationMember",
     "ConversationRead",
     "Friendship",
