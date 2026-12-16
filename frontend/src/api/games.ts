@@ -1,11 +1,26 @@
 import type { GameCreate, GameDetail, GameSummary } from "../types/api";
 import { apiDelete, apiGet, apiPost, apiUpload } from "./client";
 
-export type GameQuery = { sport?: string; area?: string; date_from?: string; date_to?: string; has_seats?: boolean; friends?: boolean };
+export type GameQuery = {
+  sport?: string;
+  area?: string;
+  date_from?: string;
+  date_to?: string;
+  /** Only games starting in the next N hours. */
+  within_hours?: number;
+  has_seats?: boolean;
+  friends?: boolean;
+  /** "near" needs lat and lng. */
+  sort?: "soon" | "near";
+  lat?: number;
+  lng?: number;
+  radius_km?: number;
+};
 
-export const searchGames = ({ has_seats, friends, ...query }: GameQuery) =>
+export const searchGames = ({ has_seats, friends, sort, ...query }: GameQuery) =>
   apiGet<GameSummary[]>("/games", {
     ...query,
+    sort: sort === "near" ? "near" : undefined,
     has_seats: has_seats ? "true" : undefined,
     friends: friends ? "true" : undefined,
     limit: 100,

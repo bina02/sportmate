@@ -73,7 +73,10 @@ export function okinawaDate(days: number): string {
   return isoDate.format(new Date(Date.now() + days * 86_400_000));
 }
 
-export type Period = "" | "today" | "tomorrow" | "weekend" | "week";
+export type Period = "" | "3h" | "today" | "tomorrow" | "weekend" | "week";
+
+/** Hours ahead for the periods counted from now instead of by day. */
+export const PERIOD_HOURS: Partial<Record<Period, number>> = { "3h": 3 };
 
 /** First and last day (inclusive, YYYY-MM-DD) of a period counted from today in Okinawa. */
 export function periodRange(period: Period): { from?: string; to?: string } {

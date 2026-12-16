@@ -1,36 +1,36 @@
 name,municipality,venue_type,sports,lat,lng,source_url,notes
-沖縄県総合運動公園陸上競技場,沖縄市,陸上競技場,soccer,,,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/012/819/03sisetugaiyou_1.pdf,J2規格 FC琉球ホーム 9:00-21:00 火曜休 予約 okinawa-kenso.com
-かいぎんフィールド国頭,国頭村(名称から推定),サッカー場,soccer,,,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,キャンプ受入実績
-西原町民陸上競技場,西原町,陸上競技場,soccer,,,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,
-西原町東崎公園サッカー場,西原町,サッカー場,soccer,,,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,FC琉球の練習場として利用
-糸満市西崎陸上競技場,糸満市,陸上競技場,soccer,,,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,
-恩納村赤間サッカー場,恩納村,サッカー場,soccer,,,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,
-南風原町黄金森陸上競技場,南風原町,陸上競技場,soccer,,,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,
-中城村ごさまる陸上競技場,中城村,陸上競技場,soccer,,,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,
-南城市陸上競技場,南城市,陸上競技場,soccer,,,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,
-八重瀬町東風平サッカー場,八重瀬町,サッカー場,soccer,,,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,
-豊見城陸上競技場,豊見城市,陸上競技場,soccer,,,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,
-フットサルティーダイン沖縄,豊見城市,フットサルコート,futsal,,,https://www.f-sal.com/courtguide_area/okinawa/,沖縄県豊見城市字渡橋名289番地3
-フットサルパーク東浜,与那原町,フットサルコート,futsal,,,https://www.f-sal.com/courtguide_area/okinawa/,沖縄県島尻郡与那原町字東浜96番地
-サッカーパークあかんま,恩納村(名称から推定),サッカー・フットサル,futsal|soccer,,,https://think-futsal.com/prefectures/okinawa/,住所未確認
-ドリームコート(花・水・緑の大回廊公園),,フットサルコート,futsal,,,https://think-futsal.com/prefectures/okinawa/,所在地未確認
-QUGA FOOTBALL PARK OKINAWA,,フットサルコート,futsal,,,https://think-futsal.com/prefectures/okinawa/,所在地未確認
-ラウンドワンスタジアム沖縄宜野湾店,宜野湾市,民間屋内施設,futsal|basketball,,,https://think-futsal.com/prefectures/okinawa/,民間 室内コート
-ぎのわん海浜公園 多目的運動場,宜野湾市,多目的運動場,futsal|soccer,,,https://think-futsal.com/prefectures/okinawa/,
-沖縄県総合運動公園レクリエーションドーム,沖縄市,屋内ドーム,futsal,,,https://think-futsal.com/prefectures/okinawa/,
-嘉手納町スポーツドーム,嘉手納町,屋内ドーム,futsal,,,https://think-futsal.com/prefectures/okinawa/,
-うるま市具志川ドーム,うるま市,屋内ドーム,futsal,,,https://think-futsal.com/prefectures/okinawa/,
+沖縄県総合運動公園陸上競技場,沖縄市,陸上競技場,soccer,26.308515,127.821196,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/012/819/03sisetugaiyou_1.pdf,J2規格 FC琉球ホーム 9:00-21:00 火曜休 予約 okinawa-kenso.com
+かいぎんフィールド国頭,国頭村,サッカー場,soccer,26.725281,128.161581,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,国頭村字浜502 キャンプ受入実績
+西原町民陸上競技場,西原町,陸上競技場,soccer,26.235786,127.756617,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,
+西原町東崎公園サッカー場,西原町,サッカー場,soccer,26.213214,127.770325,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,FC琉球の練習場として利用
+糸満市西崎陸上競技場,糸満市,陸上競技場,soccer,26.147141,127.662785,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,
+恩納村赤間サッカー場,恩納村,サッカー場,soccer,26.471746,127.840778,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,
+南風原町黄金森陸上競技場,南風原町,陸上競技場,soccer,26.190438,127.733563,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,
+中城村ごさまる陸上競技場,中城村,陸上競技場,soccer,26.258945,127.791790,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,
+南城市陸上競技場,南城市,陸上競技場,soccer,26.145057,127.769845,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,
+八重瀬町東風平サッカー場,八重瀬町,サッカー場,soccer,26.157025,127.716544,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,
+豊見城陸上競技場,豊見城市,陸上競技場,soccer,26.174200,127.692255,https://www.pref.okinawa.jp/_res/projects/default_project/_page_/001/009/777/r3siba.pdf,
+フットサルティーダイン沖縄,豊見城市,フットサルコート,futsal,26.163670,127.666466,https://www.f-sal.com/courtguide_area/okinawa/,沖縄県豊見城市字渡橋名289番地3
+フットサルパーク東浜,与那原町,フットサルコート,futsal,26.204437,127.757188,https://www.f-sal.com/courtguide_area/okinawa/,沖縄県島尻郡与那原町字東浜96番地
+サッカーパークあかんま,石垣市,サッカー・フットサル,futsal|soccer,24.424171,124.210663,https://think-futsal.com/prefectures/okinawa/,石垣市宮良ヨシキド2166-1
+ドリームコート(花・水・緑の大回廊公園),南風原町,フットサルコート,futsal,26.195312,127.739688,https://think-futsal.com/prefectures/okinawa/,南風原町宮平870-2(公園)
+QUGA FOOTBALL PARK OKINAWA,那覇市,フットサルコート,futsal,26.178562,127.652438,https://think-futsal.com/prefectures/okinawa/,那覇市具志890-1
+ラウンドワンスタジアム沖縄宜野湾店,宜野湾市,民間屋内施設,futsal|basketball,26.275896,127.731022,https://think-futsal.com/prefectures/okinawa/,民間 室内コート
+ぎのわん海浜公園 多目的運動場,宜野湾市,多目的運動場,futsal|soccer,26.280219,127.735879,https://think-futsal.com/prefectures/okinawa/,
+沖縄県総合運動公園レクリエーションドーム,沖縄市,屋内ドーム,futsal,26.306977,127.825002,https://think-futsal.com/prefectures/okinawa/,
+嘉手納町スポーツドーム,嘉手納町,屋内ドーム,futsal,26.369230,127.772590,https://think-futsal.com/prefectures/okinawa/,
+うるま市具志川ドーム,うるま市,屋内ドーム,futsal,26.358253,127.865133,https://think-futsal.com/prefectures/okinawa/,
 うるま市石川屋内運動場,うるま市,屋内運動場,futsal,,,https://think-futsal.com/prefectures/okinawa/,
-かりゆしホテルズボールパーク宜野座DOME,宜野座村,屋内ドーム,futsal,,,https://think-futsal.com/prefectures/okinawa/,
-奥武山多目的屋内運動場,那覇市,屋内運動場,futsal,,,https://think-futsal.com/prefectures/okinawa/,セルラーパーク那覇併設
-那覇市民体育館,那覇市,体育館,basketball|badminton|volleyball|futsal,,,https://www.city.naha.okinawa.jp/shisetsu/sports/1007501/1004884.html,予約 那覇市公共施設予約サービス 種目は未確認(一般的な体育館として推定)
-沖縄市体育館(コザ運動公園),沖縄市,体育館,basketball|badminton|volleyball|futsal|tennis,,,https://okicitysc.jp/okinawa-city-koza-sports-park/okinawa-city-gymnasium/,バスケ3面 バドミントン14面 フットサル2面
-浦添市民体育館,浦添市,体育館,basketball|badminton|volleyball,,,https://circle-book.com/places/futsal/okinawa,種目は未確認(一般的な体育館として推定)
-宜野湾市立体育館,宜野湾市,体育館,basketball|badminton|volleyball,,,https://circle-book.com/places/futsal/okinawa,種目は未確認(一般的な体育館として推定)
-豊見城市民体育館,豊見城市,体育館,basketball|badminton|futsal,,,https://think-futsal.com/prefectures/okinawa/,種目は未確認(一般的な体育館として推定)
-中城村民体育館,中城村,体育館,basketball|badminton|volleyball,,,https://circle-book.com/places/futsal/okinawa,種目は未確認(一般的な体育館として推定)
-本部町民体育館,本部町,体育館,basketball|badminton|volleyball,,,https://circle-book.com/places/futsal/okinawa,種目は未確認(一般的な体育館として推定)
-今帰仁総合運動公園 村民体育館,今帰仁村,体育館,basketball|badminton|volleyball,,,https://circle-book.com/places/futsal/okinawa,種目は未確認(一般的な体育館として推定)
+かりゆしホテルズボールパーク宜野座DOME,宜野座村,屋内ドーム,futsal,26.484160,127.974245,https://think-futsal.com/prefectures/okinawa/,
+奥武山多目的屋内運動場,那覇市,屋内運動場,futsal,26.204619,127.673902,https://think-futsal.com/prefectures/okinawa/,セルラーパーク那覇併設
+那覇市民体育館,那覇市,体育館,basketball|badminton|volleyball|futsal,26.201782,127.715164,https://www.city.naha.okinawa.jp/shisetsu/sports/1007501/1004884.html,予約 那覇市公共施設予約サービス 種目は未確認(一般的な体育館として推定)
+沖縄市体育館(コザ運動公園),沖縄市,体育館,basketball|badminton|volleyball|futsal|tennis,26.332996,127.787724,https://okicitysc.jp/okinawa-city-koza-sports-park/okinawa-city-gymnasium/,バスケ3面 バドミントン14面 フットサル2面
+浦添市民体育館,浦添市,体育館,basketball|badminton|volleyball,26.250579,127.722851,https://circle-book.com/places/futsal/okinawa,種目は未確認(一般的な体育館として推定)
+宜野湾市立体育館,宜野湾市,体育館,basketball|badminton|volleyball,26.280188,127.735937,https://circle-book.com/places/futsal/okinawa,種目は未確認(一般的な体育館として推定)
+豊見城市民体育館,豊見城市,体育館,basketball|badminton|futsal,26.162689,127.654711,https://think-futsal.com/prefectures/okinawa/,種目は未確認(一般的な体育館として推定)
+中城村民体育館,中城村,体育館,basketball|badminton|volleyball,26.258563,127.792187,https://circle-book.com/places/futsal/okinawa,種目は未確認(一般的な体育館として推定)
+本部町民体育館,本部町,体育館,basketball|badminton|volleyball,26.675937,127.895562,https://circle-book.com/places/futsal/okinawa,種目は未確認(一般的な体育館として推定)
+今帰仁総合運動公園 村民体育館,今帰仁村,体育館,basketball|badminton|volleyball,26.695062,127.977937,https://circle-book.com/places/futsal/okinawa,種目は未確認(一般的な体育館として推定)
 新都心公園バスケットコート,那覇市,公園コート,basketball,26.229433,127.695724,https://www.city.naha.okinawa.jp/shisetsu/sports/51810NOBU20250217082625034.html,ハーフコート リング1 7:00-21:00 有料駐車場
 漫湖公園(古波蔵側),那覇市,公園コート,basketball,26.199203,127.683157,https://www.city.naha.okinawa.jp/shisetsu/sports/51810NOBU20250217082625034.html,ハーフコート リング1 7:00-21:00 有料駐車場
 漫湖公園(鏡原側),那覇市,公園コート,basketball,26.199470,127.679017,https://www.city.naha.okinawa.jp/shisetsu/sports/51810NOBU20250217082625034.html,ハーフコート リング3 7:00-21:00 無料駐車場
