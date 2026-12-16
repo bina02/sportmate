@@ -135,6 +135,10 @@ def random_ip() -> str:
 async def test_login_attempts_per_email_are_limited(client, signup, behind_cloudfront):
     account = await signup()
     email = account["user"]["email"]
+    # Successful sign-ins do not count against the email.
+    for _ in range(get_settings().login_limit_per_email + 1):
+        r = await login(client, email, account["password"], **{"X-Forwarded-For": random_ip()})
+        assert r.status_code == 200
     for _ in range(get_settings().login_limit_per_email):
         # From a different address each time: the email's own limit is what stops it.
         r = await login(client, email, "wrong-password", **{"X-Forwarded-For": random_ip()})

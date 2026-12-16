@@ -14,26 +14,42 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 # There is no email sign-up: new accounts are made with LINE or Google (oauth.py).
 
 
-async def _check_login_rate(limiter: RateLimiter, ip: str, email: str) -> None:
-    """Count the attempt per client IP and per email; 429 once either is over its limit.
+def _too_many(retry_after: int) -> HTTPException:
+    return HTTPException(
+        status.HTTP_429_TOO_MANY_REQUESTS,
+        "Too many login attempts; try again later",
+        headers={"Retry-After": str(retry_after)},
+    )
 
-    Per IP slows down guessing across many accounts, per email guessing one account's
-    password from many addresses. The email is hashed so Redis holds no addresses.
+
+def _email_key(email: str) -> str:
+    # Hashed so Redis holds no addresses.
+    return "login-email:" + hashlib.sha256(normalize_email(email).encode()).hexdigest()
+
+
+async def _check_login_rate(limiter: RateLimiter, ip: str, email: str) -> None:
+    """429 once the client IP or the email is over its limit.
+
+    Per IP slows down guessing across many accounts, and every attempt counts. Per
+    email slows down guessing one account's password from many addresses; only failed
+    attempts count there (`_count_failure`), so the owner signing in normally never
+    uses it up.
     """
     settings = get_settings()
-    window = settings.login_limit_window_seconds
-    email_key = hashlib.sha256(normalize_email(email).encode()).hexdigest()
-    for key, limit in (
-        (f"login-ip:{ip}", settings.login_limit_per_ip),
-        (f"login-email:{email_key}", settings.login_limit_per_email),
-    ):
-        verdict = await limiter.hit(key, limit=limit, window=window)
-        if not verdict.allowed:
-            raise HTTPException(
-                status.HTTP_429_TOO_MANY_REQUESTS,
-                "Too many login attempts; try again later",
-                headers={"Retry-After": str(verdict.retry_after)},
-            )
+    verdict = await limiter.hit(
+        f"login-ip:{ip}",
+        limit=settings.login_limit_per_ip,
+        window=settings.login_limit_window_seconds,
+    )
+    if not verdict.allowed:
+        raise _too_many(verdict.retry_after)
+    verdict = await limiter.peek(_email_key(email), limit=settings.login_limit_per_email)
+    if not verdict.allowed:
+        raise _too_many(verdict.retry_after)
+
+
+async def _count_failure(limiter: RateLimiter, email: str) -> None:
+    await limiter.add(_email_key(email), window=get_settings().login_limit_window_seconds)
 
 
 @router.post(
@@ -49,6 +65,7 @@ async def login(
     try:
         user = await service.authenticate(body.email, body.password)
     except InvalidCredentialsError:
+        await _count_failure(limiter, body.email)
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED,
             "Incorrect email or password",
