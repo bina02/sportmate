@@ -11,3 +11,5 @@ export const sendMessage = (conversationId: number, body: string) =>
   apiPost<Message>(`/conversations/${conversationId}/messages`, { body });
 export const markConversationRead = (conversationId: number) =>
   apiPost<void>(`/conversations/${conversationId}/read`, {});
+export const leaveConversation = (conversationId: number) =>
+  apiPost<void>(`/conversations/${conversationId}/leave`);

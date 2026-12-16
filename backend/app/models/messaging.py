@@ -1,4 +1,6 @@
-from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, String, Text
+from datetime import datetime
+
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.domain.enums import ConversationType
@@ -64,3 +66,18 @@ class ConversationRead(Base):
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
     last_read_message_id: Mapped[int] = mapped_column(BigInteger)
+
+
+class ConversationLeave(Base):
+    """A player who left the chat of a game that is over. The chat drops out of their
+    list, they get no more of its messages, and they cannot open it again."""
+
+    __tablename__ = "conversation_leaves"
+
+    conversation_id: Mapped[int] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    left_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -16,6 +16,7 @@ All require a bearer token.
 | GET | `/api/v1/conversations/{id}/messages?before=&limit=` | One page, oldest first; page back with `before=<first id>` |
 | POST | `/api/v1/conversations/{id}/messages` | `{ "body": "..." }`, 1 to 2000 characters. `201` |
 | POST | `/api/v1/conversations/{id}/read` | Mark read up to `message_id`, or everything so far. `204` |
+| POST | `/api/v1/conversations/{id}/leave` | Leave the chat of a game that has ended or was cancelled. `204`; `409` before that, `422` for a DM |
 | WebSocket | `/api/v1/ws` | Live events for the signed-in user |
 
 ## Who can read and write
@@ -34,6 +35,19 @@ All require a bearer token.
 - A DM with a junior-high or high-school student shows a badge at the top
   (`other.age_group`, worked out from the birth date).
 - Messages are never deleted, so a reported conversation can be reviewed later.
+
+## Leaving a game chat
+
+Once a game has ended (`ends_at` has passed, or it is `FINISHED`) or was `CANCELLED`,
+each player can leave its chat (`can_leave: true` in the list). Before that the chat
+is how the game is arranged, and the way out is to cancel the participation.
+
+- Leaving adds a row to `conversation_leaves`. The player stays seated in the game;
+  only the chat is left.
+- The chat drops out of their list and unread count, and they are no longer a
+  recipient of its messages (live events are worked out from the same member list).
+- Opening it again answers `403` with `"You left this chat"`; there is no way back in.
+  Leaving twice is the same as leaving once.
 
 ## Unread counts
 

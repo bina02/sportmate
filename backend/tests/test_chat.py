@@ -230,6 +230,86 @@ async def test_game_chat_is_read_only_a_week_after_the_game(client, signup, host
     assert await conversations(client, host) == []  # but no longer in the list
 
 
+async def leave_chat(client, user: dict, conversation_id: int):
+    return await client.post(
+        f"{API}/conversations/{conversation_id}/leave", headers=bearer(user["access_token"])
+    )
+
+
+async def test_leaving_the_chat_of_a_game_that_is_over(client, signup, host):
+    game = await create_game(client, host)
+    player = await signup()
+    await joined_ok(client, game, player)
+    cid = (await game_chat(client, host, game)).json()["id"]
+    await send(client, host, cid, "明日はよろしく")
+    [listed] = await conversations(client, player)
+    assert listed["can_leave"] is False
+
+    # Before the game the way out is cancelling the participation.
+    assert (await leave_chat(client, player, cid)).status_code == 409
+
+    await move_start(game, hours_ahead=-3)  # ended an hour ago
+    [listed] = await conversations(client, player)
+    assert listed["can_leave"] is True
+    assert (await game_chat(client, player, game)).json()["can_leave"] is True
+    await send(client, host, cid, "おつかれさまでした")
+    assert await unread(client, player) == 2
+
+    assert (await leave_chat(client, player, cid)).status_code == 204
+    assert (await leave_chat(client, player, cid)).status_code == 204  # twice is once
+    assert await conversations(client, player) == []
+    assert await unread(client, player) == 0
+    response = await game_chat(client, player, game)
+    assert (response.status_code, response.json()["detail"]) == (403, "You left this chat")
+    assert (await messages(client, player, cid)).status_code == 403
+    assert (await send(client, player, cid)).status_code == 403
+
+    # The others carry on without them.
+    assert len(await conversations(client, host)) == 1
+    assert (await send(client, host, cid, "また来週!")).status_code == 201
+
+
+async def test_leaving_the_chat_of_a_cancelled_game(client, signup, host):
+    game = await create_game(client, host)
+    player, outsider = await signup(), await signup()
+    await joined_ok(client, game, player)
+    cid = (await game_chat(client, host, game)).json()["id"]
+    response = await client.post(
+        f"{API}/games/{game['id']}/cancel", headers=bearer(host["access_token"]), json={}
+    )
+    assert response.status_code == 204, response.text
+
+    [listed] = await conversations(client, player)
+    assert (listed["can_leave"], listed["game_status"]) == (True, "CANCELLED")
+    assert (await leave_chat(client, outsider, cid)).status_code == 403
+    assert (await leave_chat(client, player, cid)).status_code == 204
+    assert await conversations(client, player) == []
+
+
+async def test_only_game_chats_can_be_left(client, signup):
+    a, _, dm = await friends(client, signup)
+    assert (await leave_chat(client, a, dm)).status_code == 422
+    assert (await leave_chat(client, a, 999999999)).status_code == 404
+
+
+async def test_a_player_who_left_gets_no_more_messages(client, signup, host):
+    game = await create_game(client, host)
+    stays, goes = await signup(), await signup()
+    for player in (stays, goes):
+        await joined_ok(client, game, player)
+    cid = (await game_chat(client, host, game)).json()["id"]
+    await move_start(game, hours_ahead=-3)
+    assert (await leave_chat(client, goes, cid)).status_code == 204
+
+    async with running_server() as url:
+        ws_stays, ws_goes = await connect(url, stays), await connect(url, goes)
+        await send(client, host, cid, "写真を共有します")
+        assert (await next_event(ws_stays))["message"]["body"] == "写真を共有します"
+        assert await nothing_arrives(ws_goes)
+        for ws in (ws_stays, ws_goes):
+            await ws.close()
+
+
 async def test_messages_from_blocked_players_are_marked(client, signup, host):
     game = await create_game(client, host)
     blocker, blocked = await signup(), await signup()

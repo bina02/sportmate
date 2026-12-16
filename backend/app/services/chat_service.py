@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.chat import GAME_CHAT_OPEN_AFTER_END
+from app.domain.chat import GAME_CHAT_OPEN_AFTER_END, game_is_over
 from app.domain.enums import ConversationType
 from app.domain.events import EventPublisher
 from app.models import Conversation, Game, Message, User
@@ -32,8 +32,20 @@ class NotFriendsError(ChatError):
     """Only friends can message each other directly."""
 
 
+class LeftChatError(NotMemberError):
+    """The player left this game's chat after the game was over."""
+
+
 class ReadOnlyError(ChatError):
     pass
+
+
+class NotGameChatError(ChatError):
+    """Only game chats can be left; a DM stays with the two people in it."""
+
+
+class GameNotOverError(ChatError):
+    """A game's chat can be left once the game has ended or was cancelled."""
 
 
 class SelfTargetError(ChatError):
@@ -50,6 +62,8 @@ class ConversationView:
     last_message: Message | None
     unread_count: int
     can_send: bool
+    # A game chat whose game has ended or was cancelled.
+    can_leave: bool = False
 
 
 @dataclass(frozen=True)
@@ -108,6 +122,8 @@ class ChatService:
                 unread_count=row.unread_count,
                 # Game chats are only listed while they are open.
                 can_send=row.other.id in friends if row.other is not None else True,
+                can_leave=row.game is not None
+                and game_is_over(row.game.status, row.game.ends_at, now),
             )
             for row in rows
         ]
@@ -137,7 +153,30 @@ class ChatService:
         conversation = await self._conversations.get_or_create_for_game(game_id)
         await self._session.commit()
         access = await self._access(conversation, user)
-        return ConversationView(conversation, None, game, None, 0, can_send=access.can_send)
+        return ConversationView(
+            conversation,
+            None,
+            game,
+            None,
+            0,
+            can_send=access.can_send,
+            can_leave=game_is_over(game.status, game.ends_at, datetime.now(UTC)),
+        )
+
+    async def leave(self, conversation_id: int, user: User, now: datetime | None = None) -> None:
+        """Leave the chat of a game that is over. It drops out of the player's list and
+        unread count, and its messages no longer reach them. Leaving twice is fine."""
+        now = now or datetime.now(UTC)
+        conversation = await self._conversation(conversation_id)
+        if conversation.type != ConversationType.GAME:
+            raise NotGameChatError(conversation_id)
+        if await self._conversations.has_left(conversation_id, user.id):
+            return
+        access = await self._access(conversation, user, now)
+        if not game_is_over(access.game.status, access.game.ends_at, now):
+            raise GameNotOverError(conversation_id)
+        await self._conversations.leave(conversation_id, user.id)
+        await self._session.commit()
 
     async def messages(
         self, conversation_id: int, user: User, *, before_id: int | None, limit: int
@@ -209,6 +248,8 @@ class ChatService:
         game = await self._games.get(conversation.game_id)
         member_ids = await self._conversations.game_member_ids(conversation.game_id)
         if user.id not in member_ids:
+            if await self._conversations.has_left(conversation.id, user.id):
+                raise LeftChatError(conversation.id)
             raise NotMemberError(conversation.id)
         return _Access(
             member_ids, can_send=now <= game.ends_at + GAME_CHAT_OPEN_AFTER_END, game=game

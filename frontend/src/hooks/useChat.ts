@@ -8,6 +8,7 @@ import {
   markConversationRead,
   sendMessage,
 } from "../api/chat";
+import { ApiError } from "../api/client";
 import { useAuth } from "./useAuth";
 import { conversationsKey, messagesKey } from "./useLiveEvents";
 
@@ -68,6 +69,8 @@ export function useChat(target: { conversationId?: number; gameId?: number }) {
     messages: messages.data ?? [],
     loading: messages.isPending && id !== undefined,
     notAllowed: gameChat.isError || messages.isError,
+    /** The player left this game's chat after the game was over. */
+    left: [gameChat.error, messages.error].some((e) => e instanceof ApiError && e.detail === "You left this chat"),
     send: send.mutate,
     sending: send.isPending,
     sendFailed: send.isError,

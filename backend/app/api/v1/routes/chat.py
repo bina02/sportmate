@@ -14,7 +14,10 @@ from app.schemas.chat import (
 from app.services.chat_service import (
     ChatError,
     ConversationNotFoundError,
+    GameNotOverError,
+    LeftChatError,
     NotFriendsError,
+    NotGameChatError,
     NotMemberError,
     ReadOnlyError,
     SelfTargetError,
@@ -35,12 +38,18 @@ def _http_error(exc: _Failure) -> HTTPException:
             return HTTPException(404, "Game not found")
         case UserNotFoundError():
             return HTTPException(404, "User not found")
+        case LeftChatError():
+            return HTTPException(403, "You left this chat")
         case NotMemberError():
             return HTTPException(403, "You are not in this conversation")
         case NotFriendsError():
             return HTTPException(403, "You can only message friends")
         case ReadOnlyError():
             return HTTPException(409, "This chat is closed")
+        case GameNotOverError():
+            return HTTPException(409, "You can leave a game's chat once the game is over")
+        case NotGameChatError():
+            return HTTPException(422, "Only game chats can be left")
         case SelfTargetError():
             return HTTPException(422, "You cannot message yourself")
     raise exc
@@ -121,6 +130,19 @@ async def mark_read(
 ) -> Response:
     try:
         await service.mark_read(conversation_id, user, body.message_id)
+    except ChatError as exc:
+        raise _http_error(exc) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/conversations/{conversation_id}/leave", status_code=status.HTTP_204_NO_CONTENT)
+async def leave_conversation(
+    conversation_id: int, user: CurrentUserDep, service: ChatServiceDep
+) -> Response:
+    """Leave the chat of a game that has ended or was cancelled (409 before that). It
+    drops out of your list and its messages stop reaching you; there is no way back in."""
+    try:
+        await service.leave(conversation_id, user)
     except ChatError as exc:
         raise _http_error(exc) from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)

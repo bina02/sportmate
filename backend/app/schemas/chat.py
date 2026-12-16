@@ -4,7 +4,7 @@ from typing import Annotated, Self
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.domain.chat import MAX_MESSAGE_LENGTH
-from app.domain.enums import AgeGroup, ConversationType
+from app.domain.enums import AgeGroup, ConversationType, GameStatus
 from app.domain.school import age_group
 from app.schemas.participation import Member
 from app.services.chat_service import ConversationView, MessageView
@@ -67,10 +67,14 @@ class ConversationRead(BaseModel):
     title: str = Field(description="The other person's nickname, or the game's title")
     other: DmPartner | None = Field(description="DM only")
     game_id: int | None = Field(description="Game chat only")
+    game_status: GameStatus | None = Field(description="Game chat only")
     last_message: LastMessage | None
     unread_count: int
     can_send: bool = Field(
         description="False once you are no longer friends, or the game chat is read-only"
+    )
+    can_leave: bool = Field(
+        description="Game chat only: the game has ended or was cancelled, so you may leave"
     )
 
     @classmethod
@@ -89,6 +93,7 @@ class ConversationRead(BaseModel):
                 age_group=age_group(other.birth_date),
             ),
             game_id=view.conversation.game_id,
+            game_status=game.status if game else None,
             last_message=None
             if last is None
             else LastMessage(
@@ -96,6 +101,7 @@ class ConversationRead(BaseModel):
             ),
             unread_count=view.unread_count,
             can_send=view.can_send,
+            can_leave=view.can_leave,
         )
 
 
