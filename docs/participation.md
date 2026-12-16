@@ -96,6 +96,12 @@ for the host's answer, in games the caller hosts; the home screen's やること
   being turned down, also takes it off the list.
 - `when=past`: games that ended with the player seated, latest first.
 
+`GET /api/v1/users/me/games/record` is the home screen's 〇月の記録, counted on the
+server from the games the caller attended (`attendance = ATTENDED`), on the Okinawa
+calendar: `this_month`, `last_month`, `streak_weeks` (weeks in a row, Monday to Sunday,
+with a game attended; the current week counts once played in and does not break the
+streak before that) and `recent_weeks` (the last 7 weeks, oldest first).
+
 ## Web app
 
 The game detail page (`/games/:id`) shows the roster and, for signed-in players, a

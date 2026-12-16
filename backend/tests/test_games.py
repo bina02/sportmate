@@ -291,6 +291,9 @@ async def test_search_filters(client, host, venue):
     assert only_mine(await _ids(client, sport="futsal", **window)) == [futsal_naha["id"]]
     assert only_mine(await _ids(client, area="北谷町", **window)) == [basket_chatan["id"]]
     assert only_mine(await _ids(client, area="那覇市", sport="basketball", **window)) == []
+    both = await _ids(client, sports="basketball, futsal", **window)
+    assert only_mine(both) == [basket_chatan["id"], futsal_naha["id"]]
+    assert only_mine(await _ids(client, sports="tennis,futsal", **window)) == [futsal_naha["id"]]
 
     day31 = okinawa_time(31, 0).date().isoformat()
     assert only_mine(await _ids(client, date_from=day31, date_to=day31)) == [futsal_naha["id"]]

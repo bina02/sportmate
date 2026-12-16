@@ -33,6 +33,10 @@ async def search_games(
     service: GameServiceDep,
     viewer: OptionalUserDep,
     sport: Annotated[str | None, Query(description="Sport code, e.g. futsal")] = None,
+    sports: Annotated[
+        str | None,
+        Query(max_length=300, description="Comma-separated sport codes: games of any of them"),
+    ] = None,
     area: Annotated[str | None, Query(description="Municipality, e.g. 那覇市")] = None,
     date_from: Annotated[date | None, Query(description="First day, Okinawa time")] = None,
     date_to: Annotated[date | None, Query(description="Last day (inclusive)")] = None,
@@ -73,6 +77,7 @@ async def search_games(
         raise HTTPException(422, "sort=near and radius_km need lat and lng")
     rows = await service.search(
         sport=sport,
+        sports=tuple(c.strip() for c in (sports or "").split(",") if c.strip()),
         area=area,
         date_from=date_from,
         date_to=date_to,

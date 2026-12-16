@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from app.domain.attendance import MonthRecord
 from app.domain.enums import Attendance, ParticipationStatus
 from app.models import Participation, User
 from app.schemas.game import GameSummary
@@ -114,4 +115,28 @@ class MyGameRead(BaseModel):
             checked_in=row.checked_in_at is not None,
             attendance=row.attendance,
             pending_count=entry.pending_count,
+        )
+
+
+class MonthRecordRead(BaseModel):
+    """The player's month in numbers, counted from the games they attended."""
+
+    month: int = Field(description="This month, 1-12 (Okinawa calendar)")
+    this_month: int = Field(description="Games attended this month")
+    last_month: int = Field(description="Games attended last month")
+    streak_weeks: int = Field(
+        description="Weeks in a row with a game attended; this week counts once played"
+    )
+    recent_weeks: list[bool] = Field(
+        description="Played in each of the last 7 weeks (Monday to Sunday), oldest first"
+    )
+
+    @classmethod
+    def build(cls, record: MonthRecord) -> Self:
+        return cls(
+            month=record.month,
+            this_month=record.this_month,
+            last_month=record.last_month,
+            streak_weeks=record.streak_weeks,
+            recent_weeks=record.recent_weeks,
         )

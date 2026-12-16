@@ -284,6 +284,18 @@ export type Roster = {
   my_group: Participation[];
 };
 
+/** The player's month in numbers, from the games they attended (Okinawa calendar). */
+export type MonthRecord = {
+  /** 1-12 */
+  month: number;
+  this_month: number;
+  last_month: number;
+  /** Weeks in a row with a game attended; this week counts once played */
+  streak_weeks: number;
+  /** The last 7 weeks, oldest first */
+  recent_weeks: boolean[];
+};
+
 /** One of the signed-in player's games, with where they stand in it. */
 export type MyGame = {
   game: GameSummary;

@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,11 +11,13 @@ from app.domain.attendance import (
     PEER_RELIEF_PERIOD,
     QR_TOKEN_LIFETIME,
     REVIEW_PERIOD,
+    MonthRecord,
     PlayerRecord,
     allowed_radius_m,
     check_in_window,
     distance_m,
     judge,
+    month_record,
 )
 from app.domain.enums import (
     Attendance,
@@ -25,6 +27,7 @@ from app.domain.enums import (
     ParticipationStatus,
 )
 from app.domain.notifications import Notification
+from app.domain.time import OKINAWA_TZ, start_of_day
 from app.models import Game, Participation, User
 from app.models.game import LIVE_GAME_STATUSES
 from app.repositories.attendance_repository import AttendanceRepository
@@ -229,6 +232,22 @@ class AttendanceService:
             raise RelatedPlayerError(target_id)
         await self._attendance.record(game_id, user.id, target_id, attended=attended)
         await self._session.commit()
+
+    async def month_record(self, user: User, now: datetime | None = None) -> MonthRecord:
+        """The player's month in numbers (home screen), from the games they attended."""
+        today = (now or datetime.now(UTC)).astimezone(OKINAWA_TZ).date()
+        this_month = date(today.year, today.month, 1)
+        last_month = (this_month - timedelta(days=1)).replace(day=1)
+        next_month = (this_month + timedelta(days=32)).replace(day=1)
+        played_this, played_last = await self._attendance.attended_between(
+            user.id,
+            [
+                (start_of_day(this_month), start_of_day(next_month)),
+                (start_of_day(last_month), start_of_day(this_month)),
+            ],
+        )
+        weeks = await self._attendance.weeks_attended(user.id)
+        return month_record(today, played_this, played_last, weeks)
 
     async def sheet(self, game_id: int, user: User, now: datetime | None = None) -> AttendanceSheet:
         """Who checked in, as the seated players of the game see it."""

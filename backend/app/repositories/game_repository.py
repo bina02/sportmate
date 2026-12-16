@@ -33,6 +33,8 @@ class GameFilters:
     starts_from: datetime
     starts_before: datetime | None = None
     sport: str | None = None
+    # Games of any of these sports (codes); combined with `sport` when both are given.
+    sports: tuple[str, ...] = ()
     area: str | None = None
     statuses: tuple[GameStatus, ...] = LIVE_GAME_STATUSES
     only_with_seats: bool = False
@@ -154,6 +156,9 @@ class GameRepository:
             stmt = stmt.where(Game.starts_at < filters.starts_before)
         if filters.sport:
             stmt = stmt.join(Game.sport).where(Sport.code == filters.sport)
+        if filters.sports:
+            codes = select(Sport.id).where(Sport.code.in_(filters.sports))
+            stmt = stmt.where(Game.sport_id.in_(codes))
         if filters.area:
             stmt = stmt.where(Game.area == filters.area)
         if filters.only_with_seats:

@@ -1,53 +1,26 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
+import { getMonthRecord } from "../api/participations";
 import { useAuth } from "../hooks/useAuth";
 import { useUserProfile } from "../hooks/useFriends";
-import { useMyGames } from "../hooks/useMyGames";
-import { okinawaDayNumber } from "../time";
-import type { MyGame } from "../types/api";
+import { myGamesKey } from "../hooks/useMyGames";
 
 const WEEKS_SHOWN = 7;
-
-/** Year and month on the Okinawa calendar, as one number (2026*12 + 11 for December 2026). */
-function okinawaMonth(instant: Date): number {
-  const d = new Date(instant.getTime() + 9 * 3_600_000);
-  return d.getUTCFullYear() * 12 + d.getUTCMonth();
-}
-
-/** Monday-based week number on the Okinawa calendar (the epoch was a Thursday). */
-function okinawaWeek(instant: Date): number {
-  return Math.floor((okinawaDayNumber(instant) + 3) / 7);
-}
-
-/**
- * The player's month in numbers: games played this month (against last month),
- * attendance rate, and how many weeks in a row they have played.
- * Counted from the games they attended; a week not over yet does not break the streak.
- */
-export function monthStats(past: MyGame[], now = new Date()) {
-  const attended = past.filter((g) => g.attendance === "ATTENDED").map((g) => new Date(g.game.starts_at));
-  const month = okinawaMonth(now);
-  const thisMonth = attended.filter((d) => okinawaMonth(d) === month).length;
-  const lastMonth = attended.filter((d) => okinawaMonth(d) === month - 1).length;
-  const weeks = new Set(attended.map(okinawaWeek));
-  const current = okinawaWeek(now);
-  let week = weeks.has(current) ? current : current - 1;
-  let streak = 0;
-  while (weeks.has(week)) {
-    streak += 1;
-    week -= 1;
-  }
-  const recent = Array.from({ length: WEEKS_SHOWN }, (_, i) => weeks.has(current - (WEEKS_SHOWN - 1 - i)));
-  return { thisMonth, diff: thisMonth - lastMonth, streak, recent, monthNumber: (month % 12) + 1 };
-}
 
 /** 〇月の記録 on home: three tiles that link to the full record on マイページ. */
 export function MonthRecord() {
   const { user } = useAuth();
-  const { items, games } = useMyGames("past");
+  // Under the my-games key, so a change to the player's games refreshes it too.
+  const month = useQuery({
+    queryKey: [...myGamesKey, "record", user?.id ?? null],
+    queryFn: getMonthRecord,
+    enabled: !!user,
+  });
   const record = useUserProfile(user?.id ?? NaN).profile.data;
-  if (!user || !games.isSuccess) return null;
+  if (!user || !month.data) return null;
 
-  const stats = monthStats(items);
+  const m = month.data;
+  const stats = { thisMonth: m.this_month, diff: m.this_month - m.last_month, streak: m.streak_weeks, recent: m.recent_weeks, monthNumber: m.month };
   const a = record?.attendance;
   const rate = a?.attendance_rate ?? null;
 

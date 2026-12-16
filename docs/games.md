@@ -15,6 +15,7 @@
 | Query | Meaning |
 | --- | --- |
 | `sport` | Sport code, e.g. `futsal` |
+| `sports` | Comma-separated sport codes: games of any of them (the home screen's picks for the player's sports) |
 | `area` | Municipality from `GET /areas`, e.g. `那覇市` |
 | `date_from`, `date_to` | Calendar days in Okinawa time, both inclusive |
 | `within_hours` | Only games starting in the next N hours (1–72). 「3時間以内」 sends `3` |

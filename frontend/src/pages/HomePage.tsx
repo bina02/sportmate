@@ -1,5 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
+import { searchGames } from "../api/games";
 import { FeaturedGameCard } from "../components/GameCard";
 import { HomeTodos } from "../components/HomeTodos";
 import { MonthRecord } from "../components/MonthRecord";
@@ -10,9 +12,10 @@ import { AppLogo } from "../components/ui/AppLogo";
 import { Avatar } from "../components/ui/Avatar";
 import { Icon } from "../components/ui/Icon";
 import { useAuth } from "../hooks/useAuth";
-import { useGameSearch } from "../hooks/useGameSearch";
 import { useUnreadNotificationCount } from "../hooks/useNotifications";
 import { practicePending } from "../tutorial";
+
+const FEATURED = 5;
 
 /**
  * Home is about you: your next game, what you have to do, your month in numbers,
@@ -21,17 +24,26 @@ import { practicePending } from "../tutorial";
 export function HomePage() {
   const { user } = useAuth();
   const unread = useUnreadNotificationCount();
-  const { games } = useGameSearch();
-  const mine = new Set(user?.sports.map((s) => s.sport) ?? []);
+  const sports = (user?.sports.map((s) => s.sport) ?? []).sort().join(",");
   // A new player starts with the practice game, until they play or skip it.
   const [skipped, setSkipped] = useState(false);
   const practice = !!user && !skipped && practicePending();
 
-  const all = games.data ?? [];
-  const open = all.filter((g) => g.remaining > 0 && g.status !== "CANCELLED" && g.status !== "FINISHED");
-  // Your sports first; if none of them has a game, the soonest open games.
-  const picked = open.filter((g) => mine.has(g.sport.code));
-  const featured = (picked.length > 0 ? picked : open).slice(0, 5);
+  // Your sports first; if none of them has a game, the soonest open games. The server
+  // picks them (has_seats, sports, limit), so only the five shown are fetched.
+  const picked = useQuery({
+    queryKey: ["games", "home", sports, user?.id ?? null],
+    queryFn: () => searchGames({ sports, has_seats: true, limit: FEATURED }),
+    enabled: sports !== "",
+  });
+  const usePicked = sports !== "" && !(picked.isSuccess && picked.data.length === 0);
+  const soonest = useQuery({
+    queryKey: ["games", "home", "", user?.id ?? null],
+    queryFn: () => searchGames({ has_seats: true, limit: FEATURED }),
+    enabled: !usePicked,
+  });
+  const games = usePicked ? picked : soonest;
+  const featured = games.data ?? [];
 
   return (
     <div className="screen">

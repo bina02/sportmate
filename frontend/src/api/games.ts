@@ -3,6 +3,8 @@ import { apiDelete, apiGet, apiPost, apiUpload } from "./client";
 
 export type GameQuery = {
   sport?: string;
+  /** Comma-separated sport codes: games of any of them. */
+  sports?: string;
   area?: string;
   date_from?: string;
   date_to?: string;
@@ -15,15 +17,16 @@ export type GameQuery = {
   lat?: number;
   lng?: number;
   radius_km?: number;
+  limit?: number;
 };
 
-export const searchGames = ({ has_seats, friends, sort, ...query }: GameQuery) =>
+export const searchGames = ({ has_seats, friends, sort, limit = 100, ...query }: GameQuery) =>
   apiGet<GameSummary[]>("/games", {
     ...query,
     sort: sort === "near" ? "near" : undefined,
     has_seats: has_seats ? "true" : undefined,
     friends: friends ? "true" : undefined,
-    limit: 100,
+    limit,
   });
 export const getGame = (id: number) => apiGet<GameDetail>(`/games/${id}`);
 export const createGame = (body: GameCreate) => apiPost<GameDetail>("/games", body);
