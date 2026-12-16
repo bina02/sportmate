@@ -133,7 +133,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
 
 
       {me?.status === "JOINED" && !me.confirm_by && game.status !== "CANCELLED" && <CheckInEntry game={game} />}
-      {me && user && !isHost && (
+      {me && user && !isHost && game.status !== "CANCELLED" && (
         <MyStatus
           me={me}
           group={roster?.my_group ?? []}
@@ -144,7 +144,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
           onConfirm={() => requireVerifiedPhone(p.confirm)}
         />
       )}
-      {isHost && <p className="alert info">あなたはこの試合のホストです。</p>}
+      {isHost && game.status !== "CANCELLED" && <p className="alert info">あなたはこの試合のホストです。</p>}
       {!joining && p.error && <p className="alert error">{participationErrorMessage(p.error)}</p>}
 
       <div className="card info-rows">

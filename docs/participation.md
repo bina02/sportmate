@@ -89,9 +89,10 @@ just before it was cancelled gets a 409 instead of a seat. See
 for or has asked to join, each with `status`, `is_host`, `waitlist_position`,
 `offer_expires_at`, `checked_in` and `attendance`.
 
-- `when=upcoming` (default): games that have not ended, soonest first. Cancelled games
-  stay in the list so the player sees why a game is gone. Leaving a game, or being
-  turned down, takes it off the list.
+- `when=upcoming` (default): games that have not ended and are still on (`OPEN` or
+  `CONFIRMED`), soonest first. A cancelled game drops out at once; the
+  `GAME_CANCELLED` notification, which links to the game, says why. Leaving a game, or
+  being turned down, also takes it off the list.
 - `when=past`: games that ended with the player seated, latest first.
 
 ## Web app
