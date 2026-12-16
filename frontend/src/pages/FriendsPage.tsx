@@ -76,7 +76,7 @@ export function FriendsPage() {
           {f.friends.data?.map((u) => (
             <UserRow key={u.id} user={u}>
               <button className="btn2 small" onClick={() => message(u.id)}>
-                DM
+                メッセージ
               </button>
             </UserRow>
           ))}
