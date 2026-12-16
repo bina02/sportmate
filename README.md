@@ -18,7 +18,7 @@ app store.
 | Web | React, TypeScript, Vite, TanStack Query, vite-plugin-pwa |
 | Local env | Docker Compose |
 | CI | GitHub Actions |
-| Hosting | AWS: CloudFront, S3, EC2 (Docker), RDS, Terraform ([docs/deployment.md](docs/deployment.md)) |
+| Hosting | AWS: CloudFront, S3, EC2 (Docker), RDS, Terraform, GitHub Actions deploy on merge ([docs/deployment.md](docs/deployment.md)) |
 
 ## Repository layout
 
