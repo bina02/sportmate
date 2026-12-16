@@ -9,6 +9,12 @@ game, and the record follows the number, not the account.
 | LINE | Nothing. LINE only registers people with a phone number, so the LINE account stands in |
 | Google, or an older email + password account | One SMS code, once |
 
+The app asks right after a Google or email sign-in (a sheet over the first screen after
+sign-in), and once more on the first join or host if the user closed it. The code is
+accepted for 3 minutes in the app, with a countdown; a new one can be asked for after 30
+seconds, or once it has run out. Firebase's error code is shown with the message (for
+example `auth/too-many-requests`), so a report from a user says which step failed.
+
 Browsing, profiles, friends and chat need nothing. The gate is on exactly the three
 actions a no-show can follow from: applying (`POST /games/{id}/participations`),
 hosting (`POST /games`) and saying yes to a friend's application (`.../me/confirm`).

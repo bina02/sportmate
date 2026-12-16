@@ -1,11 +1,21 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useLocation } from "react-router";
 import { ApiError } from "../api/client";
 import { verifyPhone } from "../api/users";
 import { ME_KEY } from "../auth/AuthProvider";
 import { Sheet } from "../components/ui/Sheet";
 import { useAuth } from "../hooks/useAuth";
-import { firebaseConfigured, firebaseErrorMessage, forgetFirebaseUser, sendCode, toE164, type Country } from "./firebase";
+import {
+  CODE_LIFETIME_SECONDS,
+  RESEND_AFTER_SECONDS,
+  firebaseConfigured,
+  firebaseErrorMessage,
+  forgetFirebaseUser,
+  sendCode,
+  toE164,
+  type Country,
+} from "./firebase";
 
 type PhoneGate = {
   /** Run `then` now if the user may join and host, or after they verify a phone number. */
@@ -16,14 +26,29 @@ const PhoneGateContext = createContext<PhoneGate>({ requireVerifiedPhone: (then)
 
 export const usePhoneGate = () => useContext(PhoneGateContext);
 
+// Screens that are part of signing in: the sheet waits until the user is through them.
+const SIGN_IN_PATHS = ["/login", "/signup", "/auth/callback"];
+
 /**
- * Asks for a phone number once, before the first game a user joins or hosts. Accounts
- * made with LINE never see it. See docs/phone-verification.md.
+ * Asks for a phone number right after a Google (or email) sign-in, and again before the
+ * first game the user joins or hosts if they put it off. Accounts made with LINE never
+ * see it. See docs/phone-verification.md.
  */
 export function PhoneVerificationProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  const { pathname } = useLocation();
   const [pending, setPending] = useState<(() => void) | null>(null);
   const required = user?.phone_verification_required ?? false;
+
+  // Once per signed-in user and page load, as soon as sign-in is over.
+  const askedFor = useRef<number | null>(null);
+  const signingIn = SIGN_IN_PATHS.some((p) => pathname.startsWith(p));
+  useEffect(() => {
+    if (required && user && !signingIn && askedFor.current !== user.id) {
+      askedFor.current = user.id;
+      setPending(() => () => undefined);
+    }
+  }, [required, user, signingIn]);
 
   const requireVerifiedPhone = useCallback(
     (then: () => void) => (required ? setPending(() => then) : then()),
@@ -55,10 +80,17 @@ function PhoneVerificationSheet({ onClose, onVerified }: { onClose: () => void; 
   const [confirmCode, setConfirmCode] = useState<((code: string) => Promise<string>) | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sentAt, setSentAt] = useState<number | null>(null);
+  const now = useNow(sentAt !== null);
   const recaptcha = useRef<HTMLDivElement>(null);
 
-  const send = async (e: FormEvent) => {
-    e.preventDefault();
+  const elapsed = sentAt === null ? 0 : Math.floor((now - sentAt) / 1000);
+  const remaining = Math.max(0, CODE_LIFETIME_SECONDS - elapsed);
+  const expired = sentAt !== null && remaining === 0;
+  const canResend = elapsed >= RESEND_AFTER_SECONDS || expired;
+
+  const send = async (e?: FormEvent) => {
+    e?.preventDefault();
     const e164 = toE164(phone, country);
     if (!e164) {
       setError(
@@ -71,9 +103,10 @@ function PhoneVerificationSheet({ onClose, onVerified }: { onClose: () => void; 
     setBusy(true);
     setError(null);
     try {
-      setConfirmCode(() => null);
       const confirm = await sendCode(e164, recaptcha.current!);
       setConfirmCode(() => confirm);
+      setCode("");
+      setSentAt(Date.now());
     } catch (err) {
       setError(firebaseErrorMessage(err));
     } finally {
@@ -83,7 +116,7 @@ function PhoneVerificationSheet({ onClose, onVerified }: { onClose: () => void; 
 
   const check = async (e: FormEvent) => {
     e.preventDefault();
-    if (!confirmCode) return;
+    if (!confirmCode || expired) return;
     setBusy(true);
     setError(null);
     let token: string;
@@ -112,10 +145,10 @@ function PhoneVerificationSheet({ onClose, onVerified }: { onClose: () => void; 
       ) : !confirmCode ? (
         <form className="stack" onSubmit={send}>
           <p className="muted">
-            試合への参加・作成の前に、一度だけSMSで電話番号を確認します。ドタキャンや無断欠席の記録を守り、安心して遊べる場にするためです。
+            はじめに一度だけ、SMSで電話番号を確認します。確認が済むと試合に参加・作成できます。ドタキャンや無断欠席の記録を守り、安心して遊べる場にするためです。
           </p>
           {country === "US" && (
-            <p className="muted">We text you a code once before your first game, to keep no-show records honest. Your number is never shown to others.</p>
+            <p className="muted">We text you a code once, to keep no-show records honest. You need it to join or host games. Your number is never shown to others.</p>
           )}
           <ul className="notes">
             <li>電話番号はほかの人には表示されません。SportMateには番号そのものではなく、復元できない形(ハッシュ)だけを保存します。</li>
@@ -160,30 +193,42 @@ function PhoneVerificationSheet({ onClose, onVerified }: { onClose: () => void; 
               autoComplete="one-time-code"
               pattern="[0-9]{6}"
               maxLength={6}
+              disabled={expired}
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
             />
           </label>
+          <p className={expired ? "alert error" : "muted"} role="timer" aria-live="polite">
+            {expired
+              ? "確認コードの有効期限が切れました。もう一度送信してください。"
+              : `有効期限 残り ${formatSeconds(remaining)}`}
+          </p>
           {error && (
             <p className="alert error" role="alert">
               {error}
             </p>
           )}
-          <button className="btn" type="submit" disabled={busy || code.length !== 6}>
+          <button className="btn" type="submit" disabled={busy || expired || code.length !== 6}>
             {busy ? "確認しています…" : "確認する"}
           </button>
-          <button
-            className="text-btn self-start"
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setConfirmCode(null);
-              setCode("");
-              setError(null);
-            }}
-          >
-            電話番号を入力し直す
-          </button>
+          <div className="row">
+            <button className="text-btn" type="button" disabled={busy || !canResend} onClick={() => send()}>
+              {canResend ? "コードを再送信" : `再送信まで ${RESEND_AFTER_SECONDS - elapsed}秒`}
+            </button>
+            <button
+              className="text-btn"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setConfirmCode(null);
+                setSentAt(null);
+                setCode("");
+                setError(null);
+              }}
+            >
+              電話番号を入力し直す
+            </button>
+          </div>
         </form>
       )}
       {/* Firebase's invisible reCAPTCHA lives here. */}
@@ -201,4 +246,20 @@ function verifyErrorMessage(error: unknown): string {
     if (error.status === 401) return "確認に時間がかかりすぎました。もう一度コードを送信してください。";
   }
   return "確認できませんでした。時間をおいてもう一度お試しください。";
+}
+
+/** The current time, ticking every second while `running`. */
+function useNow(running: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!running) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [running]);
+  return now;
+}
+
+function formatSeconds(total: number): string {
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
