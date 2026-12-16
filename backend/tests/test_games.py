@@ -94,6 +94,14 @@ async def test_create_game_at_venue(client, host, venue):
     assert game["court_no"] == "A"
     assert game["fee_note"] == "1人1,000円(現地払い)"
 
+
+async def test_game_open_to_every_level(client, host, venue):
+    game = await create_game(client, host, venue_id=venue.id, skill_level="ANY")
+    assert game["skill_level"] == "ANY"
+
+    detail = await client.get(f"{GAMES}/{game['id']}")
+    assert detail.json()["skill_level"] == "ANY"
+
     async with SessionLocal() as session:
         rows = (
             await session.scalars(select(Participation).where(Participation.game_id == game["id"]))

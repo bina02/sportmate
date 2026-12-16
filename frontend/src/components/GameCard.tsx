@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { GAME_STATUS_LABELS, JOIN_POLICY_SHORT, SKILL_LEVEL_LABELS } from "../labels";
+import { GAME_LEVEL_LABELS, GAME_STATUS_LABELS, JOIN_POLICY_SHORT } from "../labels";
 import { formatGameTime } from "../time";
 import type { GameSummary } from "../types/api";
 import { SportCover } from "./ui/SportCover";
@@ -19,7 +19,7 @@ export function GameTags({ game, extra }: { game: GameSummary; extra?: ReactNode
       {extra}
       <span className="tag">{game.sport.name}</span>
       <span className="tag gray">{JOIN_POLICY_SHORT[game.join_policy]}</span>
-      <span className="tag gray">{SKILL_LEVEL_LABELS[game.skill_level]}</span>
+      <span className="tag gray">{GAME_LEVEL_LABELS[game.skill_level]}</span>
       {game.status === "CANCELLED" || game.status === "FINISHED" ? (
         <span className="tag danger">{GAME_STATUS_LABELS[game.status]}</span>
       ) : (
@@ -66,7 +66,7 @@ export function GameCard({ game, tags, children }: { game: GameSummary; tags?: R
         <div className="title">{game.title}</div>
         <div className="meta-line">
           <span className="ellipsis">{game.place_name}</span>
-          <span className="nowrap">{SKILL_LEVEL_LABELS[game.skill_level]}</span>
+          <span className="nowrap">{GAME_LEVEL_LABELS[game.skill_level]}</span>
           <span className="nowrap">
             {game.current_count}/{game.capacity}人
           </span>
@@ -102,7 +102,7 @@ export function FeaturedGameCard({ game }: { game: GameSummary }) {
         <div className="featured-text">
           <div className="row wrap">
             <span className="tag on-photo strong-tag">{game.sport.name}</span>
-            <span className="tag on-photo">{SKILL_LEVEL_LABELS[game.skill_level]}</span>
+            <span className="tag on-photo">{GAME_LEVEL_LABELS[game.skill_level]}</span>
           </div>
           <div className="featured-title">{game.title}</div>
           <div className="featured-meta">

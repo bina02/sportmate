@@ -16,7 +16,7 @@ import { Icon, type IconName } from "../components/ui/Icon";
 import { useAuth } from "../hooks/useAuth";
 import { useGameDetail } from "../hooks/useGameDetail";
 import { useParticipation } from "../hooks/useParticipation";
-import { BOOKING_STATUS_LABELS, CANCEL_REASON_MESSAGES, JOIN_POLICY_LABELS, SKILL_LEVEL_LABELS } from "../labels";
+import { BOOKING_STATUS_LABELS, CANCEL_REASON_MESSAGES, GAME_LEVEL_LABELS, JOIN_POLICY_LABELS } from "../labels";
 import { usePhoneGate } from "../phone/PhoneVerification";
 import { formatGameTime, formatTime } from "../time";
 import type { GameDetail } from "../types/api";
@@ -154,7 +154,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
           action={mapUrl ? <a href={mapUrl} target="_blank" rel="noreferrer" className="text-btn small">地図</a> : undefined}
         />
         <InfoRow icon="yen" title={game.fee_note ?? "参加費の記載なし"} />
-        <InfoRow icon="star" title={SKILL_LEVEL_LABELS[game.skill_level]} />
+        <InfoRow icon="star" title={GAME_LEVEL_LABELS[game.skill_level]} />
         <InfoRow
           icon="users"
           title={JOIN_POLICY_LABELS[game.join_policy]}
@@ -276,7 +276,7 @@ function PublishedCard({ game }: { game: GameDetail }) {
   const text = `${game.title}\n${formatGameTime(game.starts_at, game.ends_at)}・${game.place_name}\n${url}`;
   return (
     <div className="card published">
-      <div className="strong">🎉 試合を公開しました！</div>
+      <div className="strong">試合を公開しました！</div>
       {game.current_count > 1 && (
         <p className="muted">
           一緒に行く{game.current_count - 1}人に参加確認の通知を送りました。30分以内に確認されると確定します。
