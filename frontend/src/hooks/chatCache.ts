@@ -32,11 +32,14 @@ export function noteMessageInList(
   { unread }: { unread: boolean },
 ): boolean {
   let found = false;
+  let added = false;
   queryClient.setQueryData<Conversation[]>(conversationsKey, (list) => {
     const item = list?.find((c) => c.id === conversationId);
     if (!list || !item) return list;
     found = true;
+    // Already shown (a repeated event, or a refetch that got there first).
     if (item.last_message && item.last_message.id >= message.id) return list;
+    added = true;
     const updated: Conversation = {
       ...item,
       last_message: { id: message.id, sender_id: message.sender.id, body: message.body, created_at: message.created_at },
@@ -44,7 +47,7 @@ export function noteMessageInList(
     };
     return [updated, ...list.filter((c) => c !== item)];
   });
-  if (found && unread) {
+  if (added && unread) {
     queryClient.setQueryData<{ unread_count: number }>(unreadCountKey, (count) =>
       count && { unread_count: count.unread_count + 1 },
     );
