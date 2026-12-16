@@ -9,7 +9,15 @@ const ORDER: AuthProviderName[] = ["line", "google"];
 const LABELS: Record<AuthProviderName, string> = { line: "LINEで続ける", google: "Googleで続ける" };
 
 export const useOAuthProviders = () =>
-  useQuery({ queryKey: ["oauth-providers"], queryFn: getProviders, staleTime: Infinity, select: (d) => d.providers });
+  useQuery({
+    queryKey: ["oauth-providers"],
+    queryFn: getProviders,
+    staleTime: Infinity,
+    select: (d) => d.providers,
+    // Keep asking while the API is unreachable (e.g. restarting during a deploy).
+    retry: true,
+    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 10_000),
+  });
 
 /**
  * "Continue with LINE / Google": the way to sign up and log in. Shows only the
