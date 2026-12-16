@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { GameCard } from "../components/GameCard";
 import { Loading, Screen } from "../components/layout/Screen";
+import { SportFilter } from "../components/game/SportFilter";
 import { Icon } from "../components/ui/Icon";
 import { useAuth } from "../hooks/useAuth";
 import { useGameSearch } from "../hooks/useGameSearch";
@@ -39,18 +40,7 @@ export function GameList() {
       title="さがす"
       actions={actions}
     >
-      <div className="chips" role="group" aria-label="種目">
-        {[{ code: "", name: "すべて" }, ...sports].map((s) => (
-          <button
-            key={s.code}
-            className="chip"
-            aria-pressed={s.code === filters.sport}
-            onClick={() => update({ sport: s.code })}
-          >
-            {s.name}
-          </button>
-        ))}
-      </div>
+      <SportFilter sports={sports} value={filters.sport} onSelect={(code) => update({ sport: code })} />
 
       <div className="chips">
         <select
