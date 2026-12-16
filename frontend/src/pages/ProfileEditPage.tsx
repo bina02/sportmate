@@ -1,6 +1,6 @@
 import type { FormEvent } from "react";
 import { errorMessage } from "../api/errors";
-import { Screen } from "../components/layout/Screen";
+import { Screen, useLeave } from "../components/layout/Screen";
 import { LoginMethods } from "../components/LoginMethods";
 import { AvatarEditor } from "../components/profile/AvatarEditor";
 import { SportLevelsEditor } from "../components/profile/SportLevelsEditor";
@@ -22,10 +22,12 @@ function ProfileForm({ user }: { user: MyProfile }) {
   const { draft, update, setSportLevel, save, saving } = useProfileEditor(user);
   const photos = useProfilePhotos();
   const playable = sports.filter((s) => s.code !== OTHER_SPORT);
+  // After a successful save, return to the screen that opened this one.
+  const leave = useLeave(true, "/profile");
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    save();
+    save({ onSuccess: leave });
   };
 
   return (
@@ -85,7 +87,6 @@ function ProfileForm({ user }: { user: MyProfile }) {
             {errorMessage(saving.error)}
           </p>
         )}
-        {saving.isSuccess && <p className="alert success">保存しました。</p>}
         <button className="btn" disabled={saving.isPending}>
           {saving.isPending ? "保存中…" : "保存する"}
         </button>
