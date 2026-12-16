@@ -24,9 +24,10 @@ const historyIndex = (): number | undefined => window.history.state?.idx;
  * Leave this screen. `true` goes back in history. A path is the screen's parent: when
  * the previous entry is that parent this steps back to it, so the browser's own back
  * button then leaves the parent instead of returning here; otherwise this screen gives
- * its place in history to the parent.
+ * its place in history to the parent. `fallback` is where `true` goes when there is no
+ * earlier entry in this tab.
  */
-export function useLeave(back: string | true | undefined) {
+export function useLeave(back: string | true | undefined, fallback = "/") {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   useEffect(() => {
@@ -39,7 +40,7 @@ export function useLeave(back: string | true | undefined) {
     if (back === true) {
       // Opened directly (a shared link or a notification): there is nothing to go back to.
       if (idx > 0) navigate(-1);
-      else navigate("/");
+      else navigate(fallback, { replace: true });
     } else if (back) {
       if (idx > 0 && pathAt.get(idx - 1) === back) navigate(-1);
       else navigate(back, { replace: true });

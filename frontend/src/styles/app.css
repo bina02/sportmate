@@ -692,8 +692,7 @@ label.btn2 { cursor: pointer; }
 .seat-card { gap: 8px; }
 
 /* Home */
-.greeting { display: flex; flex-direction: column; line-height: 1.2; }
-.greeting small { font-size: 11px; font-weight: 500; color: var(--color-muted); }
+.home-name { display: flex; flex-direction: column; line-height: 1.2; }
 .featured-row { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 20px; scrollbar-width: none; margin: 0 -20px; padding: 0 20px 4px; }
 .featured-row::-webkit-scrollbar { display: none; }
 .featured-card { flex: 0 0 78%; max-width: 330px; height: 300px; scroll-snap-align: start; color: #fff; text-decoration: none; }
@@ -740,7 +739,7 @@ label.btn2 { cursor: pointer; }
   backdrop-filter: blur(12px);
 }
 .home-header .avatar { width: 42px; height: 42px; border: 2px solid var(--color-primary); }
-.home-header .greeting { font-size: 17px; font-weight: 900; min-width: 0; }
+.home-header .home-name { font-size: 17px; font-weight: 900; min-width: 0; }
 .small-brand { font-size: 20px; }
 .round-btn {
   position: relative;

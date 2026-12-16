@@ -52,5 +52,11 @@ export function useProfileEditor(user: MyProfile) {
     update({ sports });
   };
 
-  return { draft, update, setSportLevel, save: () => save.mutate(draft), saving: save };
+  return {
+    draft,
+    update,
+    setSportLevel,
+    save: (options?: { onSuccess?: () => void }) => save.mutate(draft, options),
+    saving: save,
+  };
 }
