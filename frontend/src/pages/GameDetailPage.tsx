@@ -8,6 +8,7 @@ import { CancelGame } from "../components/game/CancelGame";
 import { HostRequests } from "../components/game/HostRequests";
 import { JoinSheet } from "../components/game/JoinSheet";
 import { LineMark } from "../components/ui/LineMark";
+import { XMark } from "../components/ui/XMark";
 import { MyStatus } from "../components/game/MyStatus";
 import { RemovePlayer } from "../components/game/RemovePlayer";
 import { HostTransferPanel } from "../components/HostTransferPanel";
@@ -87,7 +88,6 @@ function GameDetailView({ game }: { game: GameDetail }) {
       footer={footer}
       below={seated && game.status !== "CANCELLED" ? <GameTabs gameId={game.id} active="info" /> : undefined}
     >
-      {created && <PublishedCard game={game} />}
       {game.status === "CANCELLED" && game.cancel_reason && (
         <div className="card danger">
           <div className="card-title">この試合は中止になりました</div>
@@ -106,6 +106,8 @@ function GameDetailView({ game }: { game: GameDetail }) {
           </div>
         </div>
       </SportCover>
+
+      {created && <PublishedCard game={game} />}
 
       <div className="card seat-card">
         <div className="row between">
@@ -276,22 +278,45 @@ function CheckInEntry({ game }: { game: GameDetail }) {
 function PublishedCard({ game }: { game: GameDetail }) {
   const [copied, setCopied] = useState(false);
   const url = `${window.location.origin}/games/${game.id}`;
-  const text = `${game.title}\n${formatGameTime(game.starts_at, game.ends_at)}・${game.place_name}\n${url}`;
+  const when = `${formatGameTime(game.starts_at, game.ends_at)}・${game.place_name}`;
+  const text = `${game.title}\n${when}\n${url}`;
+  // X reaches people the host doesn't know yet, so the post carries a hashtag
+  // like 「#フットサル募集」 that players search for.
+  const hashtag = `#${game.sport.name.replace(/[\s\p{P}\p{S}]/gu, "")}募集`;
+  const post = `${game.title}\n${when}\n${hashtag}`;
   return (
     <div className="card published">
-      <div className="strong">試合を公開しました！</div>
-      {game.current_count > 1 && (
-        <p className="muted">
-          一緒に行く{game.current_count - 1}人に参加確認の通知を送りました。30分以内に確認されると確定します。
-        </p>
-      )}
-      <div className="row">
-        <a className="btn2 grow line-share" href={`https://line.me/R/share?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
-          <LineMark />
-          LINEで共有
-        </a>
+      <div className="row published-head">
+        <span className="published-icon">
+          <Icon name="check" size={18} />
+        </span>
+        <div className="grow">
+          <div className="card-title">試合を公開しました</div>
+          <div className="muted small">
+            {game.current_count > 1
+              ? `一緒に行く${game.current_count - 1}人に参加確認の通知を送りました。30分以内に確認されると確定します。`
+              : "SNSで共有して参加者を集めましょう"}
+          </div>
+        </div>
+      </div>
+      <div className="stack">
+        <div className="row">
+          <a className="btn2 grow line-share" href={`https://line.me/R/share?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
+            <LineMark />
+            LINEで共有
+          </a>
+          <a
+            className="btn2 grow x-share"
+            href={`https://x.com/intent/post?text=${encodeURIComponent(post)}&url=${encodeURIComponent(url)}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <XMark />
+            Xで共有
+          </a>
+        </div>
         <button
-          className="btn2 grow"
+          className="btn2 block"
           onClick={() => navigator.clipboard?.writeText(url).then(() => setCopied(true))}
         >
           <Icon name="share" size={16} />
