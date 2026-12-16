@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { gameFormErrorMessage, gameValidationError } from "../api/errors";
+import { gameFormErrorMessage, gameValidationError, photoErrorMessage } from "../api/errors";
 import { Screen } from "../components/layout/Screen";
 import { SportCover } from "../components/ui/SportCover";
 import { GOOGLE_MAPS_API_KEY } from "../components/place/okinawa";
@@ -9,6 +9,7 @@ import { useGameForm } from "../hooks/useGameForm";
 import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
 import { BOOKING_STATUS_LABELS, GAME_LEVEL_LABELS } from "../labels";
 import { usePhoneGate } from "../phone/PhoneVerification";
+import { ACCEPTED_IMAGE_TYPES } from "../photoUpload";
 import { endsNextDay, gameTimeProblem, todayInOkinawa } from "../time";
 import type { BookingStatus, GameLevel } from "../types/api";
 
@@ -131,8 +132,38 @@ export function GameCreatePage() {
           {coverSport && (
             <div className="field">
               カバー
-              <SportCover sport={coverSport} variant="card" className="cover-preview" />
-              <span className="hint">写真がない種目は、種目名と色で自動のカバーになります。</span>
+              <SportCover sport={coverSport} photo={form.cover?.preview} variant="card" className="cover-preview" />
+              <div className="row wrap">
+                <label className={form.coverPicking.isPending ? "btn2 small disabled" : "btn2 small"}>
+                  {form.coverPicking.isPending ? "読み込み中…" : form.cover ? "写真を変更" : "写真をアップロード"}
+                  <input
+                    type="file"
+                    accept={ACCEPTED_IMAGE_TYPES}
+                    className="visually-hidden"
+                    disabled={form.coverPicking.isPending}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = ""; // choosing the same file again still fires
+                      if (file) form.chooseCover(file);
+                    }}
+                  />
+                </label>
+                {form.cover && (
+                  <button type="button" className="text-btn muted" onClick={form.clearCover}>
+                    種目の写真に戻す
+                  </button>
+                )}
+              </div>
+              {form.coverPicking.isError && (
+                <p className="alert error" role="alert">
+                  {photoErrorMessage(form.coverPicking.error)}
+                </p>
+              )}
+              <span className="hint">
+                {form.cover
+                  ? "公開するとアップロードされます。あとから試合ページで変更できます。"
+                  : "アップロードしなければ、種目の写真(写真がない種目は種目名と色)がカバーになります。"}
+              </span>
             </div>
           )}
           <button className="btn">次へ</button>

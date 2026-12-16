@@ -115,6 +115,8 @@ export type GameSummary = {
   cancel_note: string | null;
   join_policy: JoinPolicy;
   skill_level: GameLevel;
+  /** The host's own photo. null: the sport's preset picture (sportCover.ts). */
+  cover_url: string | null;
 };
 
 export type GameDetail = GameSummary & {

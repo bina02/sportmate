@@ -1,7 +1,8 @@
 # Profile pictures
 
 Players can set a profile picture (avatar) and add up to six photos to their
-self-introduction. Both go through one pipeline.
+self-introduction, and hosts can give their game a cover photo
+([games.md](games.md#cover-photo)). All of them go through one pipeline.
 
 ![Editing the profile](img/profile-photos-edit.png)
 
@@ -18,7 +19,8 @@ browser ──multipart──▶ API ──check, resize, WebP──▶ S3 media
 2. The API refuses a body over 10 MB from its `Content-Length`, before reading it,
    and counts the upload against a limit of 20 per user per hour (Redis).
 3. `app/domain/images.py` decodes the file with Pillow and encodes it again as WebP:
-   - avatar: cropped to a 400px square; photo: fitted inside 1600px;
+   - avatar: cropped to a 400px square; photo: fitted inside 1600px; game cover:
+     fitted inside 1280px;
    - the EXIF rotation is applied to the pixels, then **all metadata is dropped**, so a
      photo taken at home doesn't publish its GPS position;
    - the decoding runs in a worker thread so the event loop keeps serving others.

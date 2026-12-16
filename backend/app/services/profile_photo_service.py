@@ -1,17 +1,12 @@
 """The profile picture (avatar) and the photos shown with the self-introduction."""
 
-import asyncio
-import logging
-from uuid import uuid4
-
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.images import AVATAR, PROFILE_PHOTO, ImageSpec, process_image
+from app.domain.images import AVATAR, PROFILE_PHOTO, ImageSpec
 from app.models import User, UserPhoto
 from app.services.media_storage import MediaStorage
-
-log = logging.getLogger(__name__)
+from app.services.pictures import StoredPictures
 
 # Photos one profile may show with its self-introduction.
 MAX_PROFILE_PHOTOS = 6
@@ -28,8 +23,7 @@ class PhotoNotFoundError(Exception):
 class ProfilePhotoService:
     def __init__(self, session: AsyncSession, storage: MediaStorage, base_url: str) -> None:
         self._session = session
-        self._storage = storage
-        self._base_url = base_url.rstrip("/")
+        self._pictures = StoredPictures(storage, base_url)
 
     async def set_avatar(self, user: User, upload: bytes) -> User:
         """Replace the user's avatar. Raises InvalidImageError for a bad upload."""
@@ -98,12 +92,7 @@ class ProfilePhotoService:
             await self._discard(url)
 
     async def _store(self, user: User, folder: str, upload: bytes, spec: ImageSpec) -> str:
-        # Pillow work takes tens of milliseconds per photo: keep it off the event loop.
-        data = await asyncio.to_thread(process_image, upload, spec)
-        # A new random name each time, so cached copies never go stale.
-        key = f"{folder}/{user.id}/{uuid4().hex}.webp"
-        await self._storage.put(key, data)
-        return f"{self._base_url}/{key}"
+        return await self._pictures.store(f"{folder}/{user.id}", upload, spec)
 
     async def _commit_or_discard(self, url: str) -> None:
         try:
@@ -113,15 +102,4 @@ class ProfilePhotoService:
             raise
 
     async def _discard(self, url: str | None) -> None:
-        """Delete a stored picture. URLs that aren't ours (a Google picture) are left alone.
-
-        Best effort: the database is already right, and an orphaned object only costs
-        a little storage.
-        """
-        prefix = f"{self._base_url}/"
-        if not url or not url.startswith(prefix):
-            return
-        try:
-            await self._storage.delete(url.removeprefix(prefix))
-        except Exception:
-            log.warning("could not delete %s", url, exc_info=True)
+        await self._pictures.discard(url)

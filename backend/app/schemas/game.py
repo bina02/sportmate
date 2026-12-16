@@ -118,6 +118,9 @@ class GameSummary(BaseModel):
     cancel_note: str | None = Field(description="The host's words when they called it off")
     join_policy: JoinPolicy
     skill_level: GameLevel
+    cover_url: str | None = Field(
+        description="The host's photo. None: show the sport's preset picture"
+    )
 
     @classmethod
     def from_game(cls, game: Game) -> Self:
@@ -194,6 +197,7 @@ def _summary_fields(game: Game) -> dict[str, object]:
         "cancel_note": game.cancel_note,
         "join_policy": game.join_policy,
         "skill_level": game.skill_level,
+        "cover_url": game.cover_url,
     }
 
 

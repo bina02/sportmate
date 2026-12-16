@@ -39,6 +39,9 @@ class ImageSpec:
 
 AVATAR = ImageSpec(size=400, square=True, quality=82)
 PROFILE_PHOTO = ImageSpec(size=1600, square=False, quality=80)
+# Shown cropped to fill (square thumbnail, wide card and hero), never larger than a
+# phone screen is wide at 3x: 1280px keeps a list of covers light on mobile data.
+GAME_COVER = ImageSpec(size=1280, square=False, quality=80)
 
 
 def process_image(data: bytes, spec: ImageSpec) -> bytes:
