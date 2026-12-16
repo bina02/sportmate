@@ -4,7 +4,7 @@
 
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
-| GET | `/api/v1/games/{id}/participations` | Optional | Roster. Signed-in viewers also get their own entry; the host also gets pending requests and the waitlist |
+| GET | `/api/v1/games/{id}/participations?limit=&offset=` | Optional | Roster: every seated player, and how many are pending and waiting. Signed-in viewers also get their own entry; the host also gets one page (`limit` default 50, at most 200) of the pending requests and of the waitlist |
 | POST | `/api/v1/games/{id}/participations` | Bearer | Apply for your own seat; no body. Returns `201` with your entry. Applying together with friends was removed, and `companion_ids` from an older app is ignored |
 | DELETE | `/api/v1/games/{id}/participations/me` | Bearer | Leave the game, the waitlist or a pending request, or decline a held seat. `204` |
 | POST | `/api/v1/games/{id}/participations/me/offer/accept` | Bearer | Take the seat being held for you. `204` |
@@ -87,7 +87,8 @@ just before it was cancelled gets a 409 instead of a seat. See
 
 `GET /api/v1/users/me/games` lists the games the caller hosts, has joined, is waiting
 for or has asked to join, each with `status`, `is_host`, `waitlist_position`,
-`offer_expires_at`, `checked_in` and `attendance`.
+`offer_expires_at`, `checked_in`, `attendance` and `pending_count` (requests waiting
+for the host's answer, in games the caller hosts; the home screen's やること uses it).
 
 - `when=upcoming` (default): games that have not ended and are still on (`OPEN` or
   `CONFIRMED`), soonest first. A cancelled game drops out at once; the

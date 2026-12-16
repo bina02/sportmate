@@ -286,6 +286,38 @@ async def test_full_approval_game_waitlists_requests(client, host, players):
     assert (entry["status"], entry["waitlist_position"]) == ("WAITLISTED", 1)
 
 
+async def test_roster_pages_the_waitlist_for_the_host_and_counts_it_for_everyone(
+    client, host, players
+):
+    game = await create_game(client, host, capacity=2)
+    seated, *waiting = await players(5)
+    await joined_ok(client, game, seated)
+    for player in waiting:
+        await joined_ok(client, game, player)
+
+    seen_by_player = await roster(client, game, waiting[2])
+    assert (seen_by_player["waitlist_count"], seen_by_player["waitlist"]) == (4, None)
+    assert seen_by_player["me"]["waitlist_position"] == 3
+    assert [p["user"]["id"] for p in seen_by_player["joined"]] == [
+        host["user"]["id"],
+        seated["user"]["id"],
+    ]
+
+    response = await client.get(
+        roster_url(game), headers=bearer(host["access_token"]), params={"limit": 2, "offset": 1}
+    )
+    assert response.status_code == 200, response.text
+    page = response.json()
+    assert page["waitlist_count"] == 4
+    assert [(p["user"]["id"], p["waitlist_position"]) for p in page["waitlist"]] == [
+        (waiting[1]["user"]["id"], 2),
+        (waiting[2]["user"]["id"], 3),
+    ]
+    assert len((await roster(client, game, host))["waitlist"]) == 4  # first page: all
+    too_big = await client.get(roster_url(game), params={"limit": 1000})
+    assert too_big.status_code == 422
+
+
 # --- Concurrency --------------------------------------------------------------------
 
 

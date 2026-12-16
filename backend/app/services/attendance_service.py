@@ -236,11 +236,7 @@ class AttendanceService:
         game = await self._games.get(game_id)
         if game is None:
             raise GameNotFoundError(game_id)
-        rows = [
-            row
-            for row in await self._participations.list_active(game_id)
-            if row.status == ParticipationStatus.JOINED
-        ]
+        rows = list(await self._participations.list_joined(game_id))
         me = next((row for row in rows if row.user_id == user.id), None)
         if me is None:
             raise NotPlayerError(game_id)

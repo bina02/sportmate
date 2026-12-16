@@ -276,9 +276,9 @@ export type Roster = {
   joined: Participation[];
   pending_count: number;
   waitlist_count: number;
-  /** Host only */
+  /** Host only: the first page (50) of `pending_count` */
   pending: Participation[] | null;
-  /** Host only */
+  /** Host only: the first page (50) of `waitlist_count`, in line order */
   waitlist: Participation[] | null;
   me: Participation | null;
   my_group: Participation[];
@@ -295,4 +295,6 @@ export type MyGame = {
   confirm_by: string | null;
   checked_in: boolean;
   attendance: Attendance | null;
+  /** Requests waiting for the host's answer; 0 unless the player hosts */
+  pending_count: number;
 };

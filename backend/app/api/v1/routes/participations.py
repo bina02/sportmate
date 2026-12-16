@@ -1,4 +1,6 @@
-from fastapi import APIRouter, HTTPException, Response, status
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from app.api.deps import (
     CurrentUserDep,
@@ -12,6 +14,8 @@ from app.core.rate_limit import RateLimiter
 from app.schemas.participation import ParticipationRead, RosterRead
 from app.services.game_service import GameNotFoundError, ScheduleConflictError
 from app.services.participation_service import (
+    ROSTER_PAGE_DEFAULT,
+    ROSTER_PAGE_MAX,
     AlreadyAppliedError,
     CannotRemoveError,
     GameClosedError,
@@ -84,14 +88,22 @@ def _http_error(exc: _Failure) -> HTTPException:
 
 @router.get("", response_model=RosterRead)
 async def get_roster(
-    game_id: int, viewer: OptionalUserDep, service: ParticipationServiceDep
+    game_id: int,
+    viewer: OptionalUserDep,
+    service: ParticipationServiceDep,
+    limit: Annotated[
+        int,
+        Query(ge=1, le=ROSTER_PAGE_MAX, description="Host only: page size of pending/waitlist"),
+    ] = ROSTER_PAGE_DEFAULT,
+    offset: Annotated[int, Query(ge=0, description="Host only: skip this many of each")] = 0,
 ) -> RosterRead:
-    """Who has joined. Signed-in viewers also get their own status; the host gets requests."""
+    """Who has joined, and how many wait. Signed-in viewers also get their own status;
+    the host gets the pending requests and the waitlist, one page of each."""
     try:
-        roster = await service.roster(game_id)
+        roster = await service.roster(game_id, viewer, limit=limit, offset=offset)
     except GameNotFoundError as exc:
         raise _http_error(exc) from None
-    return RosterRead.build(roster, viewer)
+    return RosterRead.build(roster)
 
 
 def _too_many(retry_after: int) -> HTTPException:

@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from app.domain.enums import Attendance, ParticipationStatus
 from app.models import Participation, User
 from app.schemas.game import GameSummary
-from app.services.participation_service import MyGame, Roster
+from app.services.participation_service import MyGame, Roster, RosterView
 
 
 class Member(BaseModel):
@@ -35,7 +35,7 @@ class ParticipationRead(BaseModel):
     joined_at: datetime
 
     @classmethod
-    def build(cls, row: Participation, roster: Roster) -> Self:
+    def build(cls, row: Participation, roster: Roster | RosterView) -> Self:
         return cls(
             id=row.id,
             user=Member.from_user(row.user),
@@ -49,42 +49,36 @@ class ParticipationRead(BaseModel):
 
 
 class RosterRead(BaseModel):
-    """Who is in a game. Pending requests and the waitlist are listed for the host only."""
+    """Who is in a game. Pending requests and the waitlist are listed for the host only,
+    one page (`limit`, `offset`) at a time; everyone gets their counts."""
 
     joined: list[ParticipationRead] = Field(description="Host first, then in order of joining")
     pending_count: int
     waitlist_count: int = Field(description="People waiting, groups counted by size")
-    pending: list[ParticipationRead] | None = Field(description="Host only")
-    waitlist: list[ParticipationRead] | None = Field(description="Host only, in line order")
+    pending: list[ParticipationRead] | None = Field(
+        description="Host only: one page, in order of arrival"
+    )
+    waitlist: list[ParticipationRead] | None = Field(
+        description="Host only: one page, in line order"
+    )
     me: ParticipationRead | None = Field(description="The signed-in viewer's own entry")
     my_group: list[ParticipationRead] = Field(
         description="Everyone in the viewer's group, the viewer included"
     )
 
     @classmethod
-    def build(cls, roster: Roster, viewer: User | None) -> Self:
-        def read(rows: list[Participation]) -> list[ParticipationRead]:
-            return [ParticipationRead.build(row, roster) for row in rows]
+    def build(cls, roster: RosterView) -> Self:
+        def read(rows: list[Participation] | None) -> list[ParticipationRead] | None:
+            return None if rows is None else [ParticipationRead.build(r, roster) for r in rows]
 
-        host_id = roster.game.host_id
-        joined = sorted(
-            roster.with_status(ParticipationStatus.JOINED), key=lambda p: p.user_id != host_id
-        )
-        pending = roster.with_status(ParticipationStatus.PENDING)
-        waitlist = sorted(
-            roster.with_status(ParticipationStatus.WAITLISTED),
-            key=lambda p: (roster.waitlist_positions.get(p.id, 0), p.id),
-        )
-        is_host = viewer is not None and viewer.id == host_id
-        mine = roster.of_user(viewer.id) if viewer else None
         return cls(
-            joined=read(joined),
-            pending_count=len(pending),
-            waitlist_count=len(waitlist),
-            pending=read(pending) if is_host else None,
-            waitlist=read(waitlist) if is_host else None,
-            me=ParticipationRead.build(mine, roster) if mine else None,
-            my_group=read(roster.group_of(mine)) if mine and mine.group_id else [],
+            joined=read(roster.joined),
+            pending_count=roster.pending_count,
+            waitlist_count=roster.waitlist_count,
+            pending=read(roster.pending),
+            waitlist=read(roster.waitlist),
+            me=ParticipationRead.build(roster.me, roster) if roster.me else None,
+            my_group=read(roster.my_group),
         )
 
 
@@ -103,6 +97,9 @@ class MyGameRead(BaseModel):
     )
     checked_in: bool
     attendance: Attendance | None = Field(description="Final attendance once decided")
+    pending_count: int = Field(
+        description="Requests waiting for the host's answer; 0 unless the player hosts"
+    )
 
     @classmethod
     def build(cls, entry: MyGame) -> Self:
@@ -116,4 +113,5 @@ class MyGameRead(BaseModel):
             confirm_by=row.confirm_by,
             checked_in=row.checked_in_at is not None,
             attendance=row.attendance,
+            pending_count=entry.pending_count,
         )

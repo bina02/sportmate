@@ -102,3 +102,19 @@ async def test_past_games_are_the_ones_played_latest_first(client, host, signup)
     past = await my_games(client, player, "past")
     assert [g["game"]["title"] for g in past] == ["一つ前", "二つ前"]
     assert past[0]["checked_in"] is False
+
+
+async def test_hosted_approval_games_show_requests_waiting_for_an_answer(client, host, signup):
+    game = await create_game(client, host, join_policy="APPROVAL", **on_day(3))
+    other = await create_game(
+        client, host, title="承認待ちなし", join_policy="APPROVAL", **on_day(4)
+    )
+    first, second = await signup(), await signup()
+    await joined_ok(client, game, first)
+    await joined_ok(client, game, second)
+
+    counts = {g["game"]["id"]: g["pending_count"] for g in await my_games(client, host)}
+    assert (counts[game["id"]], counts[other["id"]]) == (2, 0)
+    # A player's own request is not something for them to answer.
+    (mine,) = await my_games(client, first)
+    assert (mine["status"], mine["pending_count"]) == ("PENDING", 0)

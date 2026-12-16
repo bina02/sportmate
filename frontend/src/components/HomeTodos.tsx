@@ -1,9 +1,5 @@
-import { useQueries } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { getRoster } from "../api/participations";
-import { useAuth } from "../hooks/useAuth";
 import { useMyGames } from "../hooks/useMyGames";
-import { rosterKey } from "../hooks/useParticipation";
 import { formatTime } from "../time";
 import { Icon, type IconName } from "./ui/Icon";
 
@@ -15,20 +11,10 @@ type Todo = { key: string; to: string; icon: IconName; tone: "warn" | "blue" | "
  * Nothing is shown when there is nothing to do.
  */
 export function HomeTodos() {
-  const { user } = useAuth();
   const { games, offers } = useMyGames("joined");
   const upcoming = games.data ?? [];
-  // Requests only wait in games the player hosts with approval on.
-  const approving = upcoming.filter(
-    (g) => g.is_host && g.game.join_policy === "APPROVAL" && g.game.status !== "CANCELLED" && g.game.status !== "FINISHED",
-  );
-  const rosters = useQueries({
-    queries: approving.map((g) => ({
-      queryKey: rosterKey(g.game.id, user?.id),
-      queryFn: () => getRoster(g.game.id),
-      refetchInterval: 60_000,
-    })),
-  });
+  // Requests only wait in games the player hosts; the list counts them for each.
+  const approving = upcoming.filter((g) => g.is_host && g.pending_count > 0);
 
   const todos: Todo[] = [
     ...offers.map((g) => ({
@@ -51,21 +37,15 @@ export function HomeTodos() {
         sub: `${formatTime(g.confirm_by!)}までに回答・${g.game.title}`,
         action: "回答",
       })),
-    ...approving.flatMap((g, i) => {
-      const count = rosters[i]?.data?.pending_count ?? 0;
-      if (count === 0) return [];
-      return [
-        {
-          key: `requests-${g.game.id}`,
-          to: `/games/${g.game.id}`,
-          icon: "check" as const,
-          tone: "green" as const,
-          title: `参加申請 ${count}件が承認待ち`,
-          sub: `${g.game.title}(あなたがホスト)`,
-          action: "確認",
-        },
-      ];
-    }),
+    ...approving.map((g) => ({
+      key: `requests-${g.game.id}`,
+      to: `/games/${g.game.id}`,
+      icon: "check" as const,
+      tone: "green" as const,
+      title: `参加申請 ${g.pending_count}件が承認待ち`,
+      sub: `${g.game.title}(あなたがホスト)`,
+      action: "確認",
+    })),
   ];
   if (todos.length === 0) return null;
 
