@@ -119,7 +119,7 @@ sequenceDiagram
     participant P as LINE / Google
     B->>A: POST /oauth/line/start
     A-->>B: authorize_url, flow_token (state, nonce, PKCE verifier; signed, 10 min)
-    Note over B: flow_token → sessionStorage
+    Note over B: flow_token, state → localStorage
     B->>P: authorize_url (state, nonce, code_challenge)
     P-->>B: /auth/callback/line?code&state
     B->>A: POST /oauth/line/callback {code, state, flow_token}
@@ -134,10 +134,14 @@ on the server. PKCE (S256) means a stolen `code` is useless without the verifier
 
 **No server-side state for the flow.** `state`, `nonce` and the PKCE verifier travel
 in a short-lived JWT signed with the app secret, which the web app keeps in
-`sessionStorage` (this tab only). The callback must send a `state` equal to the one in
-that token, so a callback link planted by an attacker (login CSRF) fails in the
-victim's browser. Any API instance can finish the flow, with no Redis entry or sticky
-session. The flow token's `type`, provider and purpose are checked, so a token for
+`localStorage` together with the `state` of the authorize URL. It is not
+`sessionStorage`, because on iPhone LINE hands the sign-in to the LINE app, which
+sends the browser back in a new tab where the first tab's `sessionStorage` is gone.
+The callback page only uses a saved flow whose `state` equals the one in the URL, and
+the API checks that `state` against the signed token, so a callback link planted by an
+attacker (login CSRF) fails in the victim's browser. A saved flow is removed when it is
+used and ignored after 10 minutes, like the token. Any API instance can finish the
+flow, with no Redis entry or sticky session. The flow token's `type`, provider and purpose are checked, so a token for
 "log in with Google" cannot finish "link LINE".
 
 **ID token checks.** Issuer, audience (our client id), expiry and the `nonce` from the
