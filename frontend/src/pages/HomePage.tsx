@@ -56,9 +56,6 @@ export function HomePage() {
         <div className="grow home-name">
           {user && <span className="ellipsis">{user.nickname}</span>}
         </div>
-        <Link to="/search" className="round-btn" aria-label="さがす">
-          <Icon name="search" size={19} />
-        </Link>
         {user ? (
           <Link to="/notifications" className="round-btn" aria-label={unread > 0 ? `お知らせ(未読${unread}件)` : "お知らせ"}>
             <Icon name="bell" size={19} />
