@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router";
 import { isMinorStudent } from "../components/AttendanceCard";
 import { Loading } from "../components/layout/Screen";
+import { BioSection } from "../components/profile/BioSection";
 import { Avatar } from "../components/ui/Avatar";
 import { Icon } from "../components/ui/Icon";
 import { useAuth } from "../hooks/useAuth";
@@ -46,13 +47,6 @@ export function ProfilePage() {
             {isMinorStudent(user.age_group) && <span className="tag gray">{AGE_GROUP_LABELS[user.age_group]}</span>}
           </h1>
           <p className="muted">📍 {user.home_area ?? "エリア未設定"}</p>
-          {user.bio ? (
-            <p className="pre profile-bio">{user.bio}</p>
-          ) : (
-            <Link to="/profile/edit" className="text-btn small">
-              自己紹介を追加する
-            </Link>
-          )}
           <Link to="/profile/edit" className="btn2 small">
             プロフィールを編集
           </Link>
@@ -79,6 +73,8 @@ export function ProfilePage() {
         ) : (
           <Loading />
         )}
+
+        <BioSection bio={user.bio} editable />
 
         <div className="section-head">
           <h2 className="section-title">種目とレベル</h2>

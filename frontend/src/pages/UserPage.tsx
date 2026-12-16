@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { openDm } from "../api/chat";
 import { AttendanceCard, isMinorStudent } from "../components/AttendanceCard";
 import { Loading, Screen } from "../components/layout/Screen";
+import { BioSection } from "../components/profile/BioSection";
 import { Avatar } from "../components/ui/Avatar";
 import { Sheet } from "../components/ui/Sheet";
 import { useAuth } from "../hooks/useAuth";
@@ -112,12 +113,7 @@ export function UserPage() {
           <div className="muted">{profile.home_area ?? "エリア未設定"}</div>
         </div>
       </div>
-      {profile.bio && (
-        <div className="field">
-          自己紹介
-          <p className="pre profile-bio">{profile.bio}</p>
-        </div>
-      )}
+      <BioSection bio={profile.bio} editable={isMe} />
       {profile.sports.length > 0 && (
         <div className="field">
           種目別レベル

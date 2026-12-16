@@ -123,7 +123,7 @@ export function ChatPage() {
       {other && isMinorStudent(other.age_group) && (
         <p className="alert info small">
           {other.nickname}さんは{AGE_GROUP_LABELS[other.age_group]}
-          です。DMは友達同士でのみ送れます。困ったことがあれば、プロフィールからブロックできます。
+          です。メッセージは友達同士でのみ送れます。困ったことがあれば、プロフィールからブロックできます。
         </p>
       )}
       {c?.type === "GAME" && <p className="muted small center">参加が確定した人だけが見られるチャットです。</p>}
