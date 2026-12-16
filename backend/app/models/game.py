@@ -95,6 +95,8 @@ class Game(TimestampMixin, Base):
     court_no: Mapped[str | None] = mapped_column(String(20))
     fee_note: Mapped[str | None] = mapped_column(String(100))
     notes: Mapped[str | None] = mapped_column(Text)
+    # A photo the host uploaded. None: the sport's own picture is shown (sportCover.ts).
+    cover_url: Mapped[str | None] = mapped_column(String(300))
     # Optimistic-lock counter
     version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
 

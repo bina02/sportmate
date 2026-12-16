@@ -1,18 +1,23 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, HTTPException, Query, Response, UploadFile, status
 
 from app.api.deps import (
     CurrentUserDep,
+    GameCoverServiceDep,
     GameServiceDep,
     OptionalUserDep,
     ParticipationServiceDep,
     VerifiedUserDep,
 )
+from app.api.v1.uploads import UPLOAD_GUARDS, UPLOAD_RESPONSES, read_upload
+from app.domain.images import InvalidImageError
+from app.models import User
 from app.schemas.game import GameCancel, GameCreate, GameDetail, GameSummary
 from app.services.game_service import (
     GameNotFoundError,
+    GameService,
     InvalidGameError,
     ScheduleConflictError,
 )
@@ -111,3 +116,62 @@ async def cancel_game(
     except GameClosedError:
         raise HTTPException(409, "This game can no longer be cancelled") from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+_cover_errors: dict[int | str, dict[str, object]] = {
+    403: {"description": "Not the host"},
+    404: {"description": "No such game"},
+    409: {"description": "The game was cancelled or has finished"},
+}
+
+
+@router.put(
+    "/{game_id}/cover",
+    response_model=GameDetail,
+    dependencies=UPLOAD_GUARDS,
+    responses=UPLOAD_RESPONSES | _cover_errors,
+)
+async def upload_cover(
+    game_id: int,
+    file: UploadFile,
+    host: CurrentUserDep,
+    covers: GameCoverServiceDep,
+    games: GameServiceDep,
+) -> GameDetail:
+    """Host only. Set the photo at the top of the game. JPEG, PNG or WebP up to 10 MB.
+
+    Fitted inside 1280px and stored as WebP without its metadata. Without one, the
+    game shows its sport's preset picture.
+    """
+    try:
+        await covers.set_cover(game_id, host, await read_upload(file))
+    except InvalidImageError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    except (GameNotFoundError, NotHostError, GameClosedError) as exc:
+        raise _cover_error(exc) from None
+    return await _detail(game_id, host, games)
+
+
+@router.delete("/{game_id}/cover", response_model=GameDetail, responses=_cover_errors)
+async def delete_cover(
+    game_id: int, host: CurrentUserDep, covers: GameCoverServiceDep, games: GameServiceDep
+) -> GameDetail:
+    """Host only. Go back to the sport's preset picture."""
+    try:
+        await covers.remove_cover(game_id, host)
+    except (GameNotFoundError, NotHostError, GameClosedError) as exc:
+        raise _cover_error(exc) from None
+    return await _detail(game_id, host, games)
+
+
+async def _detail(game_id: int, viewer: User, games: GameService) -> GameDetail:
+    blocked = await games.blocked_user_joined(game_id, viewer)
+    return GameDetail.from_game(await games.get(game_id), blocked_user_joined=blocked)
+
+
+def _cover_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, GameNotFoundError):
+        return HTTPException(status.HTTP_404_NOT_FOUND, "Game not found")
+    if isinstance(exc, NotHostError):
+        return HTTPException(403, "Only the host can change the cover")
+    return HTTPException(409, "This game can no longer be changed")

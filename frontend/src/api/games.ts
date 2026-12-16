@@ -1,5 +1,5 @@
 import type { GameCreate, GameDetail, GameSummary } from "../types/api";
-import { apiGet, apiPost } from "./client";
+import { apiDelete, apiGet, apiPost, apiUpload } from "./client";
 
 export type GameQuery = { sport?: string; area?: string; date_from?: string; date_to?: string; has_seats?: boolean; friends?: boolean };
 
@@ -14,3 +14,8 @@ export const getGame = (id: number) => apiGet<GameDetail>(`/games/${id}`);
 export const createGame = (body: GameCreate) => apiPost<GameDetail>("/games", body);
 /** Host only. Calls the game off; `note` is shown to everyone in it. */
 export const cancelGame = (id: number, note: string) => apiPost<void>(`/games/${id}/cancel`, { note: note.trim() || null });
+/** Host only. The photo at the top of the game, in place of the sport's preset picture. */
+export const uploadCover = (id: number, file: Blob, name: string) =>
+  apiUpload<GameDetail>(`/games/${id}/cover`, file, name, "PUT");
+/** Host only. Back to the sport's preset picture. */
+export const deleteCover = (id: number) => apiDelete<GameDetail>(`/games/${id}/cover`);

@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { createGame } from "../api/games";
+import { createGame, uploadCover } from "../api/games";
 import { searchVenues } from "../api/venues";
 import type { PlacePick } from "../components/place/PlacePicker";
+import { prepareImage } from "../photoUpload";
 import { toGameTimes } from "../time";
 import type { BookingStatus, GameCreate, GameLevel, JoinPolicy, Sport } from "../types/api";
 import { gameKey } from "./useGameDetail";
@@ -11,6 +12,9 @@ import { OTHER_SPORT } from "./useReferenceData";
 import { myGamesKey } from "./useMyGames";
 
 export type PlaceMode = "venue" | "pin";
+
+/** A cover photo chosen on the form, uploaded once the game is posted. */
+export type CoverChoice = { blob: Blob; name: string; preview: string };
 
 export type GameDraft = {
   title: string;
@@ -86,13 +90,31 @@ export function useGameForm(sports: Sport[]) {
     enabled: draft.sport !== "",
   });
 
+  // No photo chosen: the game shows its sport's preset picture.
+  const [cover, setCover] = useState<CoverChoice | null>(null);
+  useEffect(() => () => { if (cover) URL.revokeObjectURL(cover.preview); }, [cover]);
+  const coverPicking = useMutation({
+    // Checks the type and shrinks a large phone photo, like the profile pictures.
+    mutationFn: prepareImage,
+    onSuccess: ({ blob, name }) => setCover({ blob, name, preview: URL.createObjectURL(blob) }),
+  });
+
   const save = useMutation({
-    mutationFn: (d: GameDraft) => createGame(toRequest(d)),
-    onSuccess: (game) => {
+    mutationFn: async (d: GameDraft) => {
+      const game = await createGame(toRequest(d));
+      if (!cover) return { game, coverFailed: false };
+      // The game is posted either way: a failed photo only leaves the preset picture,
+      // which the host can change from the game page.
+      return uploadCover(game.id, cover.blob, cover.name).then(
+        (withCover) => ({ game: withCover, coverFailed: false }),
+        () => ({ game, coverFailed: true }),
+      );
+    },
+    onSuccess: ({ game, coverFailed }) => {
       queryClient.setQueryData(gameKey(game.id), game);
       queryClient.invalidateQueries({ queryKey: ["games"] });
       queryClient.invalidateQueries({ queryKey: myGamesKey });
-      navigate(`/games/${game.id}`, { replace: true, state: { created: true } });
+      navigate(`/games/${game.id}`, { replace: true, state: { created: true, coverFailed } });
     },
   });
 
@@ -145,6 +167,13 @@ export function useGameForm(sports: Sport[]) {
     pickPlace,
     pinCurrentPosition,
     locating,
+    cover,
+    chooseCover: (file: File) => coverPicking.mutate(file),
+    clearCover: () => {
+      coverPicking.reset();
+      setCover(null);
+    },
+    coverPicking,
     submit: (onError?: (error: Error) => void) => save.mutate(draft, { onError }),
     saving: save,
   };

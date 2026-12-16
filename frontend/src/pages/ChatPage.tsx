@@ -93,7 +93,7 @@ export function ChatPage() {
     </Link>
   ) : game ? (
     <span className="row">
-      <SportCover sport={game.sport} variant="thumb" className="title-thumb" />
+      <SportCover sport={game.sport} photo={game.cover_url} variant="thumb" className="title-thumb" />
       <span className="ellipsis">{c?.title ?? game.title}</span>
     </span>
   ) : (

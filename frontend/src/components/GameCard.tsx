@@ -60,7 +60,7 @@ export function SeatBar({ game }: { game: Pick<GameSummary, "capacity" | "curren
 export function GameCard({ game, tags, children }: { game: GameSummary; tags?: ReactNode; children?: ReactNode }) {
   const body = (
     <div className="game-row">
-      <SportCover sport={game.sport} variant="thumb" />
+      <SportCover sport={game.sport} photo={game.cover_url} variant="thumb" />
       <div className="grow stack tight game-text">
         <span className="when">{formatGameTime(game.starts_at, game.ends_at)}</span>
         <div className="title">{game.title}</div>
@@ -98,7 +98,7 @@ export function FeaturedGameCard({ game }: { game: GameSummary }) {
   const seats = seatSummary(game);
   return (
     <Link to={`/games/${game.id}`} className="featured-card">
-      <SportCover sport={game.sport} variant="card">
+      <SportCover sport={game.sport} photo={game.cover_url} variant="card">
         <div className="featured-text">
           <div className="row wrap">
             <span className="tag on-photo strong-tag">{game.sport.name}</span>

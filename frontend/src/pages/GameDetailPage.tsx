@@ -5,6 +5,7 @@ import { GameTags, SeatBar, seatSummary } from "../components/GameCard";
 import { SportCover } from "../components/ui/SportCover";
 import { GameTabs } from "../components/game/GameTabs";
 import { CancelGame } from "../components/game/CancelGame";
+import { CoverEditor } from "../components/game/CoverEditor";
 import { HostRequests } from "../components/game/HostRequests";
 import { JoinSheet } from "../components/game/JoinSheet";
 import { LineMark } from "../components/ui/LineMark";
@@ -49,7 +50,7 @@ export function GameDetailPage() {
 function GameDetailView({ game }: { game: GameDetail }) {
   const { user } = useAuth();
   const location = useLocation();
-  const created = (location.state as { created?: boolean } | null)?.created;
+  const { created, coverFailed } = (location.state as { created?: boolean; coverFailed?: boolean } | null) ?? {};
   const p = useParticipation(game.id);
   const [joining, setJoining] = useState(false);
   const { requireVerifiedPhone } = usePhoneGate();
@@ -88,6 +89,9 @@ function GameDetailView({ game }: { game: GameDetail }) {
       below={seated && game.status !== "CANCELLED" ? <GameTabs gameId={game.id} active="info" /> : undefined}
     >
       {created && <PublishedCard game={game} />}
+      {coverFailed && !game.cover_url && (
+        <p className="alert error">カバー写真をアップロードできませんでした。写真右上の「カバーを変更」からもう一度お試しください。</p>
+      )}
       {game.status === "CANCELLED" && game.cancel_reason && (
         <div className="card danger">
           <div className="card-title">この試合は中止になりました</div>
@@ -97,7 +101,8 @@ function GameDetailView({ game }: { game: GameDetail }) {
       )}
       {game.blocked_user_joined && <p className="alert error">ブロックしたユーザーが参加中です。</p>}
 
-      <SportCover sport={game.sport} variant="hero">
+      <SportCover sport={game.sport} photo={game.cover_url} variant="hero">
+        {isHost && (game.status === "OPEN" || game.status === "CONFIRMED") && <CoverEditor game={game} />}
         <div className="hero-text">
           <GameTags game={game} />
           <h2 className="hero-title">{game.title}</h2>

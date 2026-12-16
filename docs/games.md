@@ -7,6 +7,7 @@
 | POST | `/api/v1/games` | Bearer | Post a game. Returns `201` with the game and a `Location` header |
 | GET | `/api/v1/games` | – | Upcoming games, soonest first |
 | GET | `/api/v1/games/{id}` | – | One game, including the host, the venue or pinned spot, and remaining seats |
+| PUT / DELETE | `/api/v1/games/{id}/cover` | Bearer (host) | Upload the game's cover photo (multipart `file`), or go back to the sport's preset picture. See [Cover photo](#cover-photo) |
 | POST | `/api/v1/games/{id}/cancel` | Bearer (host) | Call the game off, with an optional `{ "note": "..." }` (≤ 200 characters). `204`. See [Calling a game off](#calling-a-game-off) |
 
 `GET /games` filters, all optional and combinable:
@@ -154,3 +155,25 @@ Calling off takes the seat lock, then the host's participation row, then the gam
 the same order as leaving and accepting a hand-over. `host_id` is read under the game
 lock, so a hand-over accepted a moment earlier makes the old host's request a 403,
 and one accepted afterwards finds the game cancelled (409).
+
+## Cover photo
+
+The picture on a game's card and at the top of its page.
+
+- **No upload (the default)**: the sport's preset photo (`frontend/src/sportCover.ts`,
+  `/sports/<sport>.jpg`), or a colored cover with the sport's name for sports without
+  one. Nothing is stored for it: `cover_url` is `null` and the web app picks the preset.
+- **Upload**: on the first step of 試合を作る the host can pick a photo. It is uploaded
+  right after the game is posted (`PUT /games/{id}/cover`); if that upload fails the game
+  is still posted with the preset, and the game page says so.
+- **Change later**: the host's カバーを変更 button on the game page uploads a new one or
+  goes back to the preset, while the game is open or confirmed. Cancelled and finished
+  games keep the cover they had (`409`).
+
+Uploads go through the same pipeline as profile pictures ([media.md](media.md)): JPEG,
+PNG or WebP up to 10 MB, re-encoded as WebP fitted inside 1280px with all metadata
+dropped, stored under `covers/{game}/{uuid}.webp`, and counted against the same hourly
+upload limit. The cover is written with a plain `UPDATE` that leaves the game's
+optimistic-lock `version` alone, so changing it never fails a player's application made
+at the same moment.
+

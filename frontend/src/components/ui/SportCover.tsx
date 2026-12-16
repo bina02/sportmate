@@ -3,15 +3,21 @@ import { sportCover } from "../../sportCover";
 
 type Props = {
   sport: { code: string; name: string };
+  /** The host's own photo, shown in place of the sport's preset picture. */
+  photo?: string | null;
   /** thumb: a small square; card: a big card; hero: the top of the game page */
   variant: "thumb" | "card" | "hero";
   children?: ReactNode;
   className?: string;
 };
 
-/** A game's picture: the sport's photo, or a colored cover with its name for sports without one. */
-export function SportCover({ sport, variant, children, className }: Props) {
-  const c = sportCover(sport.code, sport.name);
+/**
+ * A game's picture: the host's photo when they uploaded one, else the sport's preset photo,
+ * else a colored cover with its name for sports without one.
+ */
+export function SportCover({ sport, photo, variant, children, className }: Props) {
+  const preset = sportCover(sport.code, sport.name);
+  const c = photo ? { ...preset, photo } : preset;
   const cls = `cover cover-${variant}${c.photo ? "" : " drawn"}${className ? ` ${className}` : ""}`;
   return (
     <div className={cls} style={{ backgroundImage: c.photo ? `url(${c.photo})` : c.gradient }} aria-hidden={!children}>

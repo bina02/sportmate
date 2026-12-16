@@ -120,6 +120,13 @@ export function photoErrorMessage(error: unknown): string {
   return "アップロードできませんでした。時間をおいて再度お試しください。";
 }
 
+/** Messages for changing a game's cover photo. */
+export function coverErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.status === 409) return "中止・終了した試合のカバーは変更できません。";
+  if (error instanceof ApiError && error.status === 403) return "カバーはホストだけが変更できます。";
+  return photoErrorMessage(error);
+}
+
 /** A file the browser can tell is unusable before sending it. */
 export class PhotoFileError extends Error {}
 

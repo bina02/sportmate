@@ -642,7 +642,7 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
 .row.tight { gap: 4px; }
 .avatar-editor { gap: 16px; }
 label.btn2 { cursor: pointer; }
-.btn2.disabled { opacity: 0.5; pointer-events: none; }
+.btn2.disabled, .btn.disabled { opacity: 0.5; pointer-events: none; }
 .icon-btn.small { width: 36px; height: 36px; color: var(--color-muted); }
 .field > .profile-bio { margin: 0; font-size: 15px; color: var(--color-text); }
 
@@ -677,6 +677,26 @@ label.btn2 { cursor: pointer; }
 }
 .cover-emoji { position: absolute; right: -10px; top: -8px; font-size: 120px; line-height: 1; transform: rotate(-12deg); }
 .cover-thumb .cover-emoji { font-size: 46px; right: -6px; top: -2px; }
+/* The host's button on their game's picture */
+.cover-edit {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: rgb(0 0 0 / 0.45);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+}
 .cover-name { position: absolute; left: 16px; top: 14px; font-size: 28px; font-weight: 900; color: #fff; letter-spacing: -0.02em; z-index: 1; }
 
 /* A game in a list */

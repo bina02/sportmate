@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile, status
+from fastapi import APIRouter, HTTPException, Query, Response, UploadFile, status
 
 from app.api.deps import (
     AccountServiceDep,
@@ -10,9 +10,9 @@ from app.api.deps import (
     RateLimiterDep,
     UserServiceDep,
 )
-from app.core.config import get_settings
+from app.api.v1.uploads import UPLOAD_GUARDS, UPLOAD_RESPONSES, read_upload
 from app.domain.account_keys import UnsupportedPhoneError
-from app.domain.images import MAX_UPLOAD_BYTES, InvalidImageError
+from app.domain.images import InvalidImageError
 from app.schemas.participation import Member
 from app.schemas.user import (
     AccountDeletion,
@@ -128,49 +128,12 @@ async def replace_my_sports(
 
 # --- Pictures ------------------------------------------------------------------
 
-# Room for the multipart boundary and headers around the file.
-_MULTIPART_OVERHEAD = 16 * 1024
-
-
-def _refuse_large_body(request: Request) -> None:
-    """Turn away an oversized upload from its Content-Length, before reading it."""
-    length = request.headers.get("content-length")
-    if length and length.isdigit() and int(length) > MAX_UPLOAD_BYTES + _MULTIPART_OVERHEAD:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Image must be 10 MB or less")
-
-
-async def _check_upload_rate(limiter: RateLimiterDep, user: CurrentUserDep) -> None:
-    verdict = await limiter.hit(
-        f"upload:{user.id}", limit=get_settings().upload_limit_per_hour, window=60 * 60
-    )
-    if not verdict.allowed:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "Too many uploads",
-            headers={"Retry-After": str(verdict.retry_after)},
-        )
-
-
-async def _read_upload(file: UploadFile) -> bytes:
-    data = await file.read(MAX_UPLOAD_BYTES + 1)
-    if len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Image must be 10 MB or less")
-    return data
-
-
-_upload_guards = [Depends(_refuse_large_body), Depends(_check_upload_rate)]
-_upload_responses: dict[int | str, dict[str, object]] = {
-    413: {"description": "Larger than 10 MB"},
-    422: {"description": "Not a JPEG, PNG or WebP image"},
-    429: {"description": "More than the hourly upload limit"},
-}
-
 
 @router.post(
     "/me/avatar",
     response_model=MyProfile,
-    dependencies=_upload_guards,
-    responses=_upload_responses,
+    dependencies=UPLOAD_GUARDS,
+    responses=UPLOAD_RESPONSES,
 )
 async def upload_avatar(
     file: UploadFile, user: CurrentUserDep, service: ProfilePhotoServiceDep
@@ -180,7 +143,7 @@ async def upload_avatar(
     The image is cropped to a 400px square and stored as WebP without its metadata.
     """
     try:
-        user = await service.set_avatar(user, await _read_upload(file))
+        user = await service.set_avatar(user, await read_upload(file))
     except InvalidImageError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     return MyProfile.from_user(user)
@@ -196,8 +159,8 @@ async def delete_avatar(user: CurrentUserDep, service: ProfilePhotoServiceDep) -
     "/me/photos",
     response_model=MyProfile,
     status_code=status.HTTP_201_CREATED,
-    dependencies=_upload_guards,
-    responses=_upload_responses | {409: {"description": "Already has the most photos"}},
+    dependencies=UPLOAD_GUARDS,
+    responses=UPLOAD_RESPONSES | {409: {"description": "Already has the most photos"}},
 )
 async def add_photo(
     file: UploadFile, user: CurrentUserDep, service: ProfilePhotoServiceDep
@@ -207,7 +170,7 @@ async def add_photo(
     Resized to fit 1600px and stored as WebP without its metadata (no GPS position).
     """
     try:
-        user = await service.add_photo(user, await _read_upload(file))
+        user = await service.add_photo(user, await read_upload(file))
     except InvalidImageError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
     except TooManyPhotosError:

@@ -60,9 +60,9 @@ export const apiPost = <T>(path: string, body?: unknown) => request<T>("POST", p
 export const apiPatch = <T>(path: string, body: unknown) => request<T>("PATCH", path, { body });
 export const apiPut = <T>(path: string, body: unknown) => request<T>("PUT", path, { body });
 /** POST one file as multipart/form-data, in the `file` field. */
-export const apiUpload = <T>(path: string, file: Blob, filename: string) => {
+export const apiUpload = <T>(path: string, file: Blob, filename: string, method: "POST" | "PUT" = "POST") => {
   const form = new FormData();
   form.append("file", file, filename);
-  return request<T>("POST", path, { form });
+  return request<T>(method, path, { form });
 };
 export const apiDelete = <T = void>(path: string, body?: unknown) => request<T>("DELETE", path, { body });
