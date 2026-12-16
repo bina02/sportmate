@@ -1,6 +1,7 @@
 """Pure ASGI middleware that turns requests away before the app reads them.
 
 `BodySizeLimitMiddleware`: request bodies over a size limit.
+`OriginVerifyMiddleware`: requests that did not come through our CloudFront.
 
 FastAPI reads and parses the whole body (a multipart upload is spooled to disk) before
 it resolves a route's dependencies, so a size check in a dependency runs too late: an
@@ -15,6 +16,7 @@ Multipart bodies (the picture uploads, docs/media.md) may be as large as an imag
 plus room for the multipart framing; every other body is far smaller (JSON).
 """
 
+import hmac
 import json
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -112,3 +114,49 @@ class BodySizeLimitMiddleware:
                 raise
         if exceeded and not started:
             await _refuse(send, limit)
+
+
+ORIGIN_VERIFY_HEADER = b"x-origin-verify"
+
+
+class OriginVerifyMiddleware:
+    """403 for a request without CloudFront's secret header (ORIGIN_VERIFY_SECRET).
+
+    The security group admits CloudFront's origin-facing addresses, which every
+    CloudFront distribution shares, so anyone could point a distribution of their own
+    at the server and skip ours (and its X-Forwarded-For, which the per-IP limits
+    trust). Only our distribution adds the header. `exempt` paths are left open: the
+    health check, which Docker and the deploy script call on 127.0.0.1.
+    """
+
+    def __init__(self, app: ASGIApp, secret: str, exempt: frozenset[str] = frozenset()) -> None:
+        self.app = app
+        self.secret = secret.encode()
+        self.exempt = exempt
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] not in ("http", "websocket") or scope["path"] in self.exempt:
+            await self.app(scope, receive, send)
+            return
+        given = next(
+            (value for name, value in scope["headers"] if name == ORIGIN_VERIFY_HEADER), b""
+        )
+        if hmac.compare_digest(given, self.secret):
+            await self.app(scope, receive, send)
+            return
+        if scope["type"] == "websocket":
+            # Closing before accepting makes the server answer the handshake with 403.
+            await send({"type": "websocket.close", "code": 1008})
+            return
+        body = json.dumps({"detail": "Forbidden"}).encode()
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 403,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(body)).encode()),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": body})

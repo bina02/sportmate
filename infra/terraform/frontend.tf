@@ -107,6 +107,15 @@ resource "aws_cloudfront_distribution" "web" {
     origin_id   = local.api_origin_id
     domain_name = aws_eip.app.public_dns
 
+    # Proves to the API that the request came through this distribution: the security
+    # group admits every CloudFront distribution, not only ours.
+    custom_header {
+      name  = "X-Origin-Verify"
+      value = random_password.origin_verify.result
+    }
+
+    # No domain or certificate on the server yet, so CloudFront reaches it over plain
+    # HTTP (docs/deployment.md#security).
     custom_origin_config {
       http_port              = 80
       https_port             = 443

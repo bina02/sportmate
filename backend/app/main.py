@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api.middleware import BodySizeLimitMiddleware
+from app.api.middleware import BodySizeLimitMiddleware, OriginVerifyMiddleware
 from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.redis import redis_client
@@ -35,6 +35,12 @@ def create_app() -> FastAPI:
     # Starlette runs the middleware added last first: CORS sees every answer, including
     # a 413 from the size limit, so the browser can read it.
     app.add_middleware(BodySizeLimitMiddleware)
+    if settings.origin_verify_secret:
+        app.add_middleware(
+            OriginVerifyMiddleware,
+            secret=settings.origin_verify_secret,
+            exempt=frozenset({f"{settings.api_v1_prefix}/health"}),
+        )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

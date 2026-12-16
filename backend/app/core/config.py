@@ -84,6 +84,11 @@ class Settings(BaseSettings):
     # that many places from the right; entries further left are what the client sent
     # and can be anything. 0: the address of the TCP connection, as on a developer machine.
     forwarded_proxy_hops: int = 0
+    # Shared secret CloudFront sends in X-Origin-Verify on every request to the API
+    # (infra/terraform/frontend.tf). Set: requests without it are refused with 403, so
+    # the server cannot be reached around CloudFront, even from another CloudFront
+    # distribution (the security group admits all of them). Empty: not checked.
+    origin_verify_secret: str = ""
 
     # Phone verification by SMS through Firebase Authentication
     # (docs/phone-verification.md). Unset: nobody is asked to verify, as on a developer
