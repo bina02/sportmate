@@ -2,10 +2,10 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Row, and_, exists, func, select
+from sqlalchemy import Row, and_, exists, func, select, union
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import joinedload, lazyload
+from sqlalchemy.orm import aliased, joinedload, lazyload
 
 from app.domain.enums import ConversationType, ParticipationStatus
 from app.models import (
@@ -244,7 +244,62 @@ class ConversationRepository:
         return result
 
     async def unread_total(self, user_id: int, game_chats_since: datetime) -> int:
-        return sum(row.unread_count for row in await self.list_for_user(user_id, game_chats_since))
+        """The sum of `unread_count` over `list_for_user`, in one aggregate query.
+
+        The conversations counted are the ones that list shows: DMs the user is in
+        (with another member who still has a row) and the chats of games they hold a
+        seat in that end after `game_chats_since` and that they have not left.
+        """
+        other_member = aliased(ConversationMember)
+        dm_ids = (
+            select(ConversationMember.conversation_id)
+            .join(
+                other_member,
+                and_(
+                    other_member.conversation_id == ConversationMember.conversation_id,
+                    other_member.user_id != user_id,
+                ),
+            )
+            .join(User, User.id == other_member.user_id)
+            .where(ConversationMember.user_id == user_id)
+        )
+        game_ids = (
+            select(Conversation.id)
+            .join(Game, Game.id == Conversation.game_id)
+            .join(
+                Participation,
+                and_(
+                    Participation.game_id == Game.id,
+                    Participation.user_id == user_id,
+                    Participation.status == ParticipationStatus.JOINED,
+                ),
+            )
+            .where(
+                Game.ends_at > game_chats_since,
+                ~exists().where(
+                    ConversationLeave.conversation_id == Conversation.id,
+                    ConversationLeave.user_id == user_id,
+                ),
+            )
+        )
+        visible = union(dm_ids, game_ids).subquery()
+        stmt = (
+            select(func.count())
+            .select_from(Message)
+            .join(visible, visible.c[0] == Message.conversation_id)
+            .outerjoin(
+                ConversationRead,
+                and_(
+                    ConversationRead.conversation_id == Message.conversation_id,
+                    ConversationRead.user_id == user_id,
+                ),
+            )
+            .where(
+                Message.sender_id != user_id,
+                Message.id > func.coalesce(ConversationRead.last_read_message_id, 0),
+            )
+        )
+        return await self._session.scalar(stmt) or 0
 
     async def _messages_by_id(self, ids: Collection[int]) -> dict[int, Message]:
         if not ids:

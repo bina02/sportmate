@@ -122,6 +122,47 @@ async def test_unread_counts_and_read_marker(client, signup):
     assert await unread(client, b) == 0
 
 
+async def list_unread(client, user: dict) -> int:
+    return sum(c["unread_count"] for c in await conversations(client, user))
+
+
+async def test_unread_total_matches_the_conversation_list(client, signup, host):
+    """The badge's single aggregate counts exactly what the list shows."""
+    a, b, dm = await friends(client, signup)
+    game = await create_game(client, host, capacity=3)
+    await joined_ok(client, game, a)
+    waiting = await signup()
+    await joined_ok(client, game, b)
+    await joined_ok(client, game, waiting)  # on the waitlist: not in the chat
+    cid = (await game_chat(client, host, game)).json()["id"]
+
+    async def check() -> None:
+        for user in (a, b, host, waiting):
+            assert await unread(client, user) == await list_unread(client, user)
+
+    await check()
+    await send(client, a, dm, "1")
+    await send(client, a, dm, "2")
+    await send(client, host, cid, "集合は18:45")
+    await send(client, b, cid, "了解")
+    await check()
+    # b's reply marked the game chat read; a has the host's and b's messages.
+    assert (await unread(client, b), await unread(client, a)) == (2, 2)
+
+    await client.post(f"{API}/conversations/{dm}/read", headers=bearer(b["access_token"]), json={})
+    await check()
+    await block(client, b, a)  # a block closes the DM for writing but keeps it listed
+    await send(client, host, cid, "雨天決行")
+    await check()
+
+    await move_start(game, hours_ahead=-3)
+    assert (await leave_chat(client, a, cid)).status_code == 204
+    await check()
+    await move_start(game, hours_ahead=-(7 * 24 + 3))  # out of the list
+    await check()
+    assert await unread(client, host) == 0
+
+
 async def test_messages_page_backwards(client, signup):
     a, b, dm = await friends(client, signup)
     ids = [(await send(client, a, dm, str(i))).json()["id"] for i in range(5)]
