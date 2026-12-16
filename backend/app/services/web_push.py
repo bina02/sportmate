@@ -172,8 +172,17 @@ class FanOutNotifier:
             await notifier.prepare(notifications)
 
     async def send(self, notification: Notification) -> None:
+        # Each channel gets its turn even when an earlier one fails: delivery is at most
+        # once, so a Redis hiccup must not also cost the device push. The first error is
+        # raised afterwards for the dispatcher to log.
+        error: Exception | None = None
         for notifier in self._notifiers:
-            await notifier.send(notification)
+            try:
+                await notifier.send(notification)
+            except Exception as exc:
+                error = error or exc
+        if error is not None:
+            raise error
 
     async def finish(self) -> None:
         for notifier in self._notifiers:

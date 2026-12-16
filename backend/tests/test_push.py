@@ -22,6 +22,7 @@ from app.repositories.push_subscription_repository import PushSubscriptionReposi
 from app.services.notifications import LogNotifier, NotificationDispatcher
 from app.services.web_push import (
     DEFAULT_TTL_SECONDS,
+    FanOutNotifier,
     SubscriptionGoneError,
     VapidPushSender,
     WebPushNotifier,
@@ -327,3 +328,25 @@ async def test_vapid_sender_reports_a_gone_subscription(push_service):
     sender = VapidPushSender(private, "mailto:ops@example.com")
     with pytest.raises(SubscriptionGoneError):
         await sender.send(subscription(endpoint), "{}", ttl=60, urgency="normal")
+
+
+class _Recorder:
+    def __init__(self, fail: bool = False) -> None:
+        self.fail, self.sent = fail, []
+
+    async def prepare(self, notifications) -> None: ...
+
+    async def send(self, notification) -> None:
+        self.sent.append(notification)
+        if self.fail:
+            raise RuntimeError("redis is down")
+
+    async def finish(self) -> None: ...
+
+
+async def test_fan_out_still_pushes_when_an_earlier_channel_fails():
+    live, push = _Recorder(fail=True), _Recorder()
+    note = object()
+    with pytest.raises(RuntimeError):
+        await FanOutNotifier(live, push).send(note)
+    assert push.sent == [note]
