@@ -73,11 +73,19 @@ class AccountKeyRepository:
     async def keep_line(self, user: User, line_subject: str) -> None:
         """Keep the LINE account's key and count the user as verified.
 
-        Written when LINE is linked or used to sign up, and again on deletion for
-        accounts linked before keys existed, so the key is there after the LINE link
-        itself is deleted.
+        Written when LINE is linked or used to sign up, and again on deletion (and on
+        unlinking) for accounts linked before keys existed, so the key is there after
+        the LINE link itself is deleted. An account keeps the first LINE key it got: a
+        different LINE account linked later is a way to log in but verifies nothing,
+        or one LINE account could verify an account without being held by it.
         """
-        key_hash = account_key(get_settings().account_key_secret, AccountKeyKind.LINE, line_subject)
+        key_hash = line_key(line_subject)
         await self.put(user.id, AccountKeyKind.LINE, key_hash)
-        if user.identity_verified_at is None:
+        if user.identity_verified_at is None and (
+            await self.get(user.id, AccountKeyKind.LINE) == key_hash
+        ):
             user.identity_verified_at = datetime.now(UTC)
+
+
+def line_key(line_subject: str) -> bytes:
+    return account_key(get_settings().account_key_secret, AccountKeyKind.LINE, line_subject)

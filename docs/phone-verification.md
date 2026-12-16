@@ -71,6 +71,14 @@ App                         Firebase Authentication           API
 - **No swapping numbers.** An account that verified one number cannot verify another
   (`409 Another phone number is already verified`). Otherwise: verify a fresh SIM, then
   delete, and the old record would no longer be linked.
+- **One active account per LINE account, too.** Linking LINE (or signing up with it)
+  is refused with `409 line_in_use` while another account that is not deleted holds its
+  key, checked under the same advisory lock. Unlinking LINE leaves the key with the
+  account, so the LINE account stays tied to it until it is deleted: otherwise one LINE
+  account could verify a series of fresh accounts (link, unlink, link to the next). The
+  account itself may link it again. Unlinking clears the account's verification unless
+  it has verified a phone. An account keeps its first LINE key; a different LINE account
+  linked later is a way to log in but does not verify it.
 
 ## How the record follows
 

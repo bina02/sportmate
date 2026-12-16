@@ -21,9 +21,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import InvalidTokenError, create_purpose_token, decode_purpose_token
-from app.domain.enums import AuthProvider
+from app.domain.enums import AccountKeyKind, AuthProvider
 from app.models import User, UserIdentity
-from app.repositories.account_key_repository import AccountKeyRepository
+from app.repositories.account_key_repository import AccountKeyRepository, line_key
 from app.repositories.identity_repository import IdentityRepository
 from app.repositories.user_repository import UserRepository
 from app.services.auth_service import MIN_AGE, AgeRequirementError, age_on, normalize_email
@@ -51,6 +51,14 @@ class EmailBelongsToAnotherAccountError(Exception):
 
 class IdentityTakenError(Exception):
     """The external account is already linked to a different user."""
+
+
+class LineInUseError(Exception):
+    """The LINE account verified another account that still exists.
+
+    It stays tied to that account after being unlinked, so one LINE account cannot
+    verify a series of accounts (like a phone number, docs/phone-verification.md).
+    """
 
 
 class ProviderAlreadyLinkedError(Exception):
@@ -201,6 +209,10 @@ class OAuthService:
             sports=[],
             photos=[],
         )
+        provider = AuthProvider(claims["provider"])
+        if provider == AuthProvider.LINE:
+            # Held until the commit, so two sign-ups cannot both pass the check.
+            await self._claim_line(claims["sub"], None)
         self._users.add(user)
         self._identities.add(
             UserIdentity(
@@ -214,13 +226,13 @@ class OAuthService:
             # Both unique constraints decide races: the same external account finishing
             # sign-up twice, or an email registered meanwhile.
             await self._session.flush()
-            if claims["provider"] == AuthProvider.LINE.value:
+            if provider == AuthProvider.LINE:
                 # A LINE account that belonged to a deleted account brings its record.
                 await self._keys.keep_line(user, claims["sub"])
             await self._session.commit()
         except IntegrityError as exc:
             await self._session.rollback()
-            if await self._identities.find(AuthProvider(claims["provider"]), claims["sub"]):
+            if await self._identities.find(provider, claims["sub"]):
                 raise IdentityTakenError from exc
             raise EmailBelongsToAnotherAccountError from exc
         return user
@@ -236,6 +248,8 @@ class OAuthService:
             raise IdentityTakenError
         if any(i.provider == account.provider for i in await self.list_identities(user)):
             raise ProviderAlreadyLinkedError
+        if account.provider == AuthProvider.LINE:
+            await self._claim_line(account.subject, user.id)
         self._identities.add(
             UserIdentity(
                 user_id=user.id,
@@ -264,5 +278,23 @@ class OAuthService:
             return
         if user.password_hash is None and len(identities) == 1:
             raise LastLoginMethodError
+        if provider == AuthProvider.LINE:
+            # The key stays with the account (written now if it was linked before keys
+            # existed), so this LINE account cannot verify another one while this one
+            # exists. Without LINE the account is verified only by a phone, if any.
+            await self._keys.keep_line(user, target.subject)
+            if await self._keys.get(user.id, AccountKeyKind.PHONE) is None:
+                user.identity_verified_at = None
         await self._identities.delete(target)
         await self._session.commit()
+
+    async def _claim_line(self, subject: str, user_id: int | None) -> None:
+        """Refuse a LINE account whose key another account that is not deleted holds.
+
+        Under the same advisory lock as phone numbers, held until the commit.
+        """
+        key_hash = line_key(subject)
+        await self._keys.lock(AccountKeyKind.LINE, key_hash)
+        holder = await self._keys.active_holder(AccountKeyKind.LINE, key_hash)
+        if holder is not None and holder != user_id:
+            raise LineInUseError
