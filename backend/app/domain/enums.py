@@ -29,6 +29,8 @@ class CancelReason(StrEnum):
     NOT_ENOUGH_PLAYERS = "NOT_ENOUGH_PLAYERS"
     # The host deleted their account before the game took place.
     HOST_WITHDREW = "HOST_WITHDREW"
+    # The host called the game off (rain, no court, ...). `games.cancel_note` may say why.
+    HOST_CANCELLED = "HOST_CANCELLED"
 
 
 class JoinPolicy(StrEnum):
@@ -102,7 +104,8 @@ class NotificationKind(StrEnum):
     SEAT_OFFER_EXPIRED = "SEAT_OFFER_EXPIRED"
     # To the host of an approval game: a seat is free and people are waiting.
     WAITLIST_SEAT_FREE = "WAITLIST_SEAT_FREE"
-    # The game was called off; `data.reason` is a CancelReason.
+    # The game was called off; `data.reason` is a CancelReason, and `data.note` the
+    # host's own words when they called it off themselves.
     GAME_CANCELLED = "GAME_CANCELLED"
     # To the host of an approval game: someone asks to join.
     JOIN_REQUESTED = "JOIN_REQUESTED"

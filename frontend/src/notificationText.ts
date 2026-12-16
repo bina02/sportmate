@@ -13,7 +13,9 @@ export function describeNotification(n: AppNotification): { text: string; to: st
       return { text: `${game}の定員が埋まり、開催が決まりました。`, to: gamePage };
     case "GAME_CANCELLED":
       return {
-        text: `${game}は中止になりました。${CANCEL_REASON_MESSAGES[n.data.reason as CancelReason] ?? ""}`,
+        text: `${game}は中止になりました。${CANCEL_REASON_MESSAGES[n.data.reason as CancelReason] ?? ""}${
+          typeof n.data.note === "string" && n.data.note ? `「${n.data.note}」` : ""
+        }`,
         to: gamePage,
       };
     case "SEAT_CONFIRMED":

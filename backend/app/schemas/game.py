@@ -115,6 +115,7 @@ class GameSummary(BaseModel):
     remaining: int
     status: GameStatus
     cancel_reason: CancelReason | None
+    cancel_note: str | None = Field(description="The host's words when they called it off")
     join_policy: JoinPolicy
     skill_level: SkillLevel
 
@@ -190,6 +191,13 @@ def _summary_fields(game: Game) -> dict[str, object]:
         "remaining": game.remaining,
         "status": game.status,
         "cancel_reason": game.cancel_reason,
+        "cancel_note": game.cancel_note,
         "join_policy": game.join_policy,
         "skill_level": game.skill_level,
     }
+
+
+class GameCancel(BaseModel):
+    note: str | None = Field(
+        None, max_length=200, description="Shown to the players, e.g. 雨のため中止します"
+    )

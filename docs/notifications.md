@@ -66,7 +66,7 @@ still run every `WORKER_INTERVAL_SECONDS`; only delivery runs on the short inter
 | `REQUEST_APPROVED` | Applicant | The host approves | Per participation and application |
 | `REQUEST_REJECTED` | Applicant | The host declines, or the game fills before an answer (`data.reason = GAME_FULL`) | Per participation and application |
 | `GAME_CONFIRMED` | Every seated player | The game fills | `game-confirmed:{game}:{user}` |
-| `GAME_CANCELLED` | Everyone seated, waiting or pending | The minimum-players check cancels the game | `game-cancelled:{game}:{user}` |
+| `GAME_CANCELLED` | Everyone seated, waiting or pending | The minimum-players check cancels the game, the host calls it off (`data.note`), or the host deletes their account. `data.reason` is the `CancelReason` | `game-cancelled:{game}:{user}` |
 | `SEAT_CONFIRMED` | Player seated from the waitlist | A seat frees up early enough | `seat-confirmed:{participation}:{waitlist number}` |
 | `SEAT_OFFERED` | Player a seat is held for | A seat frees up close to the start | `seat-offered:{participation}:{deadline}` |
 | `SEAT_OFFER_EXPIRED` | Player whose offer ran out | The deadline passes | `seat-offer-expired:{offer}` |

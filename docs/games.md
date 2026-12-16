@@ -7,6 +7,7 @@
 | POST | `/api/v1/games` | Bearer | Post a game. Returns `201` with the game and a `Location` header |
 | GET | `/api/v1/games` | – | Upcoming games, soonest first |
 | GET | `/api/v1/games/{id}` | – | One game, including the host, the venue or pinned spot, and remaining seats |
+| POST | `/api/v1/games/{id}/cancel` | Bearer (host) | Call the game off, with an optional `{ "note": "..." }` (≤ 200 characters). `204`. See [Calling a game off](#calling-a-game-off) |
 
 `GET /games` filters, all optional and combinable:
 
@@ -132,3 +133,24 @@ end time at or before the start time is read as running past midnight.
   `court_count` (or within 100 m of a pin), show them and offer to join instead.
 - Pick a pinned spot on a map instead of typing coordinates.
 - Hide games hosted by users the viewer has blocked.
+
+
+## Calling a game off
+
+The host can cancel their own game at any time before it starts (rain, no court).
+A host who still wants the game to happen but cannot come hands it over instead
+([host-transfer.md](host-transfer.md)).
+
+| Rule | Detail |
+| --- | --- |
+| Who | The host only (403). After a hand-over, the new host |
+| When | `OPEN` or `CONFIRMED` and not started yet; otherwise 409 |
+| Result | `status = CANCELLED`, `cancel_reason = HOST_CANCELLED`, `cancel_note` = the host's note (trimmed; empty means none) |
+| Players | `GAME_CANCELLED` to everyone seated, waiting or pending, with `data.reason` and `data.note`. Nobody but the host is ever charged for it, and participation rows stay for the history |
+| Late | Within 3 hours of the start the host's own seat is recorded as `LATE_CANCEL`, the same rule as a player giving up a seat ([attendance.md](attendance.md)). Earlier, nothing is recorded |
+| Hand-over | An open request to hand the game over is closed (`CANCELLED`) |
+
+Calling off takes the seat lock, then the host's participation row, then the game row:
+the same order as leaving and accepting a hand-over. `host_id` is read under the game
+lock, so a hand-over accepted a moment earlier makes the old host's request a 403,
+and one accepted afterwards finds the game cancelled (409).

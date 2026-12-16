@@ -12,3 +12,5 @@ export const searchGames = ({ has_seats, friends, ...query }: GameQuery) =>
   });
 export const getGame = (id: number) => apiGet<GameDetail>(`/games/${id}`);
 export const createGame = (body: GameCreate) => apiPost<GameDetail>("/games", body);
+/** Host only. Calls the game off; `note` is shown to everyone in it. */
+export const cancelGame = (id: number, note: string) => apiPost<void>(`/games/${id}/cancel`, { note: note.trim() || null });

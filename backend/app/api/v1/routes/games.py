@@ -3,13 +3,20 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 
-from app.api.deps import GameServiceDep, OptionalUserDep, VerifiedUserDep
-from app.schemas.game import GameCreate, GameDetail, GameSummary
+from app.api.deps import (
+    CurrentUserDep,
+    GameServiceDep,
+    OptionalUserDep,
+    ParticipationServiceDep,
+    VerifiedUserDep,
+)
+from app.schemas.game import GameCancel, GameCreate, GameDetail, GameSummary
 from app.services.game_service import (
     GameNotFoundError,
     InvalidGameError,
     ScheduleConflictError,
 )
+from app.services.participation_service import GameClosedError, NotHostError
 
 router = APIRouter(prefix="/games", tags=["games"])
 
@@ -82,3 +89,25 @@ async def get_game(game_id: int, service: GameServiceDep, viewer: OptionalUserDe
     return GameDetail.from_game(
         game, blocked_user_joined=await service.blocked_user_joined(game_id, viewer)
     )
+
+
+@router.post("/{game_id}/cancel", status_code=status.HTTP_204_NO_CONTENT)
+async def cancel_game(
+    game_id: int,
+    host: CurrentUserDep,
+    service: ParticipationServiceDep,
+    body: GameCancel | None = None,
+) -> Response:
+    """Host only. Call the game off before it starts; everyone in it is told.
+
+    Within three hours of the start it is recorded on the host as a late cancellation.
+    """
+    try:
+        await service.call_off(game_id, host, body.note if body else None)
+    except GameNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Game not found") from None
+    except NotHostError:
+        raise HTTPException(403, "Only the host can cancel this game") from None
+    except GameClosedError:
+        raise HTTPException(409, "This game can no longer be cancelled") from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

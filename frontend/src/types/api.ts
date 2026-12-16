@@ -94,7 +94,7 @@ export type GameStatus = "OPEN" | "CONFIRMED" | "CANCELLED" | "FINISHED";
 export type JoinPolicy = "FREE" | "APPROVAL";
 export type BookingStatus = "BOOKED" | "NOT_NEEDED";
 
-export type CancelReason = "NOT_ENOUGH_PLAYERS" | "HOST_WITHDREW";
+export type CancelReason = "NOT_ENOUGH_PLAYERS" | "HOST_WITHDREW" | "HOST_CANCELLED";
 
 export type GameSummary = {
   id: number;
@@ -109,6 +109,8 @@ export type GameSummary = {
   remaining: number;
   status: GameStatus;
   cancel_reason: CancelReason | null;
+  /** The host's own words when they called the game off. */
+  cancel_note: string | null;
   join_policy: JoinPolicy;
   skill_level: SkillLevel;
 };
