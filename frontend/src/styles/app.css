@@ -807,6 +807,8 @@ label.btn2 { cursor: pointer; }
 .published-head .muted { margin-top: 2px; line-height: 1.5; }
 .btn2.line-share { background: #06c755; border-color: #06c755; color: #fff; font-weight: 700; }
 .btn2.line-share:hover { background: #05b34c; }
+.btn2.x-share { background: #000; border-color: var(--color-input); color: #fff; font-weight: 700; }
+.btn2.x-share:hover { background: #16181c; }
 
 /* ---------- Chat ---------- */
 .big-title { font-size: 26px; font-weight: 900; }
