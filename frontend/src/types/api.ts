@@ -120,6 +120,8 @@ export type GameSummary = {
   booking_status: BookingStatus;
   /** The host's own photo. null: the sport's preset picture (sportCover.ts). */
   cover_url: string | null;
+  /** Metres from the position given to the search. null without one, or when the place has no coordinates. */
+  distance_m?: number | null;
 };
 
 export type GameDetail = GameSummary & {
@@ -204,9 +206,12 @@ export type Conversation = {
   title: string;
   other: (Member & { age_group: AgeGroup }) | null;
   game_id: number | null;
+  game_status: GameStatus | null;
   last_message: { id: number; sender_id: number; body: string; created_at: string } | null;
   unread_count: number;
   can_send: boolean;
+  /** Game chat only: the game has ended or was cancelled, so you may leave */
+  can_leave: boolean;
 };
 
 export type NotificationKind =

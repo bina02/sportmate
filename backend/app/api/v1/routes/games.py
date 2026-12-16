@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response, UploadFile, status
 
@@ -15,6 +15,7 @@ from app.api.deps import (
 from app.api.v1.uploads import UPLOAD_GUARDS, UPLOAD_RESPONSES, read_upload
 from app.domain.images import InvalidImageError
 from app.models import User
+from app.repositories.game_repository import GeoPoint
 from app.schemas.game import GameBooked, GameCancel, GameCreate, GameDetail, GameSummary
 from app.services.game_service import (
     GameNotFoundError,
@@ -39,10 +40,25 @@ async def search_games(
     friends: Annotated[
         bool, Query(description="Only games a friend hosts or has joined (signed-in)")
     ] = False,
+    within_hours: Annotated[
+        int | None, Query(ge=1, le=72, description="Only games starting in the next N hours")
+    ] = None,
+    sort: Annotated[
+        Literal["soon", "near"], Query(description="soon: soonest first. near: nearest first")
+    ] = "soon",
+    lat: Annotated[float | None, Query(ge=-90, le=90, description="The viewer's position")] = None,
+    lng: Annotated[float | None, Query(ge=-180, le=180)] = None,
+    radius_km: Annotated[
+        float | None, Query(gt=0, le=100, description="Only games within this distance")
+    ] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[GameSummary]:
-    """Upcoming games (open or confirmed), soonest first.
+    """Upcoming games (open or confirmed), soonest first, or nearest first with `sort=near`.
+
+    With `lat` and `lng` every game carries `distance_m`, measured to its pinned spot or
+    its venue. `sort=near` and `radius_km` need them. The position is used for this
+    request only and is not stored.
 
     Signed-in viewers do not get games hosted by users they have blocked.
     """
@@ -50,7 +66,12 @@ async def search_games(
         raise HTTPException(401, "Sign in to see your friends' games")
     if date_from and date_to and date_to < date_from:
         raise HTTPException(422, "date_to must not be before date_from")
-    games = await service.search(
+    if (lat is None) != (lng is None):
+        raise HTTPException(422, "lat and lng go together")
+    near = GeoPoint(lat=lat, lng=lng) if lat is not None and lng is not None else None
+    if near is None and (sort == "near" or radius_km is not None):
+        raise HTTPException(422, "sort=near and radius_km need lat and lng")
+    rows = await service.search(
         sport=sport,
         area=area,
         date_from=date_from,
@@ -58,10 +79,14 @@ async def search_games(
         only_with_seats=has_seats,
         viewer=viewer,
         only_with_friends=friends,
+        within_hours=within_hours,
+        near=near,
+        radius_km=radius_km,
+        nearest_first=sort == "near",
         limit=limit,
         offset=offset,
     )
-    return [GameSummary.from_game(g) for g in games]
+    return [GameSummary.from_game(g, distance_m=d) for g, d in rows]
 
 
 @router.post("", response_model=GameDetail, status_code=status.HTTP_201_CREATED)

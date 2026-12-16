@@ -135,10 +135,18 @@ class GameSummary(BaseModel):
     cover_url: str | None = Field(
         description="The host's photo. None: show the sport's preset picture"
     )
+    distance_m: int | None = Field(
+        None,
+        description="Metres from the lat/lng given to the search. None without them, "
+        "or when the place has no coordinates",
+    )
 
     @classmethod
-    def from_game(cls, game: Game) -> Self:
-        return cls(**_summary_fields(game))
+    def from_game(cls, game: Game, *, distance_m: float | None = None) -> Self:
+        return cls(
+            **_summary_fields(game),
+            distance_m=None if distance_m is None else round(distance_m),
+        )
 
 
 class GameDetail(GameSummary):

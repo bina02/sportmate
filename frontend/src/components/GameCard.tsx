@@ -5,6 +5,13 @@ import { formatGameTime } from "../time";
 import type { GameSummary } from "../types/api";
 import { SportCover } from "./ui/SportCover";
 
+/** "850m", "2.3km", "14km". */
+export function formatDistance(metres: number) {
+  if (metres < 1000) return `${Math.max(10, Math.round(metres / 10) * 10)}m`;
+  if (metres < 10_000) return `${(metres / 1000).toFixed(1)}km`;
+  return `${Math.round(metres / 1000)}km`;
+}
+
 /** "10人中7人参加" and what is left, as shown on lists and the detail page. */
 export function seatSummary(game: Pick<GameSummary, "capacity" | "current_count" | "remaining" | "status">) {
   const count = `${game.capacity}人中${game.current_count}人参加`;
@@ -70,6 +77,7 @@ export function GameCard({ game, tags, children }: { game: GameSummary; tags?: R
         <span className="when">{formatGameTime(game.starts_at, game.ends_at)}</span>
         <div className="title">{game.title}</div>
         <div className="meta-line">
+          {game.distance_m != null && <span className="nowrap distance">{formatDistance(game.distance_m)}</span>}
           <span className="ellipsis">{game.place_name}</span>
           <span className="nowrap">{GAME_LEVEL_LABELS[game.skill_level]}</span>
           <span className="nowrap">

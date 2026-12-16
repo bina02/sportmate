@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { LeaveChatSheet } from "../components/chat/LeaveChat";
 import { Loading, Screen } from "../components/layout/Screen";
 import { Avatar } from "../components/ui/Avatar";
 import { Icon } from "../components/ui/Icon";
@@ -20,6 +21,7 @@ const EMPTY = {
 export function MessagesPage() {
   const conversations = useConversations();
   const [kind, setKind] = useState<Conversation["type"]>("GAME");
+  const [leaving, setLeaving] = useState<Conversation>();
   const all = conversations.data ?? [];
   const shown = all.filter((c) => c.type === kind);
   const unread = (k: Conversation["type"]) => all.filter((c) => c.type === k && c.unread_count > 0).length;
@@ -49,7 +51,7 @@ export function MessagesPage() {
 
       <ul className="chat-list">
         {shown.map((c) => (
-          <li key={c.id}>
+          <li key={c.id} className="chat-item">
             <Link to={c.type === "GAME" ? `/games/${c.game_id}/chat` : `/messages/${c.id}`} className="chat-row">
               {c.other ? (
                 <Avatar person={c.other} />
@@ -61,7 +63,9 @@ export function MessagesPage() {
               <div className="grow">
                 <div className="row">
                   <span className="strong ellipsis">{c.title}</span>
-                  {!c.can_send && <span className="tag gray">終了</span>}
+                  {(!c.can_send || c.can_leave) && (
+                    <span className="tag gray">{c.game_status === "CANCELLED" ? "中止" : "終了"}</span>
+                  )}
                 </div>
                 <p className={c.unread_count > 0 ? "chat-last unread ellipsis" : "chat-last ellipsis"}>
                   {c.last_message ? c.last_message.body : "まだメッセージはありません"}
@@ -72,9 +76,15 @@ export function MessagesPage() {
                 {c.unread_count > 0 && <span className="unread-badge">{c.unread_count > 99 ? "99+" : c.unread_count}</span>}
               </div>
             </Link>
+            {c.can_leave && (
+              <button className="icon-btn small chat-leave" aria-label={`「${c.title}」のチャットから退出する`} onClick={() => setLeaving(c)}>
+                <Icon name="exit" size={18} />
+              </button>
+            )}
           </li>
         ))}
       </ul>
+      {leaving && <LeaveChatSheet conversation={leaving} onClose={() => setLeaving(undefined)} />}
     </Screen>
   );
 }
