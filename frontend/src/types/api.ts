@@ -16,6 +16,8 @@ export type Venue = {
 };
 
 export type SkillLevel = "BEGINNER" | "INTERMEDIATE" | "ADVANCED";
+/** The level a game is aimed at. ANY (レベル不問) is for games only, never a player's own level. */
+export type GameLevel = "ANY" | SkillLevel;
 /** From the birth date by Japanese school year; the server recomputes it every April. */
 export type AgeGroup = "JUNIOR_HIGH" | "HIGH_SCHOOL" | "ADULT";
 
@@ -110,7 +112,7 @@ export type GameSummary = {
   status: GameStatus;
   cancel_reason: CancelReason | null;
   join_policy: JoinPolicy;
-  skill_level: SkillLevel;
+  skill_level: GameLevel;
 };
 
 export type GameDetail = GameSummary & {
@@ -145,7 +147,7 @@ export type GameCreate = {
   capacity: number;
   min_players?: number;
   join_policy: JoinPolicy;
-  skill_level: SkillLevel;
+  skill_level: GameLevel;
   booking_status: BookingStatus;
   court_no?: string;
   fee_note?: string;

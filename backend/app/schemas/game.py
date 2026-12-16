@@ -5,7 +5,7 @@ from typing import Annotated, Self
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, model_validator
 
 from app.domain.areas import OKINAWA_LAT_RANGE, OKINAWA_LNG_RANGE
-from app.domain.enums import BookingStatus, CancelReason, GameStatus, JoinPolicy, SkillLevel
+from app.domain.enums import BookingStatus, CancelReason, GameLevel, GameStatus, JoinPolicy
 from app.domain.sports import OTHER_SPORT
 from app.models import Game
 from app.schemas.user import HomeArea
@@ -48,7 +48,7 @@ class GameCreate(BaseModel):
         None, description="Below this the game is cancelled 24h before. Default: the sport's"
     )
     join_policy: JoinPolicy = JoinPolicy.FREE
-    skill_level: SkillLevel
+    skill_level: GameLevel = Field(description="ANY: open to every level")
     booking_status: BookingStatus
     court_no: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)] | None = None
     fee_note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None = None
@@ -116,7 +116,7 @@ class GameSummary(BaseModel):
     status: GameStatus
     cancel_reason: CancelReason | None
     join_policy: JoinPolicy
-    skill_level: SkillLevel
+    skill_level: GameLevel
 
     @classmethod
     def from_game(cls, game: Game) -> Self:

@@ -79,6 +79,16 @@ async def test_replace_sports(client, signup, sports):
     assert response.json()["sports"] == []
 
 
+async def test_own_level_cannot_be_any(client, signup, sports):
+    """ANY (レベル不問) describes a game, not a player."""
+    response = await client.put(
+        "/api/v1/users/me/sports",
+        headers=bearer((await signup())["access_token"]),
+        json={"sports": [{"sport": "futsal", "skill_level": "ANY"}]},
+    )
+    assert response.status_code == 422
+
+
 async def test_replace_sports_rejects_unknown_or_repeated_codes(client, signup, sports):
     headers = bearer((await signup())["access_token"])
     unknown = await client.put(

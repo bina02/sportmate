@@ -29,10 +29,16 @@ export function HomePage() {
   // Your sports first; if none of them has a game, the soonest open games.
   const picked = open.filter((g) => mine.has(g.sport.code));
   const featured = (picked.length > 0 ? picked : open).slice(0, 5);
-  const featuredIds = new Set(featured.map((g) => g.id));
+  // Every game in the next 7 days, featured ones too, so the list never looks emptier than it is.
   const week = Date.now() + 7 * 24 * 3_600_000;
-  const list = all.filter((g) => !featuredIds.has(g.id) && new Date(g.starts_at).getTime() < week && (!sport || g.sport.code === sport));
-  const chips = sports.filter((s) => mine.has(s.code));
+  const thisWeek = all.filter((g) => new Date(g.starts_at).getTime() < week);
+  const list = thisWeek.filter((g) => !sport || g.sport.code === sport);
+  // A chip for each sport with a game this week, yours first, plus the rest of yours.
+  const weekSports = new Set(thisWeek.map((g) => g.sport.code));
+  const chips = [
+    ...sports.filter((s) => mine.has(s.code)),
+    ...sports.filter((s) => !mine.has(s.code) && weekSports.has(s.code)),
+  ];
 
   return (
     <div className="screen">

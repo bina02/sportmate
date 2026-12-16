@@ -22,7 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.core.config import get_settings
-from app.domain.enums import BookingStatus, SkillLevel
+from app.domain.enums import BookingStatus, GameLevel
 from app.models import Game, Sport, User
 from app.repositories.capacity_guard import build_capacity_guard
 from scripts.seed import upsert_sports
@@ -53,7 +53,7 @@ async def new_game(sessions: async_sessionmaker) -> int:
             ends_at=starts_at + timedelta(hours=2),
             capacity=CAPACITY,
             current_count=1,
-            skill_level=SkillLevel.BEGINNER,
+            skill_level=GameLevel.BEGINNER,
             booking_status=BookingStatus.BOOKED,
         )
         session.add(game)

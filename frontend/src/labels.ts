@@ -1,4 +1,4 @@
-import type { Attendance, BookingStatus, CancelReason, GameStatus, JoinPolicy, ParticipationStatus, SkillLevel, AgeGroup } from "./types/api";
+import type { Attendance, BookingStatus, CancelReason, GameStatus, GameLevel, JoinPolicy, ParticipationStatus, SkillLevel, AgeGroup } from "./types/api";
 
 export const AGE_GROUP_LABELS: Record<AgeGroup, string> = {
   JUNIOR_HIGH: "中学生",
@@ -10,6 +10,12 @@ export const SKILL_LEVEL_LABELS: Record<SkillLevel, string> = {
   BEGINNER: "初心者",
   INTERMEDIATE: "中級",
   ADVANCED: "上級",
+};
+
+/** Levels a host can pick for a game, in the order the form shows them. */
+export const GAME_LEVEL_LABELS: Record<GameLevel, string> = {
+  ANY: "レベル不問",
+  ...SKILL_LEVEL_LABELS,
 };
 
 export const GAME_STATUS_LABELS: Record<GameStatus, string> = {

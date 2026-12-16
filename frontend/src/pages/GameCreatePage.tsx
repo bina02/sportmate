@@ -7,10 +7,10 @@ import { SportPicker } from "../components/game/SportPicker";
 import { PlacePicker } from "../components/place/PlacePicker";
 import { useGameForm } from "../hooks/useGameForm";
 import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
-import { BOOKING_STATUS_LABELS, SKILL_LEVEL_LABELS } from "../labels";
+import { BOOKING_STATUS_LABELS, GAME_LEVEL_LABELS } from "../labels";
 import { usePhoneGate } from "../phone/PhoneVerification";
 import { gameTimeProblem, todayInOkinawa } from "../time";
-import type { BookingStatus, SkillLevel } from "../types/api";
+import type { BookingStatus, GameLevel } from "../types/api";
 
 function options<T extends string>(labels: Record<T, string>) {
   return Object.entries<string>(labels).map(([value, label]) => (
@@ -271,7 +271,7 @@ export function GameCreatePage() {
         <fieldset className="field">
           <legend>レベル</legend>
           <div className="segmented" role="radiogroup" aria-label="レベル">
-            {(Object.keys(SKILL_LEVEL_LABELS) as SkillLevel[]).map((lv) => (
+            {(Object.keys(GAME_LEVEL_LABELS) as GameLevel[]).map((lv) => (
               <button
                 type="button"
                 key={lv}
@@ -279,7 +279,7 @@ export function GameCreatePage() {
                 aria-checked={draft.skillLevel === lv}
                 onClick={() => update({ skillLevel: lv })}
               >
-                {SKILL_LEVEL_LABELS[lv]}
+                {GAME_LEVEL_LABELS[lv]}
               </button>
             ))}
           </div>

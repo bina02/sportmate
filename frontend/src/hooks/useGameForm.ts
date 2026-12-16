@@ -5,7 +5,7 @@ import { createGame } from "../api/games";
 import { searchVenues } from "../api/venues";
 import type { PlacePick } from "../components/place/PlacePicker";
 import { toGameTimes } from "../time";
-import type { BookingStatus, GameCreate, JoinPolicy, SkillLevel, Sport } from "../types/api";
+import type { BookingStatus, GameCreate, GameLevel, JoinPolicy, Sport } from "../types/api";
 import { gameKey } from "./useGameDetail";
 import { OTHER_SPORT } from "./useReferenceData";
 import { myGamesKey } from "./useMyGames";
@@ -26,7 +26,7 @@ export type GameDraft = {
   capacity: string;
   minPlayers: string;
   joinPolicy: JoinPolicy;
-  skillLevel: SkillLevel;
+  skillLevel: GameLevel;
   bookingStatus: BookingStatus;
   courtNo: string;
   feeNote: string;
@@ -46,7 +46,7 @@ const EMPTY: GameDraft = {
   capacity: "",
   minPlayers: "",
   joinPolicy: "FREE",
-  skillLevel: "BEGINNER",
+  skillLevel: "ANY",
   bookingStatus: "BOOKED",
   courtNo: "",
   feeNote: "",
