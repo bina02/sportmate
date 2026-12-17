@@ -4,12 +4,18 @@ A player who skipped three games could delete the account and sign up again with
 clean record. To stop that, an account must be tied to a phone number before its first
 game, and the record follows the number, not the account.
 
-| Signed up with | Before joining or hosting |
-| --- | --- |
-| LINE | Nothing. LINE only registers people with a phone number, so the LINE account stands in |
-| Google, or an older email + password account | One SMS code, once |
+Every account verifies a phone by SMS once before joining or hosting, however it
+signed up (LINE, Google, or an older email + password account).
 
-The app asks right after a Google or email sign-in (a sheet over the first screen after
+LINE used to stand in for a phone (LINE only registers people with one). It cannot:
+the LINE id says nothing about *which* phone, so one person could make a Google account
+with their phone and a LINE account with the same phone, and move to the clean one when
+the first collected no-shows. Migration 0023 clears the verification of LINE accounts
+that never verified a phone; they are asked on their next sign-in. The LINE id is still
+kept as a key, so deleting a LINE account and signing up again with it brings the
+record back even before the phone is verified.
+
+The app asks right after sign-in (a sheet over the first screen after
 sign-in), and once more on the first join or host if the user closed it. The code is
 accepted for 3 minutes in the app, with a countdown; a new one can be asked for after 30
 seconds, or once it has run out. Firebase's error code is shown with the message (for
@@ -20,6 +26,27 @@ actions a no-show can follow from: applying (`POST /games/{id}/participations`),
 hosting (`POST /games`) and saying yes to a friend's application (`.../me/confirm`).
 Before that, they answer `403 Phone verification required`; the app opens the
 verification sheet first, so users normally never see the error.
+
+## A second account with the same phone
+
+When a new account verifies a phone that an existing account already has, it gets
+`409` with `detail.code = PHONE_ON_ANOTHER_ACCOUNT` and the existing account's nickname
+and picture, if all of these hold:
+
+- the new account logs in only with LINE or Google (no password),
+- it has nothing of its own yet: no games played or hosted, no friends, no messages,
+- the existing account has no login of the same kind (one LINE and one Google each).
+
+The app then offers 「このアカウントでログインする」. `POST /users/me/phone/merge` with
+the same Firebase token moves the LINE/Google login to the existing account, retires
+the empty new one (as 退会, nothing to leave), and returns a session for the existing
+account. One person, one account, one record.
+
+The SMS code is the proof: it is the same proof the existing account gave. Because a
+phone number can change hands, the existing account is told
+(`LOGIN_METHOD_ADDED`, 「…ログインが追加されました。心当たりがない場合は…」) and can
+unlink it in settings. Otherwise (an account in use, or a second LINE) the answer stays
+`409 Phone number in use`.
 
 ## Flow
 

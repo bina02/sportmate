@@ -176,9 +176,21 @@ function Bubble({ message, mine, showName, showAvatar }: { message: Message; min
   const [unfolded, setUnfolded] = useState(false);
   return (
     <li className={mine ? "mine" : undefined}>
-      {!mine && showName && <span className="sender indent">{message.sender.nickname}</span>}
+      {!mine && showName && (
+        <Link to={`/users/${message.sender.id}`} className="sender indent plain-link">
+          {message.sender.nickname}
+        </Link>
+      )}
       <div className="bubble-row">
-        {!mine && (showAvatar ? <Avatar person={message.sender} size="sm" /> : <span className="avatar-gap" />)}
+        {!mine &&
+          (showAvatar ? (
+            // Tapping someone's picture opens their profile.
+            <Link to={`/users/${message.sender.id}`} className="plain-link" aria-label={`${message.sender.nickname}さんのプロフィール`}>
+              <Avatar person={message.sender} size="sm" />
+            </Link>
+          ) : (
+            <span className="avatar-gap" />
+          ))}
         {message.sender_blocked && !unfolded ? (
           <button className="bubble folded" onClick={() => setUnfolded(true)}>
             ブロックしたユーザーのメッセージ(タップで表示)

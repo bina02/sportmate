@@ -1,4 +1,4 @@
-import type { Member, MyProfile, ProfileUpdate, PublicProfile, UserSport } from "../types/api";
+import type { Member, MyProfile, TokenResponse, ProfileUpdate, PublicProfile, UserSport } from "../types/api";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, apiUpload } from "./client";
 
 export const getMe = () => apiGet<MyProfile>("/users/me");
@@ -13,3 +13,5 @@ export const deleteAvatar = () => apiDelete<MyProfile>("/users/me/avatar");
 export const deleteMe = (password: string | null) => apiDelete("/users/me", { password });
 /** Tie the phone number verified by Firebase (its ID token) to the account. */
 export const verifyPhone = (idToken: string) => apiPost<MyProfile>("/users/me/phone", { id_token: idToken });
+/** Move this new account's LINE/Google login to the account that has the phone; signs in there. */
+export const mergeIntoPhoneAccount = (idToken: string) => apiPost<TokenResponse>("/users/me/phone/merge", { id_token: idToken });

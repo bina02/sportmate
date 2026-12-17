@@ -15,6 +15,8 @@ import type { AuthProviderName } from "../types/api";
 const KEY = "sportmate.oauthFlow";
 /** The server's flow token lasts 10 minutes; a saved flow is no use after that. */
 const LIFETIME_MS = 10 * 60 * 1000;
+/** Set when the callback page starts the sign-in again in its own browser. */
+const RETRY_KEY = "sportmate.oauthRetry";
 
 export type PendingFlow = {
   provider: AuthProviderName;
@@ -29,9 +31,19 @@ export type PendingFlow = {
 
 export const PROVIDER_LABELS: Record<AuthProviderName, string> = { line: "LINE", google: "Google" };
 
-export async function beginSocialSignIn(provider: AuthProviderName, purpose: OAuthPurpose, returnTo: string) {
+export async function beginSocialSignIn(
+  provider: AuthProviderName,
+  purpose: OAuthPurpose,
+  returnTo: string,
+  { disableAutoLogin = false } = {},
+) {
   const { authorize_url, flow_token } = await startOAuth(provider, purpose);
-  const state = new URL(authorize_url).searchParams.get("state") ?? "";
+  const url = new URL(authorize_url);
+  const state = url.searchParams.get("state") ?? "";
+  if (provider === "line" && disableAutoLogin) {
+    // Log in on LINE's web page instead of handing over to the LINE app.
+    url.searchParams.set("disable_auto_login", "true");
+  }
   const flow: PendingFlow = { provider, purpose, flowToken: flow_token, state, returnTo, startedAt: Date.now() };
   try {
     localStorage.setItem(KEY, JSON.stringify(flow));
@@ -39,7 +51,35 @@ export async function beginSocialSignIn(provider: AuthProviderName, purpose: OAu
     // Storage full or blocked: the tab's own storage still covers the usual case.
   }
   sessionStorage.setItem(KEY, JSON.stringify(flow));
-  window.location.assign(authorize_url);
+  window.location.assign(url.toString());
+}
+
+/**
+ * The callback opened in a browser that did not start the sign-in. On iPhone the LINE
+ * app sends the user back to the browser it chooses (Safari), not to the one they
+ * started in (the home-screen app, LINE's own browser, Chrome), whose saved flow this
+ * browser cannot read. Starting again here works: the LINE app sends this new sign-in
+ * back to this same browser. If a retry from here already came back without its flow
+ * (private browsing, where LINE says its auto login fails), the next one asks LINE not
+ * to use its app, as LINE recommends, so the user does not go round the same loop.
+ */
+export async function retryHere(provider: AuthProviderName) {
+  const disableAutoLogin = retriedRecently();
+  try {
+    localStorage.setItem(RETRY_KEY, String(Date.now()));
+  } catch {
+    // Without storage every retry uses auto login.
+  }
+  await beginSocialSignIn(provider, "login", "/", { disableAutoLogin });
+}
+
+function retriedRecently(): boolean {
+  try {
+    const at = Number(localStorage.getItem(RETRY_KEY));
+    return at > 0 && Date.now() - at < LIFETIME_MS;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -55,6 +95,7 @@ export function takePendingFlow(state: string | null): PendingFlow | null {
   }
   const flow = saved.find((f) => f && f.state === state) ?? null;
   if (!flow || !state || Date.now() - flow.startedAt > LIFETIME_MS) return null;
+  safeRemove(localStorage, RETRY_KEY);
   return flow;
 }
 
@@ -68,9 +109,9 @@ function read(storage: Storage): PendingFlow | null {
   }
 }
 
-function safeRemove(storage: Storage) {
+function safeRemove(storage: Storage, key = KEY) {
   try {
-    storage.removeItem(KEY);
+    storage.removeItem(key);
   } catch {
     // Blocked storage has nothing to remove.
   }
