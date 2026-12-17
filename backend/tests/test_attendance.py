@@ -19,6 +19,7 @@ from app.services.attendance_service import AttendanceService
 from tests.conftest import bearer
 from tests.test_min_players import move_start
 from tests.test_participations import PARK, befriend, create_game, joined_ok, leave
+from tests.test_participations import answer as answer_request
 from tests.test_social import block, uid
 
 API = "/api/v1"
@@ -427,6 +428,46 @@ async def test_leaving_within_three_hours_is_a_late_cancellation(client, signup,
 
     # Coming back clears it: the player is judged on whether they show up.
     await joined_ok(client, game, late)
+    assert (await result(game, late)).attendance is None
+
+
+async def test_waiting_again_keeps_a_late_cancellation(client, signup, host):
+    game = await create_game(client, host, capacity=3)
+    late, other = await signup(), await signup()
+    await joined_ok(client, game, late)
+    await joined_ok(client, game, other)
+    await move_start(game, hours_ahead=2)
+    await leave(client, game, late)
+    await joined_ok(client, game, await signup())  # the seat is taken by someone else
+
+    # Back on the waitlist only: the late cancellation stays, and leaving the
+    # waitlist again does not lose it.
+    (entry,) = await joined_ok(client, game, late)
+    assert entry["status"] == "WAITLISTED"
+    assert (await result(game, late)).attendance == Attendance.LATE_CANCEL
+    await leave(client, game, late)
+    assert (await result(game, late)).attendance == Attendance.LATE_CANCEL
+
+    # Seated again from the waitlist: judged on whether they show up.
+    await joined_ok(client, game, late)
+    await move_start(game, hours_ahead=48)  # far enough out that the seat is given directly
+    await leave(client, game, other)
+    row = await result(game, late)
+    assert (row.status, row.attendance) == ("JOINED", None)
+
+
+async def test_a_pending_request_keeps_a_late_cancellation(client, signup, host):
+    game = await create_game(client, host, capacity=4, join_policy="APPROVAL")
+    late = await signup()
+    (request,) = await joined_ok(client, game, late)
+    assert (await answer_request(client, game, host, request["id"], "approve")).status_code == 204
+    await move_start(game, hours_ahead=2)
+    await leave(client, game, late)
+
+    (request,) = await joined_ok(client, game, late)
+    assert request["status"] == "PENDING"
+    assert (await result(game, late)).attendance == Attendance.LATE_CANCEL
+    assert (await answer_request(client, game, host, request["id"], "approve")).status_code == 204
     assert (await result(game, late)).attendance is None
 
 

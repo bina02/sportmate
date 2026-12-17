@@ -70,8 +70,10 @@ with several workers, each game is judged once.
 | `VOID` | Fewer than two players checked in: the game is taken not to have happened (rain, no court) and nobody is a no-show |
 
 Games cancelled before they start are never judged (apart from the host's late cancellation above). Leaving a waitlist or turning down
-a held seat is never a late cancellation. Applying again to the same game clears a late
-cancellation: the player is in again and is judged on whether they show up.
+a held seat is never a late cancellation. A late cancellation is cleared only when the
+player holds a seat in the same game again (joining, approval, a seat from the waitlist):
+from then on they are judged on whether they show up. Applying again and only waiting
+(a pending request, the waitlist) keeps it, and so does leaving again from there.
 
 ### Leaving because of a blocked user
 

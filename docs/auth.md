@@ -52,9 +52,25 @@ or one shorter than 32 characters.
 table is expensive on GPUs. Passwords need 8–128 characters and no composition rules,
 following NIST SP 800-63B.
 
+**Hashing off the event loop.** Argon2 costs tens of milliseconds of CPU and memory per
+hash. Login, account deletion (password check) and making a password account run it in
+a worker thread (`asyncio.to_thread`), so a burst of logins does not stall every other
+request of the process.
+
 **No account enumeration.** A wrong password and an unknown email return the same 401
 body, and an unknown email is still checked against a dummy hash so both take the same
 time.
+
+**Login rate limit.** `POST /auth/login` counts attempts in Redis per client IP
+(every attempt, 30 per 15 minutes, `LOGIN_LIMIT_PER_IP`) and per email (failed
+attempts only, 10 per 15 minutes, `LOGIN_LIMIT_PER_EMAIL`, keyed by a SHA-256 of the
+lowercased address); over either it answers `429` with `Retry-After`, before the
+password is checked. Only failures count per email so the owner's own sign-ins never
+use it up; concurrent guesses can overshoot it by a few, which is fine for a limit. The client IP is the last `X-Forwarded-For` entry, the one CloudFront
+appends (`FORWARDED_PROXY_HOPS=1` in production, `app/api/deps.py:client_ip`): uvicorn's
+`--proxy-headers` takes the first entry, which the client can set to anything. Someone
+can lock an email out for 15 minutes by guessing at it; the owner can still log in with
+LINE/Google if linked.
 
 **Emails are lowercased** before storage and lookup, so login is case-insensitive.
 
@@ -96,8 +112,10 @@ users only. Sign-up is limited to ages 13 and up.
 4. **Anonymise, don't delete.** Games, results, host transfers and chat messages point
    at the user, and other players' history should not change under them. So the row
    stays with `deleted_at` set and nickname 退会したユーザー; email, password, birth date,
-   photo, bio, area and sports are wiped. Friendships and blocks (both directions),
-   LINE/Google links, push devices, the inbox and read markers are deleted.
+   photo, bio, area and sports are wiped. Friendships, the blocks the user made,
+   LINE/Google links, push devices, the inbox and read markers are deleted. Blocks
+   others made on the user stay, so they hold against a new account of the same person
+   ([social.md](social.md#a-block-follows-the-person-to-a-new-account)).
 5. **Gone everywhere at once.** `UserRepository.get` treats a deleted row as missing,
    so the token, the WebSocket, profiles, search, friend requests and DMs all stop
    working without checks scattered around the code.
@@ -234,7 +252,6 @@ Trade-off: a script injected into the page (XSS) could read `localStorage`.
 
 - Refresh tokens in an httpOnly, SameSite cookie with a short-lived in-memory access
   token, and server-side revocation (logout everywhere).
-- Rate limiting on `/auth/login` (Redis counter per IP and email), while it exists.
 - Once the older email accounts have linked LINE/Google (or a deadline passes),
   remove `/auth/login` and the password column.
 - Sign in with Apple when the app ships to the App Store (required there when other

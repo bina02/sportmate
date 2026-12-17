@@ -74,6 +74,22 @@ class Settings(BaseSettings):
     # Uploads a user may make per hour (avatar and photos together). 0 turns it off.
     upload_limit_per_hour: int = 20
 
+    # Password logins (docs/auth.md): attempts per client IP and per email in a
+    # 15-minute window, successful ones included. 0 turns a limit off.
+    login_limit_per_ip: int = 30
+    login_limit_per_email: int = 10
+    login_limit_window_seconds: int = 15 * 60
+    # Proxies in front of the API that each append the address they saw to
+    # X-Forwarded-For: 1 behind CloudFront. The client IP (for rate limits) is the entry
+    # that many places from the right; entries further left are what the client sent
+    # and can be anything. 0: the address of the TCP connection, as on a developer machine.
+    forwarded_proxy_hops: int = 0
+    # Shared secret CloudFront sends in X-Origin-Verify on every request to the API
+    # (infra/terraform/frontend.tf). Set: requests without it are refused with 403, so
+    # the server cannot be reached around CloudFront, even from another CloudFront
+    # distribution (the security group admits all of them). Empty: not checked.
+    origin_verify_secret: str = ""
+
     # Phone verification by SMS through Firebase Authentication
     # (docs/phone-verification.md). Unset: nobody is asked to verify, as on a developer
     # machine without a Firebase project.

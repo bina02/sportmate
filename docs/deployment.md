@@ -90,11 +90,28 @@ API calls cross to Sydney (about 100 ms more per round trip than Tokyo).
 - The app server's security group admits only CloudFront's origin-facing addresses
   (AWS-managed prefix list), on port 80. No SSH port: shell access is SSM Session
   Manager.
+- That prefix list is shared by every CloudFront distribution of every AWS customer,
+  so the security group alone would let anyone reach the API through a distribution of
+  their own, skipping ours and forging `X-Forwarded-For` (which the per-IP login limit
+  trusts). Our distribution therefore adds a secret header, `X-Origin-Verify`, to every
+  request to the API origin (`random_password.origin_verify`, also in SSM as the
+  SecureString `ORIGIN_VERIFY_SECRET`), and the API answers 403 to any request without
+  it (`OriginVerifyMiddleware`, compared in constant time). `/api/v1/health` is exempt:
+  Docker's health check and the deploy script call it on `127.0.0.1`. The API picks the
+  secret up on the next deploy; on the first apply, let the distribution finish
+  deploying (a few minutes) before running `deploy.sh`, or requests get 403 until it
+  has. Rotating it (`terraform apply -replace=random_password.origin_verify`, then a
+  deploy) means a few minutes of 403s.
+- **Known limit: CloudFront reaches the server over plain HTTP** (`origin_protocol_policy
+  = "http-only"`): the server has no domain name or certificate yet. Traffic between
+  CloudFront and the instance, the secret header and access tokens included, crosses
+  the internet unencrypted. Once there is a domain, give the origin a name with a
+  certificate (or put a load balancer with ACM in front) and switch to `https-only`.
 - The database accepts connections only from the app server's security group, sits in
   subnets with no internet route, and requires TLS (`?ssl=require`).
-- Secrets (database URL, JWT secret, VAPID private key) are SSM SecureStrings. The
-  server copies them into a root-only `.env` at deploy time; they aren't in the image,
-  the repository or the instance's user data.
+- Secrets (database URL, JWT secret, account key secret, origin secret, VAPID private
+  key) are SSM SecureStrings. The server copies them into a root-only `.env` at deploy
+  time; they aren't in the image, the repository or the instance's user data.
 - The instance role can read only its own parameter path, its deploy bucket and its
   log groups, and write or delete objects under `media/` in the media bucket. IMDSv2
   is required, with a hop limit of 2 so the API container can use the role for S3

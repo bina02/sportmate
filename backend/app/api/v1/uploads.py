@@ -4,21 +4,14 @@ Shared by the profile pictures (users.py) and game covers (games.py), so both co
 against one hourly limit per user.
 """
 
-from fastapi import Depends, HTTPException, Request, UploadFile, status
+from fastapi import Depends, HTTPException, UploadFile, status
 
 from app.api.deps import CurrentUserDep, RateLimiterDep
 from app.core.config import get_settings
 from app.domain.images import MAX_UPLOAD_BYTES
 
-# Room for the multipart boundary and headers around the file.
-_MULTIPART_OVERHEAD = 16 * 1024
-
-
-def _refuse_large_body(request: Request) -> None:
-    """Turn away an oversized upload from its Content-Length, before reading it."""
-    length = request.headers.get("content-length")
-    if length and length.isdigit() and int(length) > MAX_UPLOAD_BYTES + _MULTIPART_OVERHEAD:
-        raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Image must be 10 MB or less")
+# An oversized body never gets this far: BodySizeLimitMiddleware (app/api/middleware.py)
+# answers 413 before FastAPI reads it, which it does before these dependencies run.
 
 
 async def _check_upload_rate(limiter: RateLimiterDep, user: CurrentUserDep) -> None:
@@ -40,7 +33,7 @@ async def read_upload(file: UploadFile) -> bytes:
     return data
 
 
-UPLOAD_GUARDS = [Depends(_refuse_large_body), Depends(_check_upload_rate)]
+UPLOAD_GUARDS = [Depends(_check_upload_rate)]
 UPLOAD_RESPONSES: dict[int | str, dict[str, object]] = {
     413: {"description": "Larger than 10 MB"},
     422: {"description": "Not a JPEG, PNG or WebP image"},

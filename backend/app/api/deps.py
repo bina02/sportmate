@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -227,7 +227,28 @@ def get_rate_limiter(redis: RedisDep) -> RateLimiter:
     return RateLimiter(redis)
 
 
+def client_ip(request: Request) -> str:
+    """The address of the client, for per-IP limits.
+
+    Behind CloudFront (FORWARDED_PROXY_HOPS=1) the last X-Forwarded-For entry, which
+    CloudFront appends itself. Not `request.client`: uvicorn's --proxy-headers takes the
+    first entry, which the client can set to anything.
+    """
+    hops = get_settings().forwarded_proxy_hops
+    if hops > 0:
+        forwarded = [
+            part.strip()
+            for header in request.headers.getlist("x-forwarded-for")
+            for part in header.split(",")
+            if part.strip()
+        ]
+        if len(forwarded) >= hops:
+            return forwarded[-hops]
+    return request.client.host if request.client else "unknown"
+
+
 RateLimiterDep = Annotated[RateLimiter, Depends(get_rate_limiter)]
+ClientIpDep = Annotated[str, Depends(client_ip)]
 VenueServiceDep = Annotated[VenueService, Depends(get_venue_service)]
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 OAuthServiceDep = Annotated[OAuthService, Depends(get_oauth_service)]

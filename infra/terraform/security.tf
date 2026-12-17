@@ -1,6 +1,8 @@
 # Only CloudFront can reach the app server, and only the app server can reach the
 # database. There is no SSH: shell access goes through SSM Session Manager.
 
+# The prefix list covers every CloudFront distribution, not only ours: the API also
+# checks the secret X-Origin-Verify header that ours adds (frontend.tf, config.tf).
 data "aws_ec2_managed_prefix_list" "cloudfront" {
   name = "com.amazonaws.global.cloudfront.origin-facing"
 }
