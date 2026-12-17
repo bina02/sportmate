@@ -478,15 +478,20 @@ async def test_host_answers_while_players_leave(client, host, crowd, safe_guard)
 
 
 class RecordingNotifier:
-    def __init__(self, fail_on: int | None = None) -> None:
+    def __init__(self, fail_for: frozenset[str] = frozenset()) -> None:
         self.sent: list[str] = []
-        self._fail_on = fail_on
+        self._fail_for = fail_for
+
+    async def prepare(self, notifications) -> None:
+        pass
 
     async def send(self, notification) -> None:
-        if self._fail_on is not None and len(self.sent) == self._fail_on:
-            self._fail_on = None
+        if notification.dedupe_key in self._fail_for:
             raise RuntimeError("push provider unavailable")
         self.sent.append(notification.dedupe_key)
+
+    async def finish(self) -> None:
+        pass
 
 
 async def deliver(notifier: RecordingNotifier) -> int:
@@ -535,23 +540,38 @@ async def test_queued_notifications_are_delivered_once(client, host, crowd):
     assert await deliver(notifier) == 0
 
 
-async def test_failed_delivery_stays_queued(client, host, crowd):
+async def test_a_row_that_cannot_be_sent_does_not_hold_up_the_rest(client, host, crowd):
     notifier = RecordingNotifier()
     while await deliver(notifier):  # start from an empty queue
         pass
     game, _ = await full_game(client, host, crowd, capacity=3)
-
-    flaky = RecordingNotifier(fail_on=1)
-    with pytest.raises(RuntimeError):
-        await deliver(flaky)
-    assert len(flaky.sent) == 1  # the first one went out and is not sent again
-
-    retry = RecordingNotifier()
-    while await deliver(retry):
-        pass
     game_keys = {
         f"game-confirmed:{game['id']}:{user_id}"
         for user_id in await queued(game, NotificationKind.GAME_CONFIRMED)
     }
-    assert set(flaky.sent).isdisjoint(retry.sent)
-    assert game_keys <= set(flaky.sent) | set(retry.sent)
+    failing = sorted(game_keys)[0]
+    async with SessionLocal() as session:
+        # A row no notifier understands, queued before the game's.
+        session.add(
+            NotificationOutbox(
+                user_id=uid(host), kind="NO_SUCH_KIND", dedupe_key=f"bad:{game['id']}", data={}
+            )
+        )
+        await session.commit()
+
+    flaky = RecordingNotifier(fail_for=frozenset({failing}))
+    while await deliver(flaky):
+        pass
+
+    # Everything else went out; the failing and the unknown row were logged and skipped,
+    # not left at the head of the queue for every later run.
+    assert game_keys - {failing} <= set(flaky.sent)
+    assert failing not in flaky.sent
+    async with SessionLocal() as session:
+        unsent = await session.scalar(
+            select(func.count())
+            .select_from(NotificationOutbox)
+            .where(NotificationOutbox.sent_at.is_(None))
+        )
+    assert unsent == 0
+    assert await deliver(RecordingNotifier()) == 0

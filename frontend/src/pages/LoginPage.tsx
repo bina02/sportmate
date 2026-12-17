@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { preload } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
 import { errorMessage } from "../api/errors";
 import { AppLogo } from "../components/ui/AppLogo";
@@ -8,6 +9,7 @@ import { useAuth } from "../hooks/useAuth";
 // One photo per sport, shown in this order. Credits: public/login/CREDITS.md
 const SLIDES = ["soccer", "surfing", "tennis", "basketball", "volleyball", "baseball", "badminton", "running", "golf"];
 const SLIDE_MS = 4500;
+const slideSrc = (name: string) => `/login/${name}.webp`;
 
 export function LoginPage() {
   const { accountDeleted } = useAuth();
@@ -18,14 +20,33 @@ export function LoginPage() {
   // A failed request (the API restarting during a deploy) is not "no providers": the
   // query keeps retrying and the buttons appear once the API answers.
   const noProviders = providersLoaded && providers.length === 0;
-  const slide = useSlideshow(SLIDES.length);
+  const shown = useSlideshow();
+  const slide = shown % SLIDES.length;
+  // The first photo is the page's largest paint: ask for it before anything else.
+  preload(slideSrc(SLIDES[0]), { as: "image", fetchPriority: "high" });
+  // Only the photo on screen, the one fading out and the next one are in the page, so
+  // each photo is downloaded a slide ahead instead of all nine at once.
+  const near = (i: number) => {
+    const d = (i - slide + SLIDES.length) % SLIDES.length;
+    return d <= 1 || (d === SLIDES.length - 1 && shown > 0);
+  };
 
   return (
     <div className="login-screen">
       <div className="login-slides" aria-hidden="true">
-        {SLIDES.map((name, i) => (
-          <img key={name} src={`/login/${name}.jpg`} alt="" className={i === slide ? "on" : ""} decoding="async" />
-        ))}
+        {SLIDES.map(
+          (name, i) =>
+            near(i) && (
+              <img
+                key={name}
+                src={slideSrc(name)}
+                alt=""
+                className={i === slide ? "on" : ""}
+                decoding="async"
+                fetchPriority={i === 0 ? "high" : "low"}
+              />
+            ),
+        )}
       </div>
       <div className="login-shade" />
       <div className="login-bottom">
@@ -51,15 +72,15 @@ export function LoginPage() {
   );
 }
 
-/** The index of the photo on screen; moves on by itself, and stays put for reduced motion. */
-function useSlideshow(count: number) {
-  const [index, setIndex] = useState(0);
+/** How many times the photo has changed; moves on by itself, and stays put for reduced motion. */
+function useSlideshow() {
+  const [shown, setShown] = useState(0);
   useEffect(() => {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = setInterval(() => setIndex((i) => (i + 1) % count), SLIDE_MS);
+    const timer = setInterval(() => setShown((n) => n + 1), SLIDE_MS);
     return () => clearInterval(timer);
-  }, [count]);
-  return index;
+  }, []);
+  return shown;
 }
 
 function EmailLogin({ from }: { from: string }) {

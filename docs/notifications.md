@@ -30,11 +30,16 @@ language stay out of the database.
 request or worker job
   -> change rows + INSERT notification_outbox   (one transaction)
 
-worker, every NOTIFICATION_INTERVAL_SECONDS (default 2)
-  -> SELECT ... WHERE sent_at IS NULL FOR UPDATE SKIP LOCKED
+worker, every NOTIFICATION_INTERVAL_SECONDS (default 2), one short transaction:
+  -> UPDATE ... SET sent_at = now() WHERE id IN
+       (SELECT ... WHERE sent_at IS NULL ORDER BY id LIMIT 100 FOR UPDATE SKIP LOCKED)
+  -> load the batch's devices and game titles (two IN queries)
+  -> COMMIT
+then, with no transaction open, up to 10 notifications at a time:
   -> PUBLISH events:user:<id>  (Redis)  -> API process holding the socket -> client
   -> Web Push to each registered device  -> push service -> service worker
-  -> SET sent_at
+then one short transaction:
+  -> DELETE devices the push services reported gone
 ```
 
 - **Queued with the change.** The row is written in the same transaction as what it
@@ -45,15 +50,31 @@ worker, every NOTIFICATION_INTERVAL_SECONDS (default 2)
 - **In the inbox at once.** The inbox reads the table directly, so a notification is
   visible from the moment its transaction commits, whether or not the worker has
   delivered it yet. Delivery only makes an open app notice it without polling.
-- **Delivery can repeat, never be lost.** `sent_at` is set after the event is published.
-  If the worker stops in between, the next run publishes again; the client treats the
-  event as a hint to reload the inbox and the unread count, so a repeat changes nothing.
-- **Several workers.** `SKIP LOCKED` keeps two workers off the same row.
+- **Pushed at most once.** `sent_at` is set when the worker claims the batch, before
+  anything is pushed, and that claim commits at once. No lock or transaction is held
+  while Redis and the push services are called, so a slow push service (10 seconds per
+  device at worst) delays only its own batch. If the worker dies after the claim, that
+  batch is not pushed; it is in the inbox all the same, and the app refreshes the inbox
+  whenever it opens. A batch is never pushed twice.
+- **One bad row holds nothing up.** A row of an unknown kind, or one whose push raises,
+  is logged and skipped; it keeps its `sent_at` and is not tried again. The other
+  notifications of the batch go out regardless. Redis being down is not an error here:
+  the publish is skipped with a warning, as for any other live event.
+- **No query per notification.** The devices of every user in the batch and the titles
+  of their games are loaded once, before the claim commits; if that fails, the claim
+  rolls back and the next run takes the same batch.
+- **Several workers.** `SKIP LOCKED` keeps two workers off the same row, and a claimed
+  row has `sent_at` set, so no later run picks it again.
 - **Devices without an open app** get it by Web Push when the user turned it on (below).
   Either way the notification is in the inbox the next time they open the app.
 
 Jobs that run on the clock (expiring offers, the minimum-players check, attendance)
-still run every `WORKER_INTERVAL_SECONDS`; only delivery runs on the short interval.
+run every `WORKER_INTERVAL_SECONDS` in a loop of their own; delivery runs on the short
+interval in another. The two are separate tasks, so a slow push batch never delays an
+expiring seat offer, and a long job run never delays notifications. Each job runs in
+its own session: one that raises is logged and rolled back, and the jobs after it still
+run. On `SIGTERM` (`docker stop`) or `SIGINT` both loops finish what they are doing and
+the worker exits.
 
 ## What is sent
 
@@ -109,9 +130,10 @@ new pair); otherwise `/push/config` answers `null` and the app hides the switch.
   cancellations. `TTL` is 12 hours, and for a seat offer the time left until it
   expires, so a phone that comes back online late is not told about an offer that is
   gone.
-- **Failures.** A device the push service reports as gone (`404`/`410`) is deleted.
-  Any other failure is logged and the notification still counts as delivered: it is in
-  the inbox already, and retrying the batch would repeat it on the open connections.
+- **Failures.** A device the push service reports as gone (`404`/`410`) is not tried
+  again for the rest of the batch and is deleted in a short transaction after it. Any
+  other failure is logged and the notification still counts as delivered: it is in the
+  inbox already, and Web Push is best effort.
 
 On iPhone and iPad, Safari offers Web Push only to the app added to the home screen
 (iOS 16.4 and later). The profile screen explains this and shows how to add it.
@@ -128,10 +150,15 @@ itself; the client marks a notification when it is tapped, or all of them with
 read state, another user's notification is a 404), what applying, approving and
 declining queue for the host, the applicant and friends brought along, the check-in
 reminder being queued once, and a notification reaching an open WebSocket after the
-worker's delivery run. `test_min_players.py` reads the cancellation notices from the
+worker's delivery run. `test_waitlist.py` covers three workers draining the queue
+with each notification pushed once, and a row of an unknown kind or one whose push
+fails being skipped while the rest of the batch goes out. `test_worker.py` covers a
+failing job not stopping the jobs after it, and a stuck delivery run not holding back
+the jobs (and stopping cleanly). `test_min_players.py` reads the cancellation notices from the
 outbox. `test_push.py` covers registering, moving and removing a device, the endpoint
 check, the notifier (every device, gone ones dropped, a failing one kept, urgency and
-TTL) and the sender against a stand-in push service on localhost (encrypted body,
+TTL), a batch of six notifications for three users pushed with four queries in all
+(claim, devices, titles, deleting a gone device) and the sender against a stand-in push service on localhost (encrypted body,
 VAPID header, `410` reported as gone).
 
 ## Not yet covered

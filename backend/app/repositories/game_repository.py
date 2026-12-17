@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -81,8 +82,11 @@ class GameRepository:
         stmt = _with_relations(select(Game).where(Game.id == game_id))
         return await self._session.scalar(stmt.execution_options(populate_existing=True))
 
-    async def title(self, game_id: int) -> str | None:
-        return await self._session.scalar(select(Game.title).where(Game.id == game_id))
+    async def titles(self, game_ids: Collection[int]) -> dict[int, str]:
+        if not game_ids:
+            return {}
+        rows = await self._session.execute(select(Game.id, Game.title).where(Game.id.in_(game_ids)))
+        return {game_id: title for game_id, title in rows}
 
     async def lock(self, game_id: int) -> None:
         """Hold the game row until the transaction ends, so changes to one game queue up.

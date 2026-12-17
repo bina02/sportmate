@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { isMinorStudent } from "../components/AttendanceCard";
 import { LeaveChatSheet } from "../components/chat/LeaveChat";
@@ -30,9 +30,25 @@ export function ChatPage() {
   const bottom = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const count = chat.messages.length;
+  // Follow the conversation when a new message comes in at the bottom.
+  const newestId = chat.messages.at(-1)?.id;
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
-  }, [count]);
+  }, [newestId]);
+  // Loading older messages adds them above: keep what is on screen where it was.
+  const fromBottom = useRef<number | null>(null);
+  const oldestId = chat.messages[0]?.id;
+  useLayoutEffect(() => {
+    const page = document.scrollingElement;
+    if (fromBottom.current === null || !page) return;
+    page.scrollTop = page.scrollHeight - fromBottom.current;
+    fromBottom.current = null;
+  }, [oldestId]);
+  const loadOlder = () => {
+    const page = document.scrollingElement;
+    if (page) fromBottom.current = page.scrollHeight - page.scrollTop;
+    chat.loadOlder();
+  };
   // Grow with the text, up to the max-height in CSS; shrink back once it is sent.
   useEffect(() => {
     const el = field.current;
@@ -130,6 +146,11 @@ export function ChatPage() {
       {chat.loading && <Loading />}
       {!chat.loading && count === 0 && <p className="empty">最初のメッセージを送ってみましょう。</p>}
 
+      {chat.hasOlder && (
+        <button className="text-btn muted small center-self" onClick={loadOlder} disabled={chat.loadingOlder}>
+          {chat.loadingOlder ? "読み込み中…" : "以前のメッセージを表示"}
+        </button>
+      )}
       <ol className="messages">
         {chat.messages.map((m, i) => (
           <Bubble

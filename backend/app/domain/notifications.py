@@ -6,10 +6,12 @@ Three steps keep a notification tied to the change it reports and sent once:
    (`notification_outbox`). Every notification names its event in `dedupe_key`, and
    queueing the same event again does nothing.
 2. The row is the user's copy: the notifications API lists it from then on.
-3. The worker hands queued notifications to a `Notifier`, which pushes them to the
-   user's devices, and marks them sent.
+3. The worker claims a batch of queued notifications (marking them sent in a short
+   transaction) and then hands them to a `Notifier`, which pushes them to the user's
+   open connections and devices. Pushing is at most once: the inbox is the record.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Protocol
@@ -32,6 +34,21 @@ class Notification:
 
 
 class Notifier(Protocol):
+    """Pushes a batch of notifications out.
+
+    `prepare` and `finish` run inside short database transactions the dispatcher
+    owns; `send` runs between them, outside any transaction, possibly concurrently for
+    the notifications of one batch, and must not touch the database.
+    """
+
+    async def prepare(self, notifications: Sequence[Notification]) -> None:
+        """Load what sending the batch needs, in one go."""
+        ...
+
     async def send(self, notification: Notification) -> None:
-        """Deliver one queued notification. Raising leaves it queued for the next run."""
+        """Deliver one notification. Raising is logged; the notification is not retried."""
+        ...
+
+    async def finish(self) -> None:
+        """Write back what sending found out, such as devices that are gone."""
         ...

@@ -1,6 +1,7 @@
 import base64
 import json
 import os
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -8,17 +9,20 @@ from aiohttp import web
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from multidict import CIMultiDict
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from app.core.config import get_settings
-from app.core.database import SessionLocal
+from app.core.database import SessionLocal, engine
 from app.domain.enums import NotificationKind
 from app.domain.notifications import Notification
 from app.models import PushSubscription
 from app.repositories.game_repository import GameRepository
+from app.repositories.notification_repository import NotificationRepository
 from app.repositories.push_subscription_repository import PushSubscriptionRepository
+from app.services.notifications import LogNotifier, NotificationDispatcher
 from app.services.web_push import (
     DEFAULT_TTL_SECONDS,
+    FanOutNotifier,
     SubscriptionGoneError,
     VapidPushSender,
     WebPushNotifier,
@@ -155,10 +159,13 @@ async def test_notifier_sends_to_every_device_and_forgets_gone_ones(client, sign
         notifier = WebPushNotifier(
             PushSubscriptionRepository(session), GameRepository(session), sender
         )
+        await notifier.prepare([notification])
         await notifier.send(notification)
+        await notifier.send(notification)  # the gone device is not tried again
+        await notifier.finish()
         await session.commit()
 
-    assert [s[0] for s in sender.sent] == [alive]
+    assert [s[0] for s in sender.sent] == [alive, alive]
     _, payload, ttl, urgency = sender.sent[0]
     assert payload["kind"] == "SEAT_OFFERED"
     assert payload["game_title"] == "朝のフットサル"
@@ -178,10 +185,74 @@ async def test_user_without_devices_is_skipped(signup):
         notifier = WebPushNotifier(
             PushSubscriptionRepository(session), GameRepository(session), sender
         )
-        await notifier.send(
-            Notification(user_id=uid(user), kind=NotificationKind.FRIEND_REQUEST, dedupe_key="x")
+        notification = Notification(
+            user_id=uid(user), kind=NotificationKind.FRIEND_REQUEST, dedupe_key="x"
         )
+        await notifier.prepare([notification])
+        await notifier.send(notification)
+        await notifier.finish()
     assert sender.sent == []
+
+
+async def test_dispatcher_pushes_a_batch_with_a_fixed_number_of_queries(client, signup, sports):
+    """Devices and titles are loaded once per batch, and no query runs while pushing."""
+    host = await signup()
+    players = [await signup() for _ in range(3)]
+    game = await create_game(client, host, title="夜のバスケ")
+    devices = {}
+    for player in players:
+        devices[uid(player)] = [fcm_endpoint(), fcm_endpoint()]
+        for endpoint in devices[uid(player)]:
+            await register(client, player, endpoint)
+
+    async with SessionLocal() as session:
+        await drain(session, LogNotifier())
+        await NotificationRepository(session).enqueue(
+            Notification(
+                user_id=uid(player),
+                kind=kind,
+                game_id=game["id"],
+                dedupe_key=f"batch-test:{kind}:{uid(player)}",
+            )
+            for player in players
+            for kind in (NotificationKind.GAME_CONFIRMED, NotificationKind.CHECK_IN_OPEN)
+        )
+        await session.commit()
+
+    statements: list[str] = []
+
+    def record(conn, cursor, statement, *args) -> None:
+        statements.append(statement.split()[0].upper())
+
+    sender = FakeSender(gone={devices[uid(players[0])][1]})
+    event.listen(engine.sync_engine, "before_cursor_execute", record)
+    try:
+        async with SessionLocal() as session:
+            notifier = WebPushNotifier(
+                PushSubscriptionRepository(session), GameRepository(session), sender
+            )
+            dispatcher = NotificationDispatcher(session, NotificationRepository(session), notifier)
+            assert await dispatcher.deliver_pending() == 6
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", record)
+
+    # Claim, devices, titles, removing the gone device; nothing per notification.
+    assert statements == ["UPDATE", "SELECT", "SELECT", "DELETE"]
+    pushed = Counter(endpoint for endpoint, *_ in sender.sent)
+    for player in players:
+        for endpoint in devices[uid(player)]:
+            expected = 0 if endpoint == devices[uid(players[0])][1] else 2
+            assert pushed[endpoint] == expected
+    assert {payload["game_title"] for _, payload, *_ in sender.sent} == {"夜のバスケ"}
+    assert await owner_of(devices[uid(players[0])][1]) is None
+
+
+async def drain(session, notifier) -> int:
+    dispatcher = NotificationDispatcher(session, NotificationRepository(session), notifier)
+    total = 0
+    while delivered := await dispatcher.deliver_pending():
+        total += delivered
+    return total
 
 
 def test_time_to_live():
@@ -257,3 +328,25 @@ async def test_vapid_sender_reports_a_gone_subscription(push_service):
     sender = VapidPushSender(private, "mailto:ops@example.com")
     with pytest.raises(SubscriptionGoneError):
         await sender.send(subscription(endpoint), "{}", ttl=60, urgency="normal")
+
+
+class _Recorder:
+    def __init__(self, fail: bool = False) -> None:
+        self.fail, self.sent = fail, []
+
+    async def prepare(self, notifications) -> None: ...
+
+    async def send(self, notification) -> None:
+        self.sent.append(notification)
+        if self.fail:
+            raise RuntimeError("redis is down")
+
+    async def finish(self) -> None: ...
+
+
+async def test_fan_out_still_pushes_when_an_earlier_channel_fails():
+    live, push = _Recorder(fail=True), _Recorder()
+    note = object()
+    with pytest.raises(RuntimeError):
+        await FanOutNotifier(live, push).send(note)
+    assert push.sent == [note]
