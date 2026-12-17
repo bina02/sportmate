@@ -235,7 +235,8 @@ export type NotificationKind =
   | "HOST_TRANSFER_ACCEPTED"
   | "HOST_TRANSFER_DECLINED"
   | "FRIEND_REQUEST"
-  | "FRIEND_ACCEPTED";
+  | "FRIEND_ACCEPTED"
+  | "LOGIN_METHOD_ADDED";
 
 export type AppNotification = {
   id: number;

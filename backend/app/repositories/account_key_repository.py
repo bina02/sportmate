@@ -1,5 +1,3 @@
-from datetime import UTC, datetime
-
 from sqlalchemy import Select, func, select, union
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -71,13 +69,12 @@ class AccountKeyRepository:
         await self._session.execute(stmt.on_conflict_do_nothing(index_elements=["user_id", "kind"]))
 
     async def keep_line(self, user: User, line_subject: str) -> None:
-        """Keep the LINE account's key and count the user as verified.
+        """Keep the LINE account's key.
 
         Written when LINE is linked or used to sign up, and again on deletion for
         accounts linked before keys existed, so the key is there after the LINE link
-        itself is deleted.
+        itself is deleted. It does not count as a verified phone: a LINE account and a
+        Google account can share one phone, and only the SMS check would notice.
         """
         key_hash = account_key(get_settings().account_key_secret, AccountKeyKind.LINE, line_subject)
         await self.put(user.id, AccountKeyKind.LINE, key_hash)
-        if user.identity_verified_at is None:
-            user.identity_verified_at = datetime.now(UTC)

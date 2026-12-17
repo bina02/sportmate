@@ -60,9 +60,14 @@ def downgrade() -> None:
         "users",
         sa.Column("student_type", student_type, server_default="NONE", nullable=False),
     )
-    # Accounts made with LINE/Google have no password (and maybe no email), so they
-    # cannot exist under the old schema.
-    op.execute("DELETE FROM users WHERE password_hash IS NULL OR email IS NULL")
+    # Accounts made with LINE/Google have no password (and maybe no email), which the
+    # old schema requires. Deleting them fails once they have played or hosted games,
+    # so give them values that can never sign in instead (no hash verifies "!").
+    op.execute(
+        "UPDATE users SET email = COALESCE(email, 'social-' || id || '@invalid'),"
+        " password_hash = COALESCE(password_hash, '!')"
+        " WHERE password_hash IS NULL OR email IS NULL"
+    )
     op.alter_column("users", "password_hash", existing_type=sa.VARCHAR(length=255), nullable=False)
     op.alter_column("users", "email", existing_type=sa.VARCHAR(length=255), nullable=False)
     op.drop_table("user_identities")
