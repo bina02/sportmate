@@ -19,6 +19,7 @@ from app.repositories.host_transfer_repository import HostTransferRepository
 from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.seat_offer_repository import SeatOfferRepository
+from app.repositories.user_repository import UserRepository
 from app.services.withdrawal_service import WithdrawalService
 from tests.conftest import bearer
 from tests.test_games import okinawa_time
@@ -97,6 +98,7 @@ async def expire_invitations() -> int:
             NotificationRepository(session),
             AttendanceRepository(session),
             HostTransferRepository(session),
+            UserRepository(session),
             build_capacity_guard(get_settings().capacity_guard, session, redis_client),
         )
         return await service.expire_invitations()

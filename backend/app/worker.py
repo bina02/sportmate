@@ -27,6 +27,7 @@ from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.push_subscription_repository import PushSubscriptionRepository
 from app.repositories.seat_offer_repository import SeatOfferRepository
+from app.repositories.user_repository import UserRepository
 from app.services.attendance_service import AttendanceService
 from app.services.game_lifecycle_service import GameLifecycleService
 from app.services.notifications import LiveNotifier, NotificationDispatcher
@@ -69,6 +70,7 @@ def _services(session: AsyncSession) -> _Services:
             outbox,
             AttendanceRepository(session),
             HostTransferRepository(session),
+            UserRepository(session),
             guard,
         ),
         attendance=AttendanceService(

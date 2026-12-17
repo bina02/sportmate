@@ -100,17 +100,21 @@ def get_media_storage() -> MediaStorage:
 def get_profile_photo_service(
     session: SessionDep, storage: Annotated[MediaStorage, Depends(get_media_storage)]
 ) -> ProfilePhotoService:
-    return ProfilePhotoService(session, storage, get_settings().media_base_url)
+    return ProfilePhotoService(
+        session, UserRepository(session), storage, get_settings().media_base_url
+    )
 
 
 def get_game_cover_service(
     session: SessionDep, storage: Annotated[MediaStorage, Depends(get_media_storage)]
 ) -> GameCoverService:
-    return GameCoverService(session, storage, get_settings().media_base_url)
+    return GameCoverService(
+        session, GameRepository(session), storage, get_settings().media_base_url
+    )
 
 
 def get_game_booking_service(session: SessionDep) -> GameBookingService:
-    return GameBookingService(session)
+    return GameBookingService(session, GameRepository(session))
 
 
 def get_social_service(session: SessionDep) -> SocialService:
@@ -127,6 +131,8 @@ def get_game_service(session: SessionDep) -> GameService:
     return GameService(
         session,
         GameRepository(session),
+        ParticipationRepository(session),
+        ConversationRepository(session),
         SportRepository(session),
         VenueRepository(session),
         ScheduleRepository(session),
@@ -157,6 +163,7 @@ def get_withdrawal_service(session: SessionDep, redis: RedisDep) -> WithdrawalSe
         NotificationRepository(session),
         AttendanceRepository(session),
         HostTransferRepository(session),
+        UserRepository(session),
         build_capacity_guard(get_settings().capacity_guard, session, redis),
     )
 

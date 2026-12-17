@@ -36,6 +36,7 @@ from app.repositories.host_transfer_repository import HostTransferRepository
 from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.seat_offer_repository import SeatOfferRepository
+from app.repositories.user_repository import UserRepository
 from app.services.participation_service import ensure_not_closed, open_game
 from app.services.waitlist_service import SeatHandover
 
@@ -56,6 +57,7 @@ class WithdrawalService:
         notifications: NotificationRepository,
         attendance: AttendanceRepository,
         transfers: HostTransferRepository,
+        users: UserRepository,
         guard: CapacityGuard,
     ) -> None:
         self._session = session
@@ -65,6 +67,7 @@ class WithdrawalService:
         self._notifications = notifications
         self._attendance = attendance
         self._transfers = transfers
+        self._users = users
         self._handover = SeatHandover(games, participations, offers, notifications, guard)
 
     async def cancel(self, game_id: int, user: User) -> None:
@@ -292,8 +295,6 @@ class WithdrawalService:
         self, game_id: int, row: Participation, inviter_id: int, reason: str
     ) -> None:
         """Tell whoever brought the player along that they will not be coming."""
-        player = await self._session.get(User, row.user_id)
-        assert player is not None
         await self._notifications.enqueue(
             [
                 Notification(
@@ -303,7 +304,7 @@ class WithdrawalService:
                     dedupe_key=f"companion-declined:{row.id}:{int(row.joined_at.timestamp())}",
                     data={
                         "user_id": row.user_id,
-                        "nickname": player.nickname,
+                        "nickname": await self._users.nickname_of(row.user_id),
                         "reason": reason,
                     },
                 )

@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -12,6 +12,7 @@ from app.models import (
     PushSubscription,
     User,
     UserIdentity,
+    UserPhoto,
     UserSport,
 )
 from app.repositories.block_repository import blocked_ids, blocker_ids
@@ -47,6 +48,10 @@ class UserRepository:
         await self._session.refresh(user, ["sports", "photos"])
         return user
 
+    async def load_photos(self, user: User) -> None:
+        """Load (again) the photos of a user already at hand."""
+        await self._session.refresh(user, ["photos"])
+
     async def get_by_email(self, email: str) -> User | None:
         # A deleted account has no email, so it is never found here.
         return await self._session.scalar(select(User).where(User.email == email))
@@ -63,6 +68,26 @@ class UserRepository:
 
     def add(self, user: User) -> None:
         self._session.add(user)
+
+    async def nickname_of(self, user_id: int) -> str:
+        """The name shown for an account, deleted ones included (退会したユーザー)."""
+        user = await self._session.get(User, user_id)
+        assert user is not None
+        return user.nickname
+
+    async def count_photos_locked(self, user_id: int) -> int:
+        """How many photos the user shows, counted under a lock on the user's row.
+
+        `FOR UPDATE` until the transaction ends: two uploads at once must not both take
+        the last place.
+        """
+        await self._session.execute(select(User.id).where(User.id == user_id).with_for_update())
+        return await self._session.scalar(
+            select(func.count()).select_from(UserPhoto).where(UserPhoto.user_id == user_id)
+        )
+
+    def add_photo(self, user_id: int, url: str) -> None:
+        self._session.add(UserPhoto(user_id=user_id, url=url))
 
     async def search_by_nickname(self, text: str, viewer_id: int, limit: int) -> Sequence[User]:
         """Other users whose nickname contains `text`, minus blocks in either direction."""
