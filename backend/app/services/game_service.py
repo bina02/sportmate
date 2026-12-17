@@ -2,32 +2,23 @@ from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.enums import ConversationType, ParticipationStatus
+from app.domain.enums import ParticipationStatus
+from app.domain.errors import GameNotFoundError, ScheduleConflictError
 from app.domain.schedule import MIN_PLAYERS_CHECK_BEFORE
 from app.domain.time import start_of_day
-from app.models import Conversation, Game, Participation, User
+from app.models import Game, Participation, User
 from app.repositories.block_repository import BlockRepository
+from app.repositories.conversation_repository import ConversationRepository
 from app.repositories.game_repository import GameFilters, GameRepository, GeoPoint
+from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.schedule_repository import ScheduleRepository
 from app.repositories.sport_repository import SportRepository
 from app.repositories.venue_repository import VenueRepository
 from app.schemas.game import GameCreate
 
 
-class GameNotFoundError(Exception):
-    pass
-
-
 class InvalidGameError(Exception):
     """The request is well-formed but refers to something that does not exist."""
-
-
-class ScheduleConflictError(Exception):
-    """These users already have a live game (joined, waiting or pending) at that time."""
-
-    def __init__(self, user_ids: list[int]) -> None:
-        super().__init__(user_ids)
-        self.user_ids = user_ids
 
 
 class GameService:
@@ -35,6 +26,8 @@ class GameService:
         self,
         session: AsyncSession,
         games: GameRepository,
+        participations: ParticipationRepository,
+        conversations: ConversationRepository,
         sports: SportRepository,
         venues: VenueRepository,
         schedules: ScheduleRepository,
@@ -42,6 +35,8 @@ class GameService:
     ) -> None:
         self._session = session
         self._games = games
+        self._participations = participations
+        self._conversations = conversations
         self._sports = sports
         self._venues = venues
         self._schedules = schedules
@@ -97,11 +92,11 @@ class GameService:
 
         self._games.add(game)
         await self._session.flush()
-        self._session.add(
+        self._participations.add(
             Participation(game_id=game.id, user_id=host.id, status=ParticipationStatus.JOINED)
         )
         # Every game comes with its chat.
-        self._session.add(Conversation(type=ConversationType.GAME, game_id=game.id))
+        self._conversations.add_for_game(game.id)
         await self._session.commit()
         return await self.get(game.id)
 

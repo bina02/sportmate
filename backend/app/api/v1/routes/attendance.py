@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Response, status
 
 from app.api.deps import AttendanceServiceDep, CurrentUserDep
+from app.domain.errors import GameNotFoundError
 from app.schemas.attendance import (
     AttendanceAnswer,
     AttendanceSheetRead,
@@ -23,7 +24,6 @@ from app.services.attendance_service import (
     TargetCheckedInError,
     TargetNotFoundError,
 )
-from app.services.game_service import GameNotFoundError
 
 router = APIRouter(prefix="/games/{game_id}", tags=["attendance"])
 

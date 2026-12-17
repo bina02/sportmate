@@ -16,7 +16,6 @@ from app.realtime.hub import RedisEventPublisher
 from app.repositories.account_key_repository import AccountKeyRepository
 from app.repositories.attendance_repository import AttendanceRepository
 from app.repositories.block_repository import BlockRepository
-from app.repositories.capacity_guard import build_capacity_guard
 from app.repositories.conversation_repository import ConversationRepository
 from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.game_repository import GameRepository
@@ -26,7 +25,6 @@ from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.push_subscription_repository import PushSubscriptionRepository
 from app.repositories.schedule_repository import ScheduleRepository
-from app.repositories.seat_offer_repository import SeatOfferRepository
 from app.repositories.sport_repository import SportRepository
 from app.repositories.user_repository import UserRepository
 from app.repositories.venue_repository import VenueRepository
@@ -34,6 +32,12 @@ from app.services.account_service import AccountService
 from app.services.attendance_service import AttendanceService
 from app.services.auth_service import AuthService
 from app.services.chat_service import ChatService
+from app.services.factory import (
+    build_attendance_service,
+    build_participation_queries,
+    build_participation_service,
+    build_withdrawal_service,
+)
 from app.services.game_booking_service import GameBookingService
 from app.services.game_cover_service import GameCoverService
 from app.services.game_service import GameService
@@ -42,6 +46,7 @@ from app.services.media_storage import MediaStorage, build_media_storage
 from app.services.notifications import NotificationService
 from app.services.oauth.providers import OAuthProvider, build_providers, oauth_http
 from app.services.oauth.service import OAuthService
+from app.services.participation_queries import ParticipationQueryService
 from app.services.participation_service import ParticipationService
 from app.services.phone_verification import (
     FirebasePhoneTokenVerifier,
@@ -53,6 +58,7 @@ from app.services.social_service import SocialService
 from app.services.user_service import UserService
 from app.services.venue_service import VenueService
 from app.services.web_push import PushSubscriptionService
+from app.services.withdrawal_service import WithdrawalService
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 RedisDep = Annotated[Redis, Depends(get_redis)]
@@ -98,17 +104,21 @@ def get_media_storage() -> MediaStorage:
 def get_profile_photo_service(
     session: SessionDep, storage: Annotated[MediaStorage, Depends(get_media_storage)]
 ) -> ProfilePhotoService:
-    return ProfilePhotoService(session, storage, get_settings().media_base_url)
+    return ProfilePhotoService(
+        session, UserRepository(session), storage, get_settings().media_base_url
+    )
 
 
 def get_game_cover_service(
     session: SessionDep, storage: Annotated[MediaStorage, Depends(get_media_storage)]
 ) -> GameCoverService:
-    return GameCoverService(session, storage, get_settings().media_base_url)
+    return GameCoverService(
+        session, GameRepository(session), storage, get_settings().media_base_url
+    )
 
 
 def get_game_booking_service(session: SessionDep) -> GameBookingService:
-    return GameBookingService(session)
+    return GameBookingService(session, GameRepository(session))
 
 
 def get_social_service(session: SessionDep) -> SocialService:
@@ -125,6 +135,8 @@ def get_game_service(session: SessionDep) -> GameService:
     return GameService(
         session,
         GameRepository(session),
+        ParticipationRepository(session),
+        ConversationRepository(session),
         SportRepository(session),
         VenueRepository(session),
         ScheduleRepository(session),
@@ -133,27 +145,23 @@ def get_game_service(session: SessionDep) -> GameService:
 
 
 def get_participation_service(session: SessionDep, redis: RedisDep) -> ParticipationService:
-    return ParticipationService(
-        session,
-        GameRepository(session),
-        ParticipationRepository(session),
-        FriendshipRepository(session),
-        ScheduleRepository(session),
-        SeatOfferRepository(session),
-        NotificationRepository(session),
-        AttendanceRepository(session),
-        HostTransferRepository(session),
-        BlockRepository(session),
-        build_capacity_guard(get_settings().capacity_guard, session, redis),
-    )
+    return build_participation_service(session, redis)
+
+
+def get_withdrawal_service(session: SessionDep, redis: RedisDep) -> WithdrawalService:
+    return build_withdrawal_service(session, redis)
+
+
+def get_participation_query_service(session: SessionDep) -> ParticipationQueryService:
+    return build_participation_queries(session)
 
 
 def get_account_service(
     session: SessionDep,
-    participations: Annotated[ParticipationService, Depends(get_participation_service)],
+    withdrawals: Annotated[WithdrawalService, Depends(get_withdrawal_service)],
     photos: Annotated[ProfilePhotoService, Depends(get_profile_photo_service)],
 ) -> AccountService:
-    return AccountService(session, UserRepository(session), participations, photos)
+    return AccountService(session, UserRepository(session), withdrawals, photos)
 
 
 def get_chat_service(session: SessionDep, redis: RedisDep) -> ChatService:
@@ -187,14 +195,7 @@ def get_host_transfer_service(session: SessionDep) -> HostTransferService:
 
 
 def get_attendance_service(session: SessionDep) -> AttendanceService:
-    return AttendanceService(
-        session,
-        GameRepository(session),
-        ParticipationRepository(session),
-        FriendshipRepository(session),
-        AttendanceRepository(session),
-        NotificationRepository(session),
-    )
+    return build_attendance_service(session)
 
 
 @lru_cache
@@ -270,6 +271,10 @@ PhoneVerificationServiceDep = Annotated[
 SocialServiceDep = Annotated[SocialService, Depends(get_social_service)]
 GameServiceDep = Annotated[GameService, Depends(get_game_service)]
 ParticipationServiceDep = Annotated[ParticipationService, Depends(get_participation_service)]
+WithdrawalServiceDep = Annotated[WithdrawalService, Depends(get_withdrawal_service)]
+ParticipationQueryServiceDep = Annotated[
+    ParticipationQueryService, Depends(get_participation_query_service)
+]
 
 # auto_error=False so a missing header gets the same 401 as a bad token
 # (HTTPBearer's own error is a 403 in older FastAPI releases).

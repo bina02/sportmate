@@ -9,21 +9,21 @@ from app.api.deps import (
     GameCoverServiceDep,
     GameServiceDep,
     OptionalUserDep,
-    ParticipationServiceDep,
     VerifiedUserDep,
+    WithdrawalServiceDep,
 )
 from app.api.v1.uploads import UPLOAD_GUARDS, UPLOAD_RESPONSES, read_upload
+from app.domain.errors import (
+    GameClosedError,
+    GameNotFoundError,
+    NotHostError,
+    ScheduleConflictError,
+)
 from app.domain.images import InvalidImageError
 from app.models import User
 from app.repositories.game_repository import GeoPoint
 from app.schemas.game import GameBooked, GameCancel, GameCreate, GameDetail, GameSummary
-from app.services.game_service import (
-    GameNotFoundError,
-    GameService,
-    InvalidGameError,
-    ScheduleConflictError,
-)
-from app.services.participation_service import GameClosedError, NotHostError
+from app.services.game_service import GameService, InvalidGameError
 
 router = APIRouter(prefix="/games", tags=["games"])
 
@@ -131,7 +131,7 @@ async def get_game(game_id: int, service: GameServiceDep, viewer: OptionalUserDe
 async def cancel_game(
     game_id: int,
     host: CurrentUserDep,
-    service: ParticipationServiceDep,
+    service: WithdrawalServiceDep,
     body: GameCancel | None = None,
 ) -> Response:
     """Host only. Call the game off before it starts; everyone in it is told.

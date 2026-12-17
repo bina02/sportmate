@@ -122,6 +122,41 @@ class GameRepository:
         ).where(Game.id == game_id)
         return (await self._session.execute(stmt)).one_or_none()
 
+    async def host_edit_state(self, game_id: int, *, lock: bool) -> Row | None:
+        """Host, status, booking and cover: what the host's edits to a game check.
+
+        With `lock`, the game row is held (`FOR UPDATE`) until the transaction ends.
+        """
+        stmt = select(Game.host_id, Game.status, Game.booking_status, Game.cover_url).where(
+            Game.id == game_id
+        )
+        if lock:
+            stmt = stmt.with_for_update()
+        return (await self._session.execute(stmt)).one_or_none()
+
+    async def set_booking(
+        self,
+        game_id: int,
+        *,
+        booking_status: BookingStatus | None = None,
+        court_no: str | None = None,
+    ) -> None:
+        """Set whichever of the two is given; nothing when neither is."""
+        values: dict[str, object] = {}
+        if booking_status is not None:
+            values["booking_status"] = booking_status
+        if court_no:
+            values["court_no"] = court_no
+        if values:
+            # A plain UPDATE, not the ORM: the booking is not seat state, so it must not
+            # bump the optimistic-lock version and fail a player's application meanwhile.
+            await self._session.execute(update(Game).where(Game.id == game_id).values(**values))
+
+    async def set_cover(self, game_id: int, url: str | None) -> None:
+        # A plain UPDATE, not the ORM: the cover is not seat state, so it must not bump
+        # the optimistic-lock version and fail a player's application made meanwhile.
+        await self._session.execute(update(Game).where(Game.id == game_id).values(cover_url=url))
+
     async def with_free_seats_and_waiters(self, now: datetime) -> list[int]:
         """Upcoming free-join games that have both a free seat and someone waiting."""
         waiting = (

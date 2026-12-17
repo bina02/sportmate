@@ -30,7 +30,7 @@ DELETE /games/{id}/participations/me         (the friend) -> 204, place freed, n
 - The place is **held**, not just promised: it counts against the capacity while the
   friend decides, so the group still lands together and cannot be split by a stranger
   taking the seat in between.
-- The worker (`ParticipationService.expire_invitations`) takes out friends whose time is
+- The worker (`WithdrawalService.expire_invitations`) takes out friends whose time is
   up, under the game's exclusive seat lock, and passes the freed seats to the waitlist
   with the same `SeatHandover` as any cancellation. The applicant is told
   (`COMPANION_DECLINED`, `data.reason` `DECLINED` or `EXPIRED`).
@@ -90,7 +90,8 @@ accounts to many games at once.
 
 None of this changes how seats are counted. Every place that is freed (a friend saying
 no, an invitation running out, a removal) goes through the same path as a cancellation:
-exclusive seat lock, row lock, `SeatHandover.pass_on`, commit. Confirming takes the
+exclusive seat lock, row lock, `SeatHandover.pass_on`, commit (all of them live in
+`WithdrawalService`). Confirming takes the
 shared seat lock, like accepting a seat offer, so it cannot overlap with the worker
 freeing the same place. `test_removing_and_leaving_at_once_frees_one_seat` checks that a
 removal racing the player's own cancellation frees exactly one seat.

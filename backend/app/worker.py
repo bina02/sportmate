@@ -18,23 +18,21 @@ from app.core.database import SessionLocal
 from app.core.redis import redis_client
 from app.domain.notifications import Notifier
 from app.realtime.hub import RedisEventPublisher
-from app.repositories.attendance_repository import AttendanceRepository
-from app.repositories.block_repository import BlockRepository
-from app.repositories.capacity_guard import build_capacity_guard
-from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.game_repository import GameRepository
-from app.repositories.host_transfer_repository import HostTransferRepository
 from app.repositories.notification_repository import NotificationRepository
-from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.push_subscription_repository import PushSubscriptionRepository
-from app.repositories.schedule_repository import ScheduleRepository
-from app.repositories.seat_offer_repository import SeatOfferRepository
 from app.services.attendance_service import AttendanceService
+from app.services.factory import (
+    build_attendance_service,
+    build_lifecycle_service,
+    build_waitlist_service,
+    build_withdrawal_service,
+)
 from app.services.game_lifecycle_service import GameLifecycleService
 from app.services.notifications import LiveNotifier, NotificationDispatcher
-from app.services.participation_service import ParticipationService
-from app.services.waitlist_service import SeatHandover, WaitlistService
+from app.services.waitlist_service import WaitlistService
 from app.services.web_push import FanOutNotifier, VapidPushSender, WebPushNotifier
+from app.services.withdrawal_service import WithdrawalService
 
 logger = logging.getLogger(__name__)
 
@@ -43,47 +41,16 @@ logger = logging.getLogger(__name__)
 class _Services:
     lifecycle: GameLifecycleService
     waitlist: WaitlistService
-    participation: ParticipationService
+    withdrawal: WithdrawalService
     attendance: AttendanceService
 
 
 def _services(session: AsyncSession) -> _Services:
-    games = GameRepository(session)
-    participations = ParticipationRepository(session)
-    offers = SeatOfferRepository(session)
-    outbox = NotificationRepository(session)
-    guard = build_capacity_guard(get_settings().capacity_guard, session, redis_client)
     return _Services(
-        lifecycle=GameLifecycleService(session, games, participations, outbox),
-        waitlist=WaitlistService(
-            session,
-            games,
-            participations,
-            offers,
-            outbox,
-            SeatHandover(games, participations, offers, outbox, guard),
-        ),
-        participation=ParticipationService(
-            session,
-            games,
-            participations,
-            FriendshipRepository(session),
-            ScheduleRepository(session),
-            offers,
-            outbox,
-            AttendanceRepository(session),
-            HostTransferRepository(session),
-            BlockRepository(session),
-            guard,
-        ),
-        attendance=AttendanceService(
-            session,
-            games,
-            participations,
-            FriendshipRepository(session),
-            AttendanceRepository(session),
-            outbox,
-        ),
+        lifecycle=build_lifecycle_service(session),
+        waitlist=build_waitlist_service(session, redis_client),
+        withdrawal=build_withdrawal_service(session, redis_client),
+        attendance=build_attendance_service(session),
     )
 
 
@@ -106,7 +73,7 @@ async def expire_offers(services: _Services) -> None:
 
 
 async def expire_invitations(services: _Services) -> None:
-    unanswered = await services.participation.expire_invitations()
+    unanswered = await services.withdrawal.expire_invitations()
     if unanswered:
         logger.info("freed %d place(s) of friends who did not confirm", unanswered)
 

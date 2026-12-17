@@ -27,8 +27,12 @@ backend/            FastAPI service
   app/
     api/            HTTP layer: routers and dependency wiring (thin)
     schemas/        Pydantic request/response models
-    services/       Use cases and business rules
-    domain/         Value types and interfaces (enums, CapacityGuard)
+    services/       Use cases and business rules, e.g. for a game's places:
+      participation_service.py  taking a place (join, confirm, approve/reject)
+      withdrawal_service.py     giving it back (leave, remove, call off, expiry, account deletion)
+      participation_queries.py  read side (roster, my games)
+      factory.py                wiring shared by the API (api/deps.py) and the worker
+    domain/         Value types, interfaces and shared errors (enums, CapacityGuard, errors.py)
     repositories/   Database access
     models/         SQLAlchemy ORM tables
     core/           Settings, DB engine, Redis client

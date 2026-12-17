@@ -43,6 +43,10 @@ class ConversationRepository:
     async def get(self, conversation_id: int) -> Conversation | None:
         return await self._session.get(Conversation, conversation_id)
 
+    def add_for_game(self, game_id: int) -> None:
+        """The chat of a game that is being posted (one per game)."""
+        self._session.add(Conversation(type=ConversationType.GAME, game_id=game_id))
+
     async def get_or_create_dm(self, a: int, b: int) -> Conversation:
         """The one DM between two users. Concurrent first messages end with one row."""
         key = dm_key(a, b)

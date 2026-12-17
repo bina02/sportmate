@@ -5,21 +5,20 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 from app.api.deps import (
     CurrentUserDep,
     OptionalUserDep,
+    ParticipationQueryServiceDep,
     ParticipationServiceDep,
     RateLimiterDep,
     VerifiedUserDep,
+    WithdrawalServiceDep,
 )
 from app.core.config import get_settings
 from app.core.rate_limit import RateLimiter
-from app.schemas.participation import ParticipationRead, RosterRead
-from app.services.game_service import GameNotFoundError, ScheduleConflictError
-from app.services.participation_service import (
-    ROSTER_PAGE_DEFAULT,
-    ROSTER_PAGE_MAX,
+from app.domain.errors import (
     AlreadyAppliedError,
     CannotRemoveError,
     GameClosedError,
     GameFullError,
+    GameNotFoundError,
     GroupTooLargeError,
     HostCannotLeaveError,
     InvalidCompanionsError,
@@ -33,8 +32,11 @@ from app.services.participation_service import (
     NotPendingError,
     ParticipationError,
     RequestNotFoundError,
+    ScheduleConflictError,
     SeatOfferExpiredError,
 )
+from app.schemas.participation import ParticipationRead, RosterRead
+from app.services.participation_queries import ROSTER_PAGE_DEFAULT, ROSTER_PAGE_MAX
 
 router = APIRouter(prefix="/games/{game_id}/participations", tags=["participations"])
 
@@ -90,7 +92,7 @@ def _http_error(exc: _Failure) -> HTTPException:
 async def get_roster(
     game_id: int,
     viewer: OptionalUserDep,
-    service: ParticipationServiceDep,
+    service: ParticipationQueryServiceDep,
     limit: Annotated[
         int,
         Query(ge=1, le=ROSTER_PAGE_MAX, description="Host only: page size of pending/waitlist"),
@@ -162,9 +164,7 @@ async def join_game(
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
-async def leave_game(
-    game_id: int, user: CurrentUserDep, service: ParticipationServiceDep
-) -> Response:
+async def leave_game(game_id: int, user: CurrentUserDep, service: WithdrawalServiceDep) -> Response:
     """Cancel your own place, waitlist spot or request. Friends you applied with stay in."""
     try:
         await service.cancel(game_id, user)
@@ -208,7 +208,7 @@ async def confirm_invitation(
 
 @router.post("/{participation_id}/remove", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_player(
-    game_id: int, participation_id: int, host: CurrentUserDep, service: ParticipationServiceDep
+    game_id: int, participation_id: int, host: CurrentUserDep, service: WithdrawalServiceDep
 ) -> Response:
     """Host only. Takes a seated or waiting player out; they cannot apply again.
 

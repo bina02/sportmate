@@ -51,6 +51,17 @@ participation per user and game.
 
 ## Design decisions
 
+**Three services, split by what they do to a place.** `ParticipationService`
+(`app/services/participation_service.py`) takes places: applying, saying yes to a
+friend, taking a held seat, and the host's approve/reject. `WithdrawalService`
+(`withdrawal_service.py`) gives them back: leaving, the host removing a player or
+calling the whole game off, invitations running out (worker) and account deletion.
+Seats change only through `CapacityGuard`, and a freed seat always goes to the
+waitlist through `SeatHandover`.
+`ParticipationQueryService` (`participation_queries.py`) is the read side: the roster
+and "my games", with places in line and held seats; it takes no locks. Rule
+violations shared by these and the routes live in `app/domain/errors.py`.
+
 **Seats go through `CapacityGuard`.** `ParticipationService` never updates
 `games.current_count` itself. It asks the guard selected by the `CAPACITY_GUARD`
 setting; the default is `conditional_update`, a single

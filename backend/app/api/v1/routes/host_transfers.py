@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException, Response, status
 
 from app.api.deps import CurrentUserDep, HostTransferServiceDep
+from app.domain.errors import GameNotFoundError
 from app.schemas.host_transfer import HostTransferRead, HostTransferRequest
-from app.services.game_service import GameNotFoundError
 from app.services.host_transfer_service import (
     GameClosedError,
     HostTransferError,

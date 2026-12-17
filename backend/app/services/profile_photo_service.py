@@ -1,10 +1,10 @@
 """The profile picture (avatar) and the photos shown with the self-introduction."""
 
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.images import AVATAR, PROFILE_PHOTO, ImageSpec
-from app.models import User, UserPhoto
+from app.models import User
+from app.repositories.user_repository import UserRepository
 from app.services.media_storage import MediaStorage
 from app.services.pictures import StoredPictures
 
@@ -21,8 +21,11 @@ class PhotoNotFoundError(Exception):
 
 
 class ProfilePhotoService:
-    def __init__(self, session: AsyncSession, storage: MediaStorage, base_url: str) -> None:
+    def __init__(
+        self, session: AsyncSession, users: UserRepository, storage: MediaStorage, base_url: str
+    ) -> None:
         self._session = session
+        self._users = users
         self._pictures = StoredPictures(storage, base_url)
 
     async def set_avatar(self, user: User, upload: bytes) -> User:
@@ -49,18 +52,15 @@ class ProfilePhotoService:
 
         # Two uploads at once must not both take the last place: lock the user row,
         # then count.
-        await self._session.execute(select(User.id).where(User.id == user.id).with_for_update())
-        count = await self._session.scalar(
-            select(func.count()).select_from(UserPhoto).where(UserPhoto.user_id == user.id)
-        )
+        count = await self._users.count_photos_locked(user.id)
         if count >= MAX_PROFILE_PHOTOS:
             await self._session.rollback()
             await self._discard(url)
             raise TooManyPhotosError
 
-        self._session.add(UserPhoto(user_id=user.id, url=url))
+        self._users.add_photo(user.id, url)
         await self._commit_or_discard(url)
-        await self._session.refresh(user, ["photos"])
+        await self._users.load_photos(user)
         return user
 
     async def delete_photo(self, user: User, photo_id: int) -> User:
@@ -71,7 +71,7 @@ class ProfilePhotoService:
         user.photos.remove(photo)
         await self._session.commit()
         await self._discard(url)
-        await self._session.refresh(user, ["photos"])
+        await self._users.load_photos(user)
         return user
 
     async def detach_all(self, user: User) -> list[str]:
@@ -80,7 +80,7 @@ class ProfilePhotoService:
         Not committed: the caller commits with the rest of its change, then passes the
         URLs to `discard_all` so no object goes before the rows that point at it.
         """
-        await self._session.refresh(user, ["photos"])
+        await self._users.load_photos(user)
         urls = [p.url for p in user.photos]
         if user.avatar_url:
             urls.append(user.avatar_url)

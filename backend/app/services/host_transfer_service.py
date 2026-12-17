@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.enums import HostTransferStatus, NotificationKind, ParticipationStatus
+from app.domain.errors import GameNotFoundError
 from app.domain.notifications import Notification
 from app.models import Game, HostTransfer, User
 from app.models.game import LIVE_GAME_STATUSES
@@ -10,7 +11,6 @@ from app.repositories.game_repository import GameRepository
 from app.repositories.host_transfer_repository import HostTransferRepository
 from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
-from app.services.game_service import GameNotFoundError
 
 
 class HostTransferError(Exception):
