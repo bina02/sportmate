@@ -82,6 +82,13 @@ export function describeNotification(n: AppNotification): { text: string; to: st
       return { text: `${who}からフレンド申請が届きました。`, to: "/friends" };
     case "FRIEND_ACCEPTED":
       return { text: `${who}とフレンドになりました。`, to: "/friends" };
+    case "LOGIN_METHOD_ADDED": {
+      const provider = n.data.provider === "line" ? "LINE" : "Google";
+      return {
+        text: `電話番号の確認により、このアカウントに${provider}でのログインが追加されました。心当たりがない場合は設定から連携を解除してください。`,
+        to: "/profile/edit",
+      };
+    }
     default:
       return { text: "新しいお知らせがあります。", to: gamePage };
   }
