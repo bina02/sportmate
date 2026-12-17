@@ -11,6 +11,19 @@ variable "github_repository" {
   default     = "bina02/sportmate"
 }
 
+# GitHub puts these numeric ids in the token's subject for repositories created or
+# renamed since July 2026 ("repo:owner@<owner id>/name@<repo id>:..."). They never
+# change, even on a rename. gh api repos/<owner>/<name> --jq '.owner.id, .id'
+variable "github_owner_id" {
+  type    = number
+  default = 172256267
+}
+
+variable "github_repository_id" {
+  type    = number
+  default = 1493799816
+}
+
 variable "github_deploy_enabled" {
   description = "Create the OIDC provider and deploy role for GitHub Actions."
   type        = bool
@@ -50,7 +63,11 @@ data "aws_iam_policy_document" "github_assume" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:environment:production"]
+      # Both subject formats: ids (this repository's) and the classic name-only one.
+      values = [
+        "repo:${split("/", var.github_repository)[0]}@${var.github_owner_id}/${split("/", var.github_repository)[1]}@${var.github_repository_id}:environment:production",
+        "repo:${var.github_repository}:environment:production",
+      ]
     }
   }
 }
