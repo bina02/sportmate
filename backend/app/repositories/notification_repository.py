@@ -31,20 +31,28 @@ class NotificationRepository:
                 rows,
             )
 
-    async def claim_unsent(self, limit: int) -> Sequence[NotificationOutbox]:
-        """The oldest undelivered rows, locked. Rows another worker holds are skipped."""
-        stmt = (
-            select(NotificationOutbox)
+    async def claim_unsent(self, limit: int, now: datetime) -> Sequence[NotificationOutbox]:
+        """Take the oldest undelivered rows off the queue by setting `sent_at`.
+
+        One statement: rows another worker is claiming are skipped. Once the caller
+        commits, no other run picks them again, whatever happens to the delivery.
+        """
+        oldest = (
+            select(NotificationOutbox.id)
             .where(NotificationOutbox.sent_at.is_(None))
             .order_by(NotificationOutbox.id)
             .limit(limit)
             .with_for_update(skip_locked=True)
         )
-        return (await self._session.scalars(stmt)).all()
-
-    @staticmethod
-    def mark_sent(row: NotificationOutbox, now: datetime) -> None:
-        row.sent_at = now
+        stmt = (
+            update(NotificationOutbox)
+            .where(NotificationOutbox.id.in_(oldest.scalar_subquery()))
+            .values(sent_at=now)
+            .returning(NotificationOutbox)
+            .execution_options(synchronize_session=False)
+        )
+        rows = (await self._session.scalars(stmt)).all()
+        return sorted(rows, key=lambda row: row.id)
 
     async def list_for_user(
         self, user_id: int, *, before_id: int | None, limit: int

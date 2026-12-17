@@ -45,6 +45,12 @@ class PushSubscriptionRepository:
                 delete(PushSubscription).where(PushSubscription.endpoint.in_(endpoints))
             )
 
-    async def of_user(self, user_id: int) -> Sequence[PushSubscription]:
-        stmt = select(PushSubscription).where(PushSubscription.user_id == user_id)
+    async def of_users(self, user_ids: Collection[int]) -> Sequence[PushSubscription]:
+        if not user_ids:
+            return []
+        stmt = (
+            select(PushSubscription)
+            .where(PushSubscription.user_id.in_(user_ids))
+            .order_by(PushSubscription.id)
+        )
         return (await self._session.scalars(stmt)).all()
