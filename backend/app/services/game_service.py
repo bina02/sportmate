@@ -3,6 +3,7 @@ from datetime import UTC, date, datetime, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.enums import ConversationType, ParticipationStatus
+from app.domain.errors import GameNotFoundError, ScheduleConflictError
 from app.domain.schedule import MIN_PLAYERS_CHECK_BEFORE
 from app.domain.time import start_of_day
 from app.models import Conversation, Game, Participation, User
@@ -14,20 +15,8 @@ from app.repositories.venue_repository import VenueRepository
 from app.schemas.game import GameCreate
 
 
-class GameNotFoundError(Exception):
-    pass
-
-
 class InvalidGameError(Exception):
     """The request is well-formed but refers to something that does not exist."""
-
-
-class ScheduleConflictError(Exception):
-    """These users already have a live game (joined, waiting or pending) at that time."""
-
-    def __init__(self, user_ids: list[int]) -> None:
-        super().__init__(user_ids)
-        self.user_ids = user_ids
 
 
 class GameService:

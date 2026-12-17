@@ -18,6 +18,13 @@ from app.domain.enums import (
     ParticipationStatus,
     SeatOfferStatus,
 )
+from app.domain.errors import (
+    GameClosedError,
+    GameNotFoundError,
+    NotHostError,
+    ParticipationError,
+    ScheduleConflictError,
+)
 from app.domain.notifications import Notification
 from app.models import Game, Participation, User
 from app.repositories.attendance_repository import AttendanceRepository
@@ -29,7 +36,6 @@ from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.schedule_repository import ScheduleRepository
 from app.repositories.seat_offer_repository import SeatOfferRepository
-from app.services.game_service import GameNotFoundError, ScheduleConflictError
 from app.services.waitlist_service import (
     SeatHandover,
     booking_needed,
@@ -38,14 +44,6 @@ from app.services.waitlist_service import (
 )
 
 __all__ = ["MAX_COMPANIONS", "ParticipationService"]
-
-
-class ParticipationError(Exception):
-    """A request that the participation rules turn down."""
-
-
-class GameClosedError(ParticipationError):
-    """The game was cancelled, has finished or has already started."""
 
 
 class AlreadyAppliedError(ParticipationError):
@@ -100,10 +98,6 @@ class CannotRemoveError(ParticipationError):
 
 
 class HostCannotLeaveError(ParticipationError):
-    pass
-
-
-class NotHostError(ParticipationError):
     pass
 
 

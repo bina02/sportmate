@@ -8,10 +8,9 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.enums import BookingStatus
+from app.domain.errors import GameClosedError, GameNotFoundError, NotHostError
 from app.models import Game, User
 from app.models.game import LIVE_GAME_STATUSES
-from app.services.game_service import GameNotFoundError
-from app.services.participation_service import GameClosedError, NotHostError
 
 
 class GameBookingService:

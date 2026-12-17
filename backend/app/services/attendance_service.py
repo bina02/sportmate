@@ -26,6 +26,7 @@ from app.domain.enums import (
     NotificationKind,
     ParticipationStatus,
 )
+from app.domain.errors import GameNotFoundError
 from app.domain.notifications import Notification
 from app.domain.time import OKINAWA_TZ, start_of_day
 from app.models import Game, Participation, User
@@ -35,7 +36,6 @@ from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.game_repository import GameRepository
 from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
-from app.services.game_service import GameNotFoundError
 
 
 class AttendanceError(Exception):

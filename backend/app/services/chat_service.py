@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.chat import GAME_CHAT_OPEN_AFTER_END, game_is_over
 from app.domain.enums import ConversationType
+from app.domain.errors import GameNotFoundError
 from app.domain.events import EventPublisher
 from app.models import Conversation, Game, Message, User
 from app.repositories.block_repository import BlockRepository
@@ -12,7 +13,6 @@ from app.repositories.conversation_repository import ConversationRepository
 from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.game_repository import GameRepository
 from app.repositories.user_repository import UserRepository
-from app.services.game_service import GameNotFoundError
 from app.services.user_service import UserNotFoundError
 
 

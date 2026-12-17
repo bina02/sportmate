@@ -7,12 +7,11 @@ web app (frontend/src/sportCover.ts), so the API only stores what was uploaded.
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.errors import GameClosedError, GameNotFoundError, NotHostError
 from app.domain.images import GAME_COVER
 from app.models import Game, User
 from app.models.game import LIVE_GAME_STATUSES
-from app.services.game_service import GameNotFoundError
 from app.services.media_storage import MediaStorage
-from app.services.participation_service import GameClosedError, NotHostError
 from app.services.pictures import StoredPictures
 
 

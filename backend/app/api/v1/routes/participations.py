@@ -11,14 +11,19 @@ from app.api.deps import (
 )
 from app.core.config import get_settings
 from app.core.rate_limit import RateLimiter
+from app.domain.errors import (
+    GameClosedError,
+    GameNotFoundError,
+    NotHostError,
+    ParticipationError,
+    ScheduleConflictError,
+)
 from app.schemas.participation import ParticipationRead, RosterRead
-from app.services.game_service import GameNotFoundError, ScheduleConflictError
 from app.services.participation_service import (
     ROSTER_PAGE_DEFAULT,
     ROSTER_PAGE_MAX,
     AlreadyAppliedError,
     CannotRemoveError,
-    GameClosedError,
     GameFullError,
     GroupTooLargeError,
     HostCannotLeaveError,
@@ -28,10 +33,8 @@ from app.services.participation_service import (
     NoInvitationError,
     NoSeatOfferError,
     NotFriendsError,
-    NotHostError,
     NotParticipatingError,
     NotPendingError,
-    ParticipationError,
     RequestNotFoundError,
     SeatOfferExpiredError,
 )

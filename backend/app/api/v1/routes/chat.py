@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from app.api.deps import ChatServiceDep, CurrentUserDep
+from app.domain.errors import GameNotFoundError
 from app.schemas.chat import (
     ConversationRead,
     DmCreate,
@@ -22,7 +23,6 @@ from app.services.chat_service import (
     ReadOnlyError,
     SelfTargetError,
 )
-from app.services.game_service import GameNotFoundError
 from app.services.user_service import UserNotFoundError
 
 router = APIRouter(tags=["chat"])
