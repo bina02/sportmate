@@ -57,10 +57,6 @@ function SocialSignupForm({ pending }: { pending: SignupState }) {
     } catch (err) {
       if (err instanceof ApiError && err.status === 400) {
         setError("登録の有効期限(30分)が切れました。ログイン画面からもう一度お試しください。");
-      } else if (err instanceof ApiError && err.detail === "line_in_use") {
-        setError(
-          "このLINEアカウントは別のSportMateアカウントの本人確認に使われています。そのアカウントにメールアドレスかGoogleでログインし、LINEを連携し直してください。",
-        );
       } else if (err instanceof ApiError && err.status === 409) {
         setError("このアカウントはすでに登録されています。ログイン画面からログインしてください。");
       } else {

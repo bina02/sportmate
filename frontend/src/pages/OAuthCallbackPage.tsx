@@ -109,9 +109,6 @@ function loginErrorMessage(err: unknown, provider: AuthProviderName): string {
 }
 
 function linkErrorMessage(err: unknown, provider: AuthProviderName): string {
-  if (err instanceof ApiError && err.detail === "line_in_use") {
-    return "このLINEアカウントは別のSportMateアカウントの本人確認に使われています。そのアカウントを退会するまで、ほかのアカウントには連携できません。";
-  }
   if (err instanceof ApiError && err.status === 409) {
     return err.detail === "identity_taken"
       ? `この${PROVIDER_LABELS[provider]}アカウントは別のSportMateアカウントで使われています。`

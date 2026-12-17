@@ -11,7 +11,7 @@
 | POST | `/api/v1/auth/oauth/signup` | – | Sign-up token + nickname, birth date, area → new account, signed in |
 | GET | `/api/v1/auth/identities` | Bearer | Password set? Which LINE/Google accounts are linked |
 | POST | `/api/v1/auth/oauth/{provider}/link` | Bearer | Link a LINE/Google account to the signed-in user |
-| DELETE | `/api/v1/auth/identities/{provider}` | Bearer | Unlink (refused if it is the only way to log in). Unlinking LINE clears the verification unless a phone is verified ([phone-verification.md](phone-verification.md#what-is-stored)) |
+| DELETE | `/api/v1/auth/identities/{provider}` | Bearer | Unlink (refused if it is the only way to log in) |
 | GET | `/api/v1/users/me` | Bearer | Own profile, including email and birth date |
 | PATCH | `/api/v1/users/me` | Bearer | Partial update of nickname, bio, home area |
 | DELETE | `/api/v1/users/me` | Bearer | Delete the account (退会); body `{"password"}`, null for LINE/Google-only accounts |
@@ -202,11 +202,6 @@ separate permission review), so the app does not ask LINE for it and a LINE acco
 created without an email (the column is nullable; PostgreSQL treats NULLs as distinct under the
 unique constraint). Accounts made this way have no password and cannot log in by
 password; unlinking the last login method is refused.
-
-**One LINE account verifies one account.** A LINE account stands in for a phone
-check, so it is tied to the account it verified, even after being unlinked, until that
-account is deleted. Linking it to (or signing up with it as) another account answers
-409 `line_in_use` ([phone-verification.md](phone-verification.md#what-is-stored)).
 
 **Configuration.** A provider is offered only when both its id and secret are set
 (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `LINE_CHANNEL_ID`/`LINE_CHANNEL_SECRET`).

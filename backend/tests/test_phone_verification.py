@@ -4,7 +4,6 @@ import base64
 import json
 import random
 import time
-from uuid import uuid4
 
 import httpx
 import jwt
@@ -26,7 +25,7 @@ from app.services.phone_verification import (
 from tests.conftest import bearer
 from tests.test_account_deletion import deleted_ok
 from tests.test_min_players import move_start
-from tests.test_oauth import callback, fakes, social_signup, start  # noqa: F401 (fixture)
+from tests.test_oauth import callback, fakes, social_signup  # noqa: F401 (fixture)
 from tests.test_participations import create_game, join, joined_ok
 from tests.test_social import uid
 
@@ -255,98 +254,6 @@ async def test_no_shows_come_back_with_the_same_line_account(
     )
     assert r.status_code == 201, r.text
     assert (await record_of(client, viewer, r.json()["user"]["id"]))["no_show"] == 2
-
-
-# --- One LINE account, one active account -----------------------------------------
-
-
-async def link_line(client, token: str, subject: str, line) -> httpx.Response:
-    state, flow = await start(client, "line", purpose="link")
-    line.accounts["link"] = ExternalAccount(AuthProvider.LINE, subject, None, False, "x", None)
-    return await client.post(
-        "/api/v1/auth/oauth/line/link",
-        json={"code": "link", "state": state, "flow_token": flow},
-        headers=bearer(token),
-    )
-
-
-async def is_verified(client, user: dict) -> bool:
-    me = await client.get(ME, headers=bearer(user["access_token"]))
-    return me.json()["identity_verified"]
-
-
-async def test_a_line_account_verifies_one_active_account(
-    client,
-    signup,
-    fakes,  # noqa: F811
-    phone_required,
-):
-    _, line = fakes
-    first, second = await signup(), await signup()
-    subject = uuid4().hex
-    assert (await link_line(client, first["access_token"], subject, line)).status_code == 200
-    assert await is_verified(client, first)
-
-    # Unlinked: the account is no longer verified, and the LINE account stays its own.
-    r = await client.delete("/api/v1/auth/identities/line", headers=bearer(first["access_token"]))
-    assert r.status_code == 204
-    assert not await is_verified(client, first)
-    r = await link_line(client, second["access_token"], subject, line)
-    assert (r.status_code, r.json()["detail"]) == (409, "line_in_use")
-    assert not await is_verified(client, second)
-
-    # Nor can it sign up a fresh account.
-    line.accounts["login"] = ExternalAccount(AuthProvider.LINE, subject, None, False, "x", None)
-    r = await callback(client, "line", "login")
-    assert r.json()["result"] == "signup_required"
-    r = await client.post(
-        "/api/v1/auth/oauth/signup",
-        json={
-            "signup_token": r.json()["signup_token"],
-            "nickname": "x",
-            "birth_date": "2000-04-01",
-        },
-    )
-    assert (r.status_code, r.json()["detail"]) == (409, "line_in_use")
-
-    # Its own account may link it again, and is verified again.
-    assert (await link_line(client, first["access_token"], subject, line)).status_code == 200
-    assert await is_verified(client, first)
-
-    # Once that account is deleted, the LINE account is free (and brings its record).
-    await deleted_ok(client, first)
-    assert (await link_line(client, second["access_token"], subject, line)).status_code == 200
-    assert await is_verified(client, second)
-
-
-async def test_unlinking_line_keeps_a_phone_verification(
-    client,
-    signup,
-    fakes,  # noqa: F811
-    phone_required,
-):
-    _, line = fakes
-    user = await signup()
-    await verified_ok(client, user, random_mobile())
-    assert (await link_line(client, user["access_token"], uuid4().hex, line)).status_code == 200
-    r = await client.delete("/api/v1/auth/identities/line", headers=bearer(user["access_token"]))
-    assert r.status_code == 204
-    assert await is_verified(client, user)
-
-
-async def test_a_second_line_account_does_not_verify(
-    client,
-    signup,
-    fakes,  # noqa: F811
-    phone_required,
-):
-    _, line = fakes
-    user = await signup()
-    assert (await link_line(client, user["access_token"], uuid4().hex, line)).status_code == 200
-    await client.delete("/api/v1/auth/identities/line", headers=bearer(user["access_token"]))
-    # Another LINE account is a way to log in, but the account keeps its first LINE key.
-    assert (await link_line(client, user["access_token"], uuid4().hex, line)).status_code == 200
-    assert not await is_verified(client, user)
 
 
 async def test_us_number_follows_the_record_too(client, signup, phone_required):

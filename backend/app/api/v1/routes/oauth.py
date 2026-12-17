@@ -24,7 +24,6 @@ from app.services.oauth.service import (
     IdentityTakenError,
     InvalidFlowError,
     LastLoginMethodError,
-    LineInUseError,
     OAuthService,
     ProviderAlreadyLinkedError,
     SignedIn,
@@ -37,8 +36,6 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 # Fixed `detail` strings the web app matches on to show its own message.
 EMAIL_IN_USE = "email_in_use"
 IDENTITY_TAKEN = "identity_taken"
-# The LINE account verified another account that still exists (one LINE, one account).
-LINE_IN_USE = "line_in_use"
 
 
 def _session(user) -> TokenResponse:
@@ -57,8 +54,6 @@ def _flow_errors(exc: Exception) -> HTTPException:
             return HTTPException(status.HTTP_409_CONFLICT, EMAIL_IN_USE)
         case IdentityTakenError():
             return HTTPException(status.HTTP_409_CONFLICT, IDENTITY_TAKEN)
-        case LineInUseError():
-            return HTTPException(status.HTTP_409_CONFLICT, LINE_IN_USE)
     raise exc
 
 
@@ -102,11 +97,7 @@ async def callback(
 
 @router.post("/oauth/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 async def signup(body: OAuthSignupRequest, service: OAuthServiceDep) -> TokenResponse:
-    """Create the account for a new LINE/Google user with the profile fields they entered.
-
-    409 `line_in_use`: the LINE account verified another account that still exists;
-    log in to that one (and link LINE again there).
-    """
+    """Create the account for a new LINE/Google user with the profile fields they entered."""
     profile = SocialProfile(
         nickname=body.nickname,
         birth_date=body.birth_date,
@@ -131,10 +122,7 @@ async def login_methods(user: CurrentUserDep, service: OAuthServiceDep) -> Login
 async def link(
     provider: str, body: OAuthCallbackRequest, user: CurrentUserDep, service: OAuthServiceDep
 ) -> LoginMethods:
-    """Link a LINE/Google account to the signed-in user (start with purpose "link").
-
-    409 `line_in_use`: the LINE account verified another account that still exists.
-    """
+    """Link a LINE/Google account to the signed-in user (start with purpose "link")."""
     try:
         await service.link(user, provider, body.code, body.state, body.flow_token)
     except ProviderAlreadyLinkedError:
