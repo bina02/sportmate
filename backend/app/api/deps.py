@@ -16,7 +16,6 @@ from app.realtime.hub import RedisEventPublisher
 from app.repositories.account_key_repository import AccountKeyRepository
 from app.repositories.attendance_repository import AttendanceRepository
 from app.repositories.block_repository import BlockRepository
-from app.repositories.capacity_guard import build_capacity_guard
 from app.repositories.conversation_repository import ConversationRepository
 from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.game_repository import GameRepository
@@ -26,7 +25,6 @@ from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.push_subscription_repository import PushSubscriptionRepository
 from app.repositories.schedule_repository import ScheduleRepository
-from app.repositories.seat_offer_repository import SeatOfferRepository
 from app.repositories.sport_repository import SportRepository
 from app.repositories.user_repository import UserRepository
 from app.repositories.venue_repository import VenueRepository
@@ -34,6 +32,12 @@ from app.services.account_service import AccountService
 from app.services.attendance_service import AttendanceService
 from app.services.auth_service import AuthService
 from app.services.chat_service import ChatService
+from app.services.factory import (
+    build_attendance_service,
+    build_participation_queries,
+    build_participation_service,
+    build_withdrawal_service,
+)
 from app.services.game_booking_service import GameBookingService
 from app.services.game_cover_service import GameCoverService
 from app.services.game_service import GameService
@@ -141,37 +145,15 @@ def get_game_service(session: SessionDep) -> GameService:
 
 
 def get_participation_service(session: SessionDep, redis: RedisDep) -> ParticipationService:
-    return ParticipationService(
-        session,
-        GameRepository(session),
-        ParticipationRepository(session),
-        FriendshipRepository(session),
-        ScheduleRepository(session),
-        SeatOfferRepository(session),
-        NotificationRepository(session),
-        BlockRepository(session),
-        build_capacity_guard(get_settings().capacity_guard, session, redis),
-    )
+    return build_participation_service(session, redis)
 
 
 def get_withdrawal_service(session: SessionDep, redis: RedisDep) -> WithdrawalService:
-    return WithdrawalService(
-        session,
-        GameRepository(session),
-        ParticipationRepository(session),
-        SeatOfferRepository(session),
-        NotificationRepository(session),
-        AttendanceRepository(session),
-        HostTransferRepository(session),
-        UserRepository(session),
-        build_capacity_guard(get_settings().capacity_guard, session, redis),
-    )
+    return build_withdrawal_service(session, redis)
 
 
 def get_participation_query_service(session: SessionDep) -> ParticipationQueryService:
-    return ParticipationQueryService(
-        GameRepository(session), ParticipationRepository(session), SeatOfferRepository(session)
-    )
+    return build_participation_queries(session)
 
 
 def get_account_service(
@@ -213,14 +195,7 @@ def get_host_transfer_service(session: SessionDep) -> HostTransferService:
 
 
 def get_attendance_service(session: SessionDep) -> AttendanceService:
-    return AttendanceService(
-        session,
-        GameRepository(session),
-        ParticipationRepository(session),
-        FriendshipRepository(session),
-        AttendanceRepository(session),
-        NotificationRepository(session),
-    )
+    return build_attendance_service(session)
 
 
 @lru_cache
