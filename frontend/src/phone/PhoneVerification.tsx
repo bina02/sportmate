@@ -2,10 +2,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { ApiError } from "../api/client";
-import { verifyPhone } from "../api/users";
+import { mergeIntoPhoneAccount, verifyPhone } from "../api/users";
 import { ME_KEY } from "../auth/AuthProvider";
+import { Avatar } from "../components/ui/Avatar";
 import { Sheet } from "../components/ui/Sheet";
 import { useAuth } from "../hooks/useAuth";
+import type { Member } from "../types/api";
 import {
   CODE_LIFETIME_SECONDS,
   RESEND_AFTER_SECONDS,
@@ -80,6 +82,9 @@ function PhoneVerificationSheet({ onClose, onVerified }: { onClose: () => void; 
   const [confirmCode, setConfirmCode] = useState<((code: string) => Promise<string>) | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The number already belongs to another (older) account: offer to log in there.
+  const [existing, setExisting] = useState<{ account: Member; token: string } | null>(null);
+  const { acceptSession } = useAuth();
   const [sentAt, setSentAt] = useState<number | null>(null);
   const now = useNow(sentAt !== null);
   const recaptcha = useRef<HTMLDivElement>(null);
@@ -130,6 +135,26 @@ function PhoneVerificationSheet({ onClose, onVerified }: { onClose: () => void; 
     try {
       queryClient.setQueryData(ME_KEY, await verifyPhone(token));
       onVerified();
+      forgetFirebaseUser().catch(() => undefined);
+    } catch (err) {
+      const account = existingAccount(err);
+      if (account) setExisting({ account, token });
+      else {
+        setError(verifyErrorMessage(err));
+        forgetFirebaseUser().catch(() => undefined);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const moveToExisting = async () => {
+    if (!existing) return;
+    setBusy(true);
+    setError(null);
+    try {
+      acceptSession(await mergeIntoPhoneAccount(existing.token));
+      onClose();
     } catch (err) {
       setError(verifyErrorMessage(err));
     } finally {
@@ -140,7 +165,29 @@ function PhoneVerificationSheet({ onClose, onVerified }: { onClose: () => void; 
 
   return (
     <Sheet title="電話番号の確認" onClose={onClose}>
-      {!firebaseConfigured ? (
+      {existing ? (
+        <div className="stack">
+          <p>この電話番号は、すでに次のアカウントで使われています。</p>
+          <div className="row">
+            <Avatar person={existing.account} />
+            <strong className="grow">{existing.account.nickname}</strong>
+          </div>
+          <p className="muted">
+            同じ人が複数のアカウントを持つことはできません。今のログイン方法をこのアカウントに追加して、こちらでログインします。今作ったばかりのアカウントは削除されます。
+          </p>
+          {error && (
+            <p className="alert error" role="alert">
+              {error}
+            </p>
+          )}
+          <button className="btn" type="button" disabled={busy} onClick={moveToExisting}>
+            {busy ? "切り替えています…" : "このアカウントでログインする"}
+          </button>
+          <button className="btn2" type="button" disabled={busy} onClick={onClose}>
+            やめる
+          </button>
+        </div>
+      ) : !firebaseConfigured ? (
         <p className="alert error">現在、電話番号の確認を利用できません。時間をおいてお試しください。</p>
       ) : !confirmCode ? (
         <form className="stack" onSubmit={send}>
@@ -262,4 +309,13 @@ function useNow(running: boolean): number {
 
 function formatSeconds(total: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+/** The account that already has the number, when this one can move its login there. */
+function existingAccount(error: unknown): Member | null {
+  if (!(error instanceof ApiError) || error.status !== 409) return null;
+  const detail = (error.body as { detail?: unknown } | null)?.detail as
+    | { code?: string; account?: Member }
+    | undefined;
+  return detail?.code === "PHONE_ON_ANOTHER_ACCOUNT" && detail.account ? detail.account : null;
 }
