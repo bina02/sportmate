@@ -140,7 +140,17 @@ sends the browser back in a new tab where the first tab's `sessionStorage` is go
 The callback page only uses a saved flow whose `state` equals the one in the URL, and
 the API checks that `state` against the signed token, so a callback link planted by an
 attacker (login CSRF) fails in the victim's browser. A saved flow is removed when it is
-used and ignored after 10 minutes, like the token. Any API instance can finish the
+used and ignored after 10 minutes, like the token.
+
+**When the callback lands in another browser.** On iPhone the LINE app returns the
+user to the browser it chooses (Safari), even when the sign-in started in the
+home-screen app, in LINE's own browser or in Chrome, whose saved flow Safari cannot
+read. LINE's documentation says to treat a missing or mismatched `state` as a failed
+auto login, not to finish it. The callback page then offers to start the sign-in again
+in that browser; the LINE app sends the new sign-in back to the same browser, which now
+holds the flow. If a retry from that browser also comes back without its flow (private
+browsing, where LINE's auto login fails), the next retry adds `disable_auto_login=true`,
+as LINE recommends, so the user logs in on LINE's web page instead of looping. Any API instance can finish the
 flow, with no Redis entry or sticky session. The flow token's `type`, provider and purpose are checked, so a token for
 "log in with Google" cannot finish "link LINE".
 
