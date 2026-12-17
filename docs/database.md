@@ -1,7 +1,7 @@
 # Database
 
 PostgreSQL 17 with PostGIS. The schema is managed by Alembic (`backend/alembic/versions`,
-one numbered revision per change, `0001` to `0023`); each file's docstring says what
+one numbered revision per change, `0001` to `0024`); each file's docstring says what
 it adds. There are 21 tables:
 
 | Table | Purpose | Key constraints |

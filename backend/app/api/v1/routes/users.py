@@ -9,11 +9,13 @@ from app.api.deps import (
     PhoneVerificationServiceDep,
     ProfilePhotoServiceDep,
     RateLimiterDep,
+    SessionDep,
     UserServiceDep,
 )
 from app.api.v1.uploads import UPLOAD_GUARDS, UPLOAD_RESPONSES, read_upload
 from app.domain.account_keys import UnsupportedPhoneError
 from app.domain.images import InvalidImageError
+from app.repositories.user_repository import UserRepository
 from app.schemas.auth import TokenResponse
 from app.schemas.participation import Member
 from app.schemas.user import (
@@ -135,6 +137,7 @@ async def merge_into_phone_account(
     service: PhoneVerificationServiceDep,
     accounts: AccountServiceDep,
     limiter: RateLimiterDep,
+    session: SessionDep,
 ) -> TokenResponse:
     """Move this new account's LINE/Google login to the account that has the phone.
 
@@ -159,6 +162,7 @@ async def merge_into_phone_account(
     except PhoneAlreadyVerifiedError:
         raise HTTPException(409, "Another phone number is already verified") from None
     await accounts.retire(user)
+    holder = await UserRepository(session).load_profile(holder)
     token, expires_in = AuthService.issue_token(holder)
     return TokenResponse(
         access_token=token, expires_in=expires_in, user=MyProfile.from_user(holder)
