@@ -42,6 +42,7 @@ from app.services.media_storage import MediaStorage, build_media_storage
 from app.services.notifications import NotificationService
 from app.services.oauth.providers import OAuthProvider, build_providers, oauth_http
 from app.services.oauth.service import OAuthService
+from app.services.participation_queries import ParticipationQueryService
 from app.services.participation_service import ParticipationService
 from app.services.phone_verification import (
     FirebasePhoneTokenVerifier,
@@ -53,6 +54,7 @@ from app.services.social_service import SocialService
 from app.services.user_service import UserService
 from app.services.venue_service import VenueService
 from app.services.web_push import PushSubscriptionService
+from app.services.withdrawal_service import WithdrawalService
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 RedisDep = Annotated[Redis, Depends(get_redis)]
@@ -141,19 +143,36 @@ def get_participation_service(session: SessionDep, redis: RedisDep) -> Participa
         ScheduleRepository(session),
         SeatOfferRepository(session),
         NotificationRepository(session),
-        AttendanceRepository(session),
-        HostTransferRepository(session),
         BlockRepository(session),
         build_capacity_guard(get_settings().capacity_guard, session, redis),
     )
 
 
+def get_withdrawal_service(session: SessionDep, redis: RedisDep) -> WithdrawalService:
+    return WithdrawalService(
+        session,
+        GameRepository(session),
+        ParticipationRepository(session),
+        SeatOfferRepository(session),
+        NotificationRepository(session),
+        AttendanceRepository(session),
+        HostTransferRepository(session),
+        build_capacity_guard(get_settings().capacity_guard, session, redis),
+    )
+
+
+def get_participation_query_service(session: SessionDep) -> ParticipationQueryService:
+    return ParticipationQueryService(
+        GameRepository(session), ParticipationRepository(session), SeatOfferRepository(session)
+    )
+
+
 def get_account_service(
     session: SessionDep,
-    participations: Annotated[ParticipationService, Depends(get_participation_service)],
+    withdrawals: Annotated[WithdrawalService, Depends(get_withdrawal_service)],
     photos: Annotated[ProfilePhotoService, Depends(get_profile_photo_service)],
 ) -> AccountService:
-    return AccountService(session, UserRepository(session), participations, photos)
+    return AccountService(session, UserRepository(session), withdrawals, photos)
 
 
 def get_chat_service(session: SessionDep, redis: RedisDep) -> ChatService:
@@ -270,6 +289,10 @@ PhoneVerificationServiceDep = Annotated[
 SocialServiceDep = Annotated[SocialService, Depends(get_social_service)]
 GameServiceDep = Annotated[GameService, Depends(get_game_service)]
 ParticipationServiceDep = Annotated[ParticipationService, Depends(get_participation_service)]
+WithdrawalServiceDep = Annotated[WithdrawalService, Depends(get_withdrawal_service)]
+ParticipationQueryServiceDep = Annotated[
+    ParticipationQueryService, Depends(get_participation_query_service)
+]
 
 # auto_error=False so a missing header gets the same 401 as a bad token
 # (HTTPBearer's own error is a 403 in older FastAPI releases).

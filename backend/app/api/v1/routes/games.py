@@ -9,8 +9,8 @@ from app.api.deps import (
     GameCoverServiceDep,
     GameServiceDep,
     OptionalUserDep,
-    ParticipationServiceDep,
     VerifiedUserDep,
+    WithdrawalServiceDep,
 )
 from app.api.v1.uploads import UPLOAD_GUARDS, UPLOAD_RESPONSES, read_upload
 from app.domain.errors import (
@@ -131,7 +131,7 @@ async def get_game(game_id: int, service: GameServiceDep, viewer: OptionalUserDe
 async def cancel_game(
     game_id: int,
     host: CurrentUserDep,
-    service: ParticipationServiceDep,
+    service: WithdrawalServiceDep,
     body: GameCancel | None = None,
 ) -> Response:
     """Host only. Call the game off before it starts; everyone in it is told.

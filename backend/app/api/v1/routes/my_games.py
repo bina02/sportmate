@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 
-from app.api.deps import AttendanceServiceDep, CurrentUserDep, ParticipationServiceDep
+from app.api.deps import AttendanceServiceDep, CurrentUserDep, ParticipationQueryServiceDep
 from app.schemas.participation import MonthRecordRead, MyGameRead
 
 router = APIRouter(prefix="/users/me/games", tags=["participations"])
@@ -11,7 +11,7 @@ router = APIRouter(prefix="/users/me/games", tags=["participations"])
 @router.get("", response_model=list[MyGameRead])
 async def list_my_games(
     user: CurrentUserDep,
-    service: ParticipationServiceDep,
+    service: ParticipationQueryServiceDep,
     when: Annotated[
         Literal["upcoming", "past"],
         Query(description="upcoming: not ended yet, soonest first. past: latest first"),

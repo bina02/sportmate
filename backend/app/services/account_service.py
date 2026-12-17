@@ -9,8 +9,8 @@ from app.models import User
 from app.repositories.account_key_repository import AccountKeyRepository
 from app.repositories.identity_repository import IdentityRepository
 from app.repositories.user_repository import UserRepository
-from app.services.participation_service import ParticipationService
 from app.services.profile_photo_service import ProfilePhotoService
+from app.services.withdrawal_service import WithdrawalService
 
 # What other players see in place of a deleted account: in games it played or hosted,
 # in game chats and in DMs.
@@ -36,12 +36,12 @@ class AccountService:
         self,
         session: AsyncSession,
         users: UserRepository,
-        participations: ParticipationService,
+        withdrawals: WithdrawalService,
         photos: ProfilePhotoService,
     ) -> None:
         self._session = session
         self._users = users
-        self._participations = participations
+        self._withdrawals = withdrawals
         self._photos = photos
 
     async def delete(self, user: User, password: str | None) -> list[int]:
@@ -59,7 +59,7 @@ class AccountService:
         now = datetime.now(UTC)
         # First lock on the user, as in every path that changes a user's games.
         await self._users.lock(user.id)
-        called_off = await self._participations.leave_all_upcoming(user, now)
+        called_off = await self._withdrawals.leave_all_upcoming(user, now)
         # The LINE link is deleted below, but a key made from it stays, like the phone's,
         # so signing up again with the same LINE account brings the record back
         # (docs/phone-verification.md). Linked before keys existed: written now.

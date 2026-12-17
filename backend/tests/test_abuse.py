@@ -13,16 +13,13 @@ from app.domain.abuse import group_limit
 from app.domain.enums import NotificationKind, ParticipationStatus
 from app.models import Participation
 from app.repositories.attendance_repository import AttendanceRepository
-from app.repositories.block_repository import BlockRepository
 from app.repositories.capacity_guard import build_capacity_guard
-from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.game_repository import GameRepository
 from app.repositories.host_transfer_repository import HostTransferRepository
 from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
-from app.repositories.schedule_repository import ScheduleRepository
 from app.repositories.seat_offer_repository import SeatOfferRepository
-from app.services.participation_service import ParticipationService
+from app.services.withdrawal_service import WithdrawalService
 from tests.conftest import bearer
 from tests.test_games import okinawa_time
 from tests.test_min_players import move_start
@@ -92,17 +89,14 @@ async def row_of(game: dict, player: dict) -> Participation:
 
 async def expire_invitations() -> int:
     async with SessionLocal() as session:
-        service = ParticipationService(
+        service = WithdrawalService(
             session,
             GameRepository(session),
             ParticipationRepository(session),
-            FriendshipRepository(session),
-            ScheduleRepository(session),
             SeatOfferRepository(session),
             NotificationRepository(session),
             AttendanceRepository(session),
             HostTransferRepository(session),
-            BlockRepository(session),
             build_capacity_guard(get_settings().capacity_guard, session, redis_client),
         )
         return await service.expire_invitations()

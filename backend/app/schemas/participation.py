@@ -8,7 +8,7 @@ from app.domain.attendance import MonthRecord
 from app.domain.enums import Attendance, ParticipationStatus
 from app.models import Participation, User
 from app.schemas.game import GameSummary
-from app.services.participation_service import MyGame, Roster, RosterView
+from app.services.participation_queries import MyGame, Roster, RosterView
 
 
 class Member(BaseModel):
