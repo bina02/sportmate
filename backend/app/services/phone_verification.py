@@ -15,12 +15,15 @@ from typing import Protocol
 
 import httpx
 import jwt
+from sqlalchemy import exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.account_keys import account_key, normalize_phone
-from app.domain.enums import AccountKeyKind
-from app.models import User
+from app.domain.enums import AccountKeyKind, AuthProvider, NotificationKind
+from app.domain.notifications import Notification
+from app.models import Friendship, Game, Message, Participation, User, UserIdentity
 from app.repositories.account_key_repository import AccountKeyRepository
+from app.repositories.notification_repository import NotificationRepository
 
 # Google's public keys for Firebase ID tokens, as a JWK set.
 FIREBASE_JWKS_URL = (
@@ -37,6 +40,19 @@ class InvalidPhoneTokenError(Exception):
 
 class PhoneInUseError(Exception):
     """Another account that has not been deleted already verified this number."""
+
+
+class PhoneOnAnotherAccountError(PhoneInUseError):
+    """The number belongs to another account, which can take this one's login instead.
+
+    Raised for a new account that has nothing of its own yet (no games, friends or
+    messages) and logs in only with LINE or Google. Moving that login to the existing
+    account (`merge`) keeps one person on one account, with one record.
+    """
+
+    def __init__(self, holder: User) -> None:
+        super().__init__()
+        self.holder = holder
 
 
 class PhoneAlreadyVerifiedError(Exception):
@@ -134,10 +150,64 @@ class PhoneVerificationService:
     async def verify(self, user: User, id_token: str) -> None:
         """Tie the number in the Firebase token to the user's account.
 
-        Raises InvalidPhoneTokenError, UnsupportedPhoneError (not a Japanese mobile or US number),
-        PhoneInUseError or PhoneAlreadyVerifiedError. Verifying the same number again
-        is a no-op. A deleted account's number can be verified again, and the new
-        account then carries that account's attendance record.
+        Raises InvalidPhoneTokenError, UnsupportedPhoneError (not a Japanese mobile or
+        US number), PhoneOnAnotherAccountError (another account has the number and can
+        take this one's login, see `merge`), PhoneInUseError (it has the number and
+        cannot) or PhoneAlreadyVerifiedError. Verifying the same number again is a
+        no-op. A deleted account's number can be verified again, and the new account
+        then carries that account's attendance record.
+        """
+        key_hash = await self._claim(user, id_token)
+        await self._keys.put(user.id, AccountKeyKind.PHONE, key_hash)
+        if user.identity_verified_at is None:
+            user.identity_verified_at = datetime.now(UTC)
+        await self._session.commit()
+
+    async def merge(self, user: User, id_token: str) -> User:
+        """Move the new account's LINE/Google login to the account that has the number.
+
+        Same checks as `verify`; the SMS code proves the person controls the phone the
+        existing account verified. The caller then retires the new, empty account
+        (`AccountService.retire`), which commits, and signs the person in as the
+        returned account. The existing account is told which login was added, so a
+        phone number that changed hands cannot take an account over unnoticed.
+        """
+        try:
+            await self._claim(user, id_token)
+        except PhoneOnAnotherAccountError as exc:
+            holder = exc.holder
+        else:
+            raise PhoneInUseError  # nobody else has the number: verify instead
+        providers = [
+            p
+            for p in await self._session.scalars(
+                select(UserIdentity.provider).where(UserIdentity.user_id == user.id)
+            )
+        ]
+        await self._session.execute(
+            update(UserIdentity)
+            .where(UserIdentity.user_id == user.id)
+            .values(user_id=holder.id)
+            .execution_options(synchronize_session=False)
+        )
+        now = datetime.now(UTC)
+        await NotificationRepository(self._session).enqueue(
+            Notification(
+                user_id=holder.id,
+                kind=NotificationKind.LOGIN_METHOD_ADDED,
+                dedupe_key=f"login_method_added:{holder.id}:{user.id}",
+                data={"provider": provider.value},
+            )
+            for provider in providers
+        )
+        if holder.identity_verified_at is None:
+            holder.identity_verified_at = now
+        return holder
+
+    async def _claim(self, user: User, id_token: str) -> bytes:
+        """Check the token and that the number is free for this user; returns its key.
+
+        Leaves the number's lock held until the caller's transaction ends.
         """
         phone = normalize_phone(await self._verifier.verify(id_token))
         key_hash = account_key(self._secret, AccountKeyKind.PHONE, phone)
@@ -146,10 +216,40 @@ class PhoneVerificationService:
         current = await self._keys.get(user.id, AccountKeyKind.PHONE)
         if current is not None and current != key_hash:
             raise PhoneAlreadyVerifiedError
-        holder = await self._keys.active_holder(AccountKeyKind.PHONE, key_hash)
-        if holder is not None and holder != user.id:
+        holder_id = await self._keys.active_holder(AccountKeyKind.PHONE, key_hash)
+        if holder_id is not None and holder_id != user.id:
+            holder = await self._session.get(User, holder_id)
+            assert holder is not None
+            if await self._can_move_login(user, holder):
+                raise PhoneOnAnotherAccountError(holder)
             raise PhoneInUseError
-        await self._keys.put(user.id, AccountKeyKind.PHONE, key_hash)
-        if user.identity_verified_at is None:
-            user.identity_verified_at = datetime.now(UTC)
-        await self._session.commit()
+        return key_hash
+
+    async def _can_move_login(self, user: User, holder: User) -> bool:
+        """Whether `user` is a new, empty LINE/Google account whose login `holder` can take.
+
+        Empty: no password, no games played or hosted, no friends, no messages. So
+        retiring it loses nothing. The holder must not already have a login of the
+        same kind (one LINE and one Google per account).
+        """
+        if user.password_hash is not None:
+            return False
+        mine = set(
+            await self._session.scalars(
+                select(UserIdentity.provider).where(UserIdentity.user_id == user.id)
+            )
+        )
+        theirs: set[AuthProvider] = set(
+            await self._session.scalars(
+                select(UserIdentity.provider).where(UserIdentity.user_id == holder.id)
+            )
+        )
+        if not mine or mine & theirs:
+            return False
+        busy = select(
+            exists().where(Participation.user_id == user.id)
+            | exists().where(Game.host_id == user.id)
+            | exists().where(Message.sender_id == user.id)
+            | exists().where(or_(Friendship.user_id == user.id, Friendship.friend_id == user.id))
+        )
+        return not await self._session.scalar(busy)
