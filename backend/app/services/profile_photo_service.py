@@ -74,12 +74,13 @@ class ProfilePhotoService:
         await self._session.refresh(user, ["photos"])
         return user
 
-    def detach_all(self, user: User) -> list[str]:
+    async def detach_all(self, user: User) -> list[str]:
         """Clear the avatar and every photo, for account deletion. Returns their URLs.
 
         Not committed: the caller commits with the rest of its change, then passes the
         URLs to `discard_all` so no object goes before the rows that point at it.
         """
+        await self._session.refresh(user, ["photos"])
         urls = [p.url for p in user.photos]
         if user.avatar_url:
             urls.append(user.avatar_url)

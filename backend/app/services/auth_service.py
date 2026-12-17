@@ -78,7 +78,7 @@ class AuthService:
         )
         if user is None or not password_ok:
             raise InvalidCredentialsError
-        return user
+        return await self._users.load_profile(user)  # the response shows the profile
 
     @staticmethod
     def issue_token(user: User) -> tuple[str, int]:

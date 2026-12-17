@@ -4,8 +4,9 @@ Attendance is decided by each player's own check-in, not by the host. The host c
 in like everyone else.
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from math import asin, cos, radians, sin, sqrt
 
 from app.domain.enums import Attendance, CheckInMethod
@@ -89,3 +90,45 @@ def judge(players: dict[int, PlayerRecord]) -> dict[int, tuple[Attendance, Check
         else:
             result[pid] = (Attendance.NO_SHOW, None)
     return result
+
+
+# The home screen's 〇月の記録 shows whether the player played in each of these weeks.
+RECORD_WEEKS_SHOWN = 7
+
+
+@dataclass(frozen=True)
+class MonthRecord:
+    """A player's month in numbers, counted from the games they attended."""
+
+    # 1-12, Okinawa calendar.
+    month: int
+    this_month: int
+    last_month: int
+    # Weeks in a row (Monday to Sunday) with a game attended. The current week counts
+    # once played in, and does not break the streak before that.
+    streak_weeks: int
+    # The last RECORD_WEEKS_SHOWN weeks, oldest first: played in or not.
+    recent_weeks: list[bool]
+
+
+def week_start(day: date) -> date:
+    """The Monday of the week `day` falls in."""
+    return day - timedelta(days=day.weekday())
+
+
+def month_record(
+    today: date, this_month: int, last_month: int, weeks_played: Collection[date]
+) -> MonthRecord:
+    """`weeks_played`: the Monday of every week with a game attended."""
+    weeks = set(weeks_played)
+    current = week_start(today)
+    week = current if current in weeks else current - timedelta(weeks=1)
+    streak = 0
+    while week in weeks:
+        streak += 1
+        week -= timedelta(weeks=1)
+    recent = [
+        current - timedelta(weeks=RECORD_WEEKS_SHOWN - 1 - i) in weeks
+        for i in range(RECORD_WEEKS_SHOWN)
+    ]
+    return MonthRecord(today.month, this_month, last_month, streak, recent)

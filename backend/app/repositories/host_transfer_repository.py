@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.domain.enums import HostTransferStatus
-from app.models import HostTransfer, User
+from app.models import HostTransfer
 
 
 class HostTransferRepository:
@@ -27,7 +27,7 @@ class HostTransferRepository:
         stmt = (
             select(HostTransfer)
             .where(HostTransfer.game_id == game_id, HostTransfer.status == _PENDING)
-            .options(joinedload(HostTransfer.to_user).lazyload(User.sports))
+            .options(joinedload(HostTransfer.to_user))
             .execution_options(populate_existing=True)
         )
         return await self._session.scalar(stmt)

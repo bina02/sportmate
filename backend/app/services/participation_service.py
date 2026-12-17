@@ -127,40 +127,43 @@ class SeatOfferExpiredError(ParticipationError):
     pass
 
 
+# Pending requests and waiting players the host gets per roster request, at most.
+ROSTER_PAGE_DEFAULT = 50
+ROSTER_PAGE_MAX = 200
+
+
 @dataclass
 class Roster:
-    """The active participations of a game, with arrival-ordered waitlist positions."""
+    """Some participations of a game, with their place in line and held seats."""
 
     game: Game
     participations: Sequence[Participation]
     # Seats being held for waiting players: participation id -> time to accept by.
     offers: dict[int, datetime] = field(default_factory=dict)
+    # Participation id -> place in line (1 = next). A group shares one place.
     waitlist_positions: dict[int, int] = field(default_factory=dict)
 
-    def __post_init__(self) -> None:
-        # A group shares one waitlist number, so position = rank of the number.
-        numbers = sorted(
-            {
-                p.waitlist_no
-                for p in self.participations
-                if p.status == ParticipationStatus.WAITLISTED and p.waitlist_no is not None
-            }
-        )
-        rank = {no: i + 1 for i, no in enumerate(numbers)}
-        self.waitlist_positions = {
-            p.id: rank[p.waitlist_no] for p in self.participations if p.waitlist_no in rank
-        }
 
-    def with_status(self, status: ParticipationStatus) -> list[Participation]:
-        return [p for p in self.participations if p.status == status]
+@dataclass
+class RosterView:
+    """Who is in a game, as one viewer sees it.
 
-    def of_user(self, user_id: int) -> Participation | None:
-        return next((p for p in self.participations if p.user_id == user_id), None)
+    The seated players come in full (there are at most `capacity` of them). Pending
+    requests and the waitlist are counted; the host also gets one page of each.
+    """
 
-    def group_of(self, participation: Participation) -> list[Participation]:
-        if participation.group_id is None:
-            return [participation]
-        return [p for p in self.participations if p.group_id == participation.group_id]
+    game: Game
+    # Host first, then in order of joining.
+    joined: list[Participation]
+    pending_count: int
+    waitlist_count: int
+    # Host only: a page of each, the waitlist in line order.
+    pending: list[Participation] | None
+    waitlist: list[Participation] | None
+    me: Participation | None
+    my_group: list[Participation]
+    offers: dict[int, datetime]
+    waitlist_positions: dict[int, int]
 
 
 @dataclass(frozen=True)
@@ -169,6 +172,8 @@ class MyGame:
     participation: Participation
     waitlist_position: int | None
     offer_expires_at: datetime | None
+    # Requests waiting for the host's answer; 0 in games the player does not host.
+    pending_count: int = 0
 
 
 class ParticipationService:
@@ -543,14 +548,61 @@ class ParticipationService:
         await self._notify_answer(NotificationKind.REQUEST_REJECTED, game_id, members)
         await self._session.commit()
 
-    async def roster(self, game_id: int) -> Roster:
+    async def roster(
+        self,
+        game_id: int,
+        viewer: User | None,
+        *,
+        limit: int = ROSTER_PAGE_DEFAULT,
+        offset: int = 0,
+    ) -> RosterView:
+        """The seated players, how many wait, and the viewer's own entry.
+
+        A popular game can have hundreds of waiting players, so only the host gets the
+        pending requests and the waitlist, one page (`limit`, `offset`) of each.
+        """
         game = await self._games.get(game_id)
         if game is None:
             raise GameNotFoundError(game_id)
-        return Roster(
-            game,
-            await self._participations.list_active(game_id),
-            await self._offers.open_for_game(game_id),
+        joined = sorted(
+            await self._participations.list_joined(game_id),
+            key=lambda p: p.user_id != game.host_id,
+        )
+        counts = await self._participations.count_by_status(game_id)
+        pending = waitlist = None
+        if viewer is not None and viewer.id == game.host_id:
+            page = {"limit": limit, "offset": offset}
+            pending = list(
+                await self._participations.list_with_status(
+                    game_id, ParticipationStatus.PENDING, **page
+                )
+            )
+            waitlist = list(
+                await self._participations.list_with_status(
+                    game_id, ParticipationStatus.WAITLISTED, **page
+                )
+            )
+        me = None
+        my_group: list[Participation] = []
+        if viewer is not None:
+            me = next((p for p in joined if p.user_id == viewer.id), None)
+            if me is None:
+                me = await self._participations.active_of_user(game_id, viewer.id)
+            if me is not None and me.group_id is not None:
+                my_group = list(await self._participations.active_in_group(game_id, me.group_id))
+        return RosterView(
+            game=game,
+            joined=joined,
+            pending_count=counts.get(ParticipationStatus.PENDING, 0),
+            waitlist_count=counts.get(ParticipationStatus.WAITLISTED, 0),
+            pending=pending,
+            waitlist=waitlist,
+            me=me,
+            my_group=my_group,
+            offers=await self._offers.open_for_game(game_id),
+            waitlist_positions=await self._positions(
+                [*(waitlist or []), *([me] if me else []), *my_group]
+            ),
         )
 
     async def games_of(
@@ -561,13 +613,20 @@ class ParticipationService:
             user.id, now=datetime.now(UTC), upcoming=upcoming, limit=limit, offset=offset
         )
         offers = await self._offers.open_for([row.id for row, _ in rows])
-        games = []
-        for row, game in rows:
-            position = None
-            if row.status == ParticipationStatus.WAITLISTED and row.waitlist_no is not None:
-                position = await self._participations.waitlist_position(game.id, row.waitlist_no)
-            games.append(MyGame(game, row, position, offers.get(row.id)))
-        return games
+        positions = await self._positions([row for row, _ in rows])
+        pending = await self._participations.pending_counts(
+            [game.id for _, game in rows if game.host_id == user.id]
+        )
+        return [
+            MyGame(
+                game,
+                row,
+                positions.get(row.id),
+                offers.get(row.id),
+                pending.get(game.id, 0) if game.host_id == user.id else 0,
+            )
+            for row, game in rows
+        ]
 
     async def _entries(self, game: Game, participation_ids: Sequence[int]) -> Roster:
         """Just these participations, with their place in line.
@@ -577,13 +636,25 @@ class ParticipationService:
         """
         rows = await self._participations.get_many(participation_ids)
         # In the order of the request: the applicant first, then their companions.
-        roster = Roster(game, sorted(rows, key=lambda row: participation_ids.index(row.id)))
-        for row in roster.participations:
-            if row.status == ParticipationStatus.WAITLISTED and row.waitlist_no is not None:
-                roster.waitlist_positions[row.id] = await self._participations.waitlist_position(
-                    game.id, row.waitlist_no
-                )
-        return roster
+        rows = sorted(rows, key=lambda row: participation_ids.index(row.id))
+        return Roster(game, rows, waitlist_positions=await self._positions(rows))
+
+    async def _positions(self, rows: Sequence[Participation]) -> dict[int, int]:
+        """Place in line of each waiting row (participation id -> place), in one query."""
+        waiting = [
+            row
+            for row in rows
+            if row.status == ParticipationStatus.WAITLISTED and row.waitlist_no is not None
+        ]
+        places = await self._participations.waitlist_positions(
+            {(row.game_id, row.waitlist_no) for row in waiting}
+        )
+        # A row seated since it was read has no place any more.
+        return {
+            row.id: places[key]
+            for row in waiting
+            if (key := (row.game_id, row.waitlist_no)) in places
+        }
 
     async def _open_game(self, game_id: int) -> Game:
         game = await self._games.get(game_id)

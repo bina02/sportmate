@@ -49,6 +49,8 @@ async def new_game(sessions: async_sessionmaker) -> int:
             title="guard bench",
             location_lat=26.316,
             location_lng=127.757,
+            point_lat=26.316,
+            point_lng=127.757,
             starts_at=starts_at,
             ends_at=starts_at + timedelta(hours=2),
             capacity=CAPACITY,

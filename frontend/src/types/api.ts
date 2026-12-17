@@ -277,12 +277,24 @@ export type Roster = {
   joined: Participation[];
   pending_count: number;
   waitlist_count: number;
-  /** Host only */
+  /** Host only: the first page (50) of `pending_count` */
   pending: Participation[] | null;
-  /** Host only */
+  /** Host only: the first page (50) of `waitlist_count`, in line order */
   waitlist: Participation[] | null;
   me: Participation | null;
   my_group: Participation[];
+};
+
+/** The player's month in numbers, from the games they attended (Okinawa calendar). */
+export type MonthRecord = {
+  /** 1-12 */
+  month: number;
+  this_month: number;
+  last_month: number;
+  /** Weeks in a row with a game attended; this week counts once played */
+  streak_weeks: number;
+  /** The last 7 weeks, oldest first */
+  recent_weeks: boolean[];
 };
 
 /** One of the signed-in player's games, with where they stand in it. */
@@ -296,4 +308,6 @@ export type MyGame = {
   confirm_by: string | null;
   checked_in: boolean;
   attendance: Attendance | null;
+  /** Requests waiting for the host's answer; 0 unless the player hosts */
+  pending_count: number;
 };

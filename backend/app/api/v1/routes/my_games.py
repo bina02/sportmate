@@ -2,8 +2,8 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 
-from app.api.deps import CurrentUserDep, ParticipationServiceDep
-from app.schemas.participation import MyGameRead
+from app.api.deps import AttendanceServiceDep, CurrentUserDep, ParticipationServiceDep
+from app.schemas.participation import MonthRecordRead, MyGameRead
 
 router = APIRouter(prefix="/users/me/games", tags=["participations"])
 
@@ -26,3 +26,13 @@ async def list_my_games(
     """
     games = await service.games_of(user, upcoming=when == "upcoming", limit=limit, offset=offset)
     return [MyGameRead.build(entry) for entry in games]
+
+
+@router.get("/record", response_model=MonthRecordRead)
+async def my_month_record(user: CurrentUserDep, service: AttendanceServiceDep) -> MonthRecordRead:
+    """Games attended this month and last, and weeks in a row with a game attended.
+
+    The home screen's 〇月の記録, counted on the server so the app does not page
+    through every past game for three numbers.
+    """
+    return MonthRecordRead.build(await service.month_record(user))

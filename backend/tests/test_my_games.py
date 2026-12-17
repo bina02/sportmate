@@ -1,16 +1,20 @@
 """The signed-in player's own games: upcoming and past, with their status in each."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy import update
 
+from app.api.deps import get_attendance_service
 from app.core.database import SessionLocal
-from app.domain.enums import GameStatus
-from app.models import Game
+from app.domain.attendance import month_record, week_start
+from app.domain.enums import Attendance, GameStatus
+from app.domain.time import OKINAWA_TZ
+from app.models import Game, Participation, User
 from tests.conftest import bearer
 from tests.test_games import okinawa_time
 from tests.test_participations import create_game, joined_ok, leave
+from tests.test_social import uid
 
 MY_GAMES = "/api/v1/users/me/games"
 
@@ -102,3 +106,76 @@ async def test_past_games_are_the_ones_played_latest_first(client, host, signup)
     past = await my_games(client, player, "past")
     assert [g["game"]["title"] for g in past] == ["一つ前", "二つ前"]
     assert past[0]["checked_in"] is False
+
+
+async def test_hosted_approval_games_show_requests_waiting_for_an_answer(client, host, signup):
+    game = await create_game(client, host, join_policy="APPROVAL", **on_day(3))
+    other = await create_game(
+        client, host, title="承認待ちなし", join_policy="APPROVAL", **on_day(4)
+    )
+    first, second = await signup(), await signup()
+    await joined_ok(client, game, first)
+    await joined_ok(client, game, second)
+
+    counts = {g["game"]["id"]: g["pending_count"] for g in await my_games(client, host)}
+    assert (counts[game["id"]], counts[other["id"]]) == (2, 0)
+    # A player's own request is not something for them to answer.
+    (mine,) = await my_games(client, first)
+    assert (mine["status"], mine["pending_count"]) == ("PENDING", 0)
+
+
+async def test_month_record_counts_attended_games_on_the_okinawa_calendar(client, host, signup):
+    player = await signup()
+    fresh = await client.get(f"{MY_GAMES}/record", headers=bearer(player["access_token"]))
+    assert fresh.status_code == 200, fresh.text
+    assert fresh.json() == {
+        "month": fresh.json()["month"],
+        "this_month": 0,
+        "last_month": 0,
+        "streak_weeks": 0,
+        "recent_weeks": [False] * 7,
+    }
+
+    # Wednesday 16 December 2026; its week began on Monday the 14th.
+    now = datetime(2026, 12, 16, 12, tzinfo=OKINAWA_TZ)
+    played = {
+        datetime(2026, 12, 15, 19): Attendance.ATTENDED,
+        datetime(2026, 12, 8, 19): Attendance.ATTENDED,
+        # 00:30 on 1 December in Okinawa is still 30 November in UTC.
+        datetime(2026, 12, 1, 0, 30): Attendance.ATTENDED,
+        datetime(2026, 11, 24, 19): Attendance.NO_SHOW,  # breaks the streak
+        datetime(2026, 11, 20, 19): Attendance.ATTENDED,
+    }
+    for i, (start, attendance) in enumerate(played.items()):
+        game = await create_game(client, host, **on_day(20 + i))
+        await joined_ok(client, game, player)
+        starts_at = start.replace(tzinfo=OKINAWA_TZ)
+        async with SessionLocal() as session:
+            await session.execute(
+                update(Game)
+                .where(Game.id == game["id"])
+                .values(starts_at=starts_at, ends_at=starts_at + timedelta(hours=2))
+            )
+            await session.execute(
+                update(Participation)
+                .where(Participation.game_id == game["id"], Participation.user_id == uid(player))
+                .values(attendance=attendance)
+            )
+            await session.commit()
+
+    async with SessionLocal() as session:
+        service = get_attendance_service(session)
+        user = await session.get(User, uid(player))
+        record = await service.month_record(user, now)
+    assert (record.month, record.this_month, record.last_month) == (12, 3, 1)
+    assert record.streak_weeks == 3
+    # Weeks of 11/2, 11/9, 11/16, 11/23, 11/30, 12/7, 12/14.
+    assert record.recent_weeks == [False, False, True, False, True, True, True]
+
+
+def test_a_week_not_yet_played_does_not_break_the_streak():
+    played = [date(2026, 12, 7), date(2026, 11, 30), date(2026, 11, 16)]
+    record = month_record(date(2026, 12, 16), 1, 0, played)
+    assert record.streak_weeks == 2
+    assert record.recent_weeks[-3:] == [True, True, False]
+    assert week_start(date(2026, 12, 20)) == date(2026, 12, 14)  # a Sunday

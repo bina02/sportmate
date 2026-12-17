@@ -2,7 +2,7 @@ from collections.abc import Collection, Sequence
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
@@ -84,16 +84,89 @@ class ParticipationRepository:
         )
         return (await self._session.scalars(stmt)).all()
 
-    async def list_active(self, game_id: int) -> Sequence[Participation]:
-        """Everyone joined, waiting or pending, with their user, in arrival order."""
+    async def list_joined(self, game_id: int) -> Sequence[Participation]:
+        """Everyone holding a seat, with their user, in arrival order.
+
+        Bounded by the game's capacity, unlike the waitlist and pending requests.
+        """
+        return await self.list_with_status(game_id, ParticipationStatus.JOINED)
+
+    async def list_with_status(
+        self,
+        game_id: int,
+        status: ParticipationStatus,
+        *,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> Sequence[Participation]:
+        """Rows of one status with their user: the waitlist in line order, others in
+        arrival order. `limit`/`offset` page through a long waitlist or request list."""
+        if status == ParticipationStatus.WAITLISTED:
+            order = (Participation.waitlist_no.asc().nulls_first(), Participation.id)
+        else:
+            order = (Participation.joined_at, Participation.id)
         stmt = (
             select(Participation)
-            .where(Participation.game_id == game_id, Participation.status.in_(ACTIVE_STATUSES))
-            .options(joinedload(Participation.user).lazyload(User.sports))
+            .where(Participation.game_id == game_id, Participation.status == status)
+            .options(joinedload(Participation.user))
+            .order_by(*order)
+            .limit(limit)
+            .offset(offset)
+            .execution_options(populate_existing=True)
+        )
+        return (await self._session.scalars(stmt)).all()
+
+    async def active_of_user(self, game_id: int, user_id: int) -> Participation | None:
+        """The user's own row if they are joined, waiting or pending, with their user."""
+        stmt = (
+            select(Participation)
+            .where(
+                Participation.game_id == game_id,
+                Participation.user_id == user_id,
+                Participation.status.in_(ACTIVE_STATUSES),
+            )
+            .options(joinedload(Participation.user))
+            .execution_options(populate_existing=True)
+        )
+        return await self._session.scalar(stmt)
+
+    async def active_in_group(self, game_id: int, group_id: UUID) -> Sequence[Participation]:
+        """Everyone still in a group that applied together, with their user."""
+        stmt = (
+            select(Participation)
+            .where(
+                Participation.game_id == game_id,
+                Participation.group_id == group_id,
+                Participation.status.in_(ACTIVE_STATUSES),
+            )
+            .options(joinedload(Participation.user))
             .order_by(Participation.joined_at, Participation.id)
             .execution_options(populate_existing=True)
         )
         return (await self._session.scalars(stmt)).all()
+
+    async def count_by_status(self, game_id: int) -> dict[ParticipationStatus, int]:
+        """How many rows the game has in each active status (absent: none)."""
+        stmt = (
+            select(Participation.status, func.count())
+            .where(Participation.game_id == game_id, Participation.status.in_(ACTIVE_STATUSES))
+            .group_by(Participation.status)
+        )
+        return {status: count for status, count in (await self._session.execute(stmt)).all()}
+
+    async def pending_counts(self, game_ids: Collection[int]) -> dict[int, int]:
+        """Requests waiting for the host, per game; games with none are absent."""
+        if not game_ids:
+            return {}
+        stmt = (
+            select(Participation.game_id, func.count())
+            .where(
+                Participation.game_id.in_(game_ids),
+                Participation.status == ParticipationStatus.PENDING,
+            )
+            .group_by(Participation.game_id)
+        )
+        return {game_id: count for game_id, count in (await self._session.execute(stmt)).all()}
 
     async def lock_waiting(self, game_id: int) -> list[list[Participation]]:
         """Groups on the waitlist that hold no seat offer, first in line first, locked."""
@@ -193,7 +266,7 @@ class ParticipationRepository:
         stmt = (
             select(Participation)
             .where(Participation.id.in_(ids))
-            .options(joinedload(Participation.user).lazyload(User.sports))
+            .options(joinedload(Participation.user))
             .execution_options(populate_existing=True)
         )
         return (await self._session.scalars(stmt)).all()
@@ -225,19 +298,43 @@ class ParticipationRepository:
         stmt = stmt.options(
             joinedload(Game.sport),
             joinedload(Game.venue),
-            joinedload(Game.host).lazyload(User.sports),
+            joinedload(Game.host),
         )
         rows = await self._session.execute(stmt.limit(limit).offset(offset))
         return [(row.Participation, row.Game) for row in rows.unique()]
 
-    async def waitlist_position(self, game_id: int, waitlist_no: int) -> int:
-        """Place in line of a waitlist number: 1 + the groups ahead of it."""
-        ahead = select(func.count(Participation.waitlist_no.distinct())).where(
-            Participation.game_id == game_id,
-            Participation.status == ParticipationStatus.WAITLISTED,
-            Participation.waitlist_no < waitlist_no,
+    async def waitlist_positions(
+        self, numbers: Collection[tuple[int, int]]
+    ) -> dict[tuple[int, int], int]:
+        """Place in line of each (game id, waitlist number): 1 + the groups ahead of it.
+
+        One query for any number of games: a group shares its number, so the place is
+        the number's dense rank among the game's waiting rows.
+        """
+        if not numbers:
+            return {}
+        game_ids = {game_id for game_id, _ in numbers}
+        ranked = (
+            select(
+                Participation.game_id,
+                Participation.waitlist_no,
+                func.dense_rank()
+                .over(partition_by=Participation.game_id, order_by=Participation.waitlist_no)
+                .label("position"),
+            )
+            .where(
+                Participation.game_id.in_(game_ids),
+                Participation.status == ParticipationStatus.WAITLISTED,
+                Participation.waitlist_no.is_not(None),
+            )
+            .subquery()
         )
-        return await self._session.scalar(ahead) + 1
+        stmt = (
+            select(ranked.c.game_id, ranked.c.waitlist_no, ranked.c.position)
+            .where(tuple_(ranked.c.game_id, ranked.c.waitlist_no).in_(list(numbers)))
+            .distinct()
+        )
+        return {(g, no): pos for g, no, pos in (await self._session.execute(stmt)).all()}
 
     async def next_waitlist_no(self) -> int:
         return await self._session.scalar(WAITLIST_NO_SEQ.next_value())

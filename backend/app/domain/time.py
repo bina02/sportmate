@@ -8,6 +8,8 @@ tz database in the container. Timestamps are stored in UTC; calendar dates in fi
 from datetime import date, datetime, time, timedelta, timezone
 
 OKINAWA_TZ = timezone(timedelta(hours=9), "JST")
+# The same offset by name, for PostgreSQL's timezone().
+OKINAWA_TZ_NAME = "Asia/Tokyo"
 
 
 def start_of_day(day: date) -> datetime:

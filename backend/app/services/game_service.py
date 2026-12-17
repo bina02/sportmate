@@ -78,14 +78,11 @@ class GameService:
             venue = await self._venues.get(data.venue_id)
             if venue is None:
                 raise InvalidGameError(f"Venue {data.venue_id} not found")
-            game.venue_id = venue.id
-            game.area = venue.area
+            game.place_at_venue(venue)
         else:
             assert data.location is not None  # GameCreate requires one of the two
-            game.location_lat = data.location.lat
-            game.location_lng = data.location.lng
-            game.location_note = data.location.note
-            game.area = data.location.area
+            loc = data.location
+            game.pin(loc.lat, loc.lng, loc.note, loc.area)
 
         # The host plays too, so they cannot host two games at the same time or host
         # one while signed up for another.
@@ -134,6 +131,7 @@ class GameService:
         limit: int,
         offset: int,
         within_hours: int | None = None,
+        sports: tuple[str, ...] = (),
         near: GeoPoint | None = None,
         radius_km: float | None = None,
         nearest_first: bool = False,
@@ -153,6 +151,7 @@ class GameService:
             starts_from=starts_from,
             starts_before=starts_before,
             sport=sport,
+            sports=sports,
             area=area,
             only_with_seats=only_with_seats,
             viewer_id=viewer.id if viewer else None,

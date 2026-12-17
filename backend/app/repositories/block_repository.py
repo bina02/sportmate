@@ -3,7 +3,6 @@ from collections.abc import Collection, Sequence
 from sqlalchemy import BigInteger, Select, delete, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import lazyload
 
 from app.domain.enums import ParticipationStatus
 from app.models import Block, Participation, User
@@ -90,7 +89,6 @@ class BlockRepository:
             )
             .where(User.deleted_at.is_(None))
             .group_by(User.id)
-            .options(lazyload(User.sports))
             .order_by(func.max(Block.created_at).desc(), User.id)
         )
         return (await self._session.scalars(stmt)).all()

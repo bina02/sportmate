@@ -41,8 +41,12 @@ async def test_host_sets_replaces_and_removes_the_cover(client, host):
 
     # Shown in the list and on the game page.
     assert (await fetch(client, game))["cover_url"] == first
-    listed = (await client.get(f"{API}/games")).json()
-    assert next(g for g in listed if g["id"] == game["id"])["cover_url"] == first
+    # The host's own list: the public one holds every test's games, and this one may
+    # be past its first page.
+    listed = (
+        await client.get(f"{API}/users/me/games", headers=bearer(host["access_token"]))
+    ).json()
+    assert next(g for g in listed if g["game"]["id"] == game["id"])["game"]["cover_url"] == first
 
     second = (await put_cover(client, game, host, picture("PNG"), name="b.png")).json()
     assert second["cover_url"] != first

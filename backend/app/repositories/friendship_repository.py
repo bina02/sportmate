@@ -2,7 +2,6 @@ from collections.abc import Collection, Sequence
 
 from sqlalchemy import CompoundSelect, and_, delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import lazyload
 
 from app.domain.enums import FriendshipState, FriendshipStatus
 from app.models import Friendship, User
@@ -34,12 +33,7 @@ class FriendshipRepository:
 
     async def list_friends(self, user_id: int) -> Sequence[User]:
         friends = friend_ids(user_id).subquery()
-        stmt = (
-            select(User)
-            .join(friends, User.id == friends.c.id)
-            .options(lazyload(User.sports))
-            .order_by(User.nickname, User.id)
-        )
+        stmt = select(User).join(friends, User.id == friends.c.id).order_by(User.nickname, User.id)
         return (await self._session.scalars(stmt)).all()
 
     async def lock_pair(self, a: int, b: int) -> None:
@@ -87,7 +81,6 @@ class FriendshipRepository:
             select(User)
             .join(Friendship, Friendship.user_id == User.id)
             .where(Friendship.friend_id == user_id, Friendship.status == FriendshipStatus.PENDING)
-            .options(lazyload(User.sports))
             .order_by(Friendship.created_at.desc(), User.id)
         )
         return (await self._session.scalars(stmt)).all()
@@ -97,7 +90,6 @@ class FriendshipRepository:
             select(User)
             .join(Friendship, Friendship.friend_id == User.id)
             .where(Friendship.user_id == user_id, Friendship.status == FriendshipStatus.PENDING)
-            .options(lazyload(User.sports))
             .order_by(Friendship.created_at.desc(), User.id)
         )
         return (await self._session.scalars(stmt)).all()

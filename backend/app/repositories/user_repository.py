@@ -2,7 +2,7 @@ from collections.abc import Sequence
 
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import lazyload
+from sqlalchemy.orm import selectinload
 
 from app.models import (
     Block,
@@ -21,15 +21,31 @@ class UserRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def get(self, user_id: int) -> User | None:
+    async def get(self, user_id: int, *, with_profile: bool = False) -> User | None:
         """An account that exists and has not been deleted.
 
         A deleted account keeps its row for the games and messages that point at it,
         but to everything that looks a user up (sign-in, profiles, friends, DMs) it is
-        gone.
+        gone. `with_profile` also loads the sports and photos a profile shows.
         """
-        user = await self._session.get(User, user_id)
+        if with_profile:
+            user = await self._session.scalar(
+                select(User)
+                .where(User.id == user_id)
+                .options(selectinload(User.sports), selectinload(User.photos))
+            )
+        else:
+            user = await self._session.get(User, user_id)
         return None if user is None or user.is_deleted else user
+
+    async def load_profile(self, user: User) -> User:
+        """Load the sports and photos of a user already at hand, for a profile response.
+
+        They are never loaded implicitly (`lazy="raise"`), so that the many requests
+        that only need the user's own columns do not pay for them.
+        """
+        await self._session.refresh(user, ["sports", "photos"])
+        return user
 
     async def get_by_email(self, email: str) -> User | None:
         # A deleted account has no email, so it is never found here.
@@ -61,7 +77,6 @@ class UserRepository:
                 User.id.not_in(blocked),
                 User.id.not_in(blocked_by),
             )
-            .options(lazyload(User.sports))
             .order_by(User.nickname, User.id)
             .limit(limit)
         )

@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import SessionLocal, engine
 from app.models import Sport, Venue
+from app.repositories.game_repository import GameRepository
 
 DEFAULT_VENUES_CSV = Path(__file__).resolve().parent.parent / "data" / "okinawa_venues_seed.csv"
 
@@ -145,6 +146,8 @@ async def seed(csv_path: Path = DEFAULT_VENUES_CSV) -> tuple[int, int]:
     async with SessionLocal() as session, session.begin():
         sports_count = await upsert_sports(session)
         venue_count = await upsert_venues(session, venues)
+        # Games at a venue whose coordinates changed are measured from the new point.
+        await GameRepository(session).refresh_venue_points()
     return sports_count, venue_count
 
 

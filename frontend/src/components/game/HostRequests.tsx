@@ -16,7 +16,7 @@ export function HostRequests({ game, p, open }: { game: GameDetail; p: ReturnTyp
     <>
       {pending.length > 0 && (
         <section className="stack">
-          <h3 className="section-title">参加申し込み {pending.length}件</h3>
+          <h3 className="section-title">参加申し込み {roster.pending_count}件</h3>
           {pending.map((members) => (
             <div key={members[0].id} className="card">
               <RequestRow members={members} />
@@ -30,6 +30,9 @@ export function HostRequests({ game, p, open }: { game: GameDetail; p: ReturnTyp
               </div>
             </div>
           ))}
+          {(roster.pending?.length ?? 0) < roster.pending_count && (
+            <p className="muted">先に届いた{roster.pending?.length}件を表示しています。</p>
+          )}
           <p className="muted">プロフィールの出席率を見て承認するか決められます。</p>
         </section>
       )}
@@ -58,6 +61,11 @@ export function HostRequests({ game, p, open }: { game: GameDetail; p: ReturnTyp
               )}
             </div>
           ))}
+          {(roster.waitlist?.length ?? 0) < roster.waitlist_count && (
+            <p className="muted">
+              キャンセル待ち{roster.waitlist_count}人のうち、先頭の{roster.waitlist?.length}人を表示しています。
+            </p>
+          )}
         </section>
       )}
     </>
