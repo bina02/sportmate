@@ -33,3 +33,12 @@ output "app_instance_arch" {
 output "db_endpoint" {
   value = aws_db_instance.main.address
 }
+
+# Repository variable AWS_DEPLOY_ROLE_ARN for .github/workflows/deploy.yml.
+output "github_deploy_role_arn" {
+  value = var.github_deploy_enabled ? aws_iam_role.github_deploy[0].arn : ""
+}
+
+output "deploy_config_param" {
+  value = aws_ssm_parameter.deploy_config.name
+}

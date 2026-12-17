@@ -1,0 +1,168 @@
+name: Deploy
+
+# Ships main to production after CI passes on it, with infra/scripts/deploy.sh.
+# AWS access is a short-lived role session from GitHub's OIDC token
+# (infra/terraform/github_deploy.tf); no access key is stored in GitHub.
+#
+# Run it by hand (Actions > Deploy > Run workflow) to redeploy, or to roll back by
+# giving an older commit. See docs/deployment.md, "Continuous deployment".
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit or branch to deploy (an older commit rolls back)
+        default: main
+      target:
+        description: What to deploy
+        type: choice
+        options: [all, backend, frontend]
+        default: all
+
+# One deploy at a time, and never cancel one halfway (a migration may be running).
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # for the OIDC token AWS trusts
+
+env:
+  SPORTMATE_DEPLOY_CONFIG: /sportmate-deploy/prod/config
+
+jobs:
+  deploy:
+    # After CI, only for pushes to main that passed (not pull requests).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04-arm # the app server is arm64 (t4g), so the image builds natively
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ steps.config.outputs.web_url }}
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'ap-southeast-2' }}
+    steps:
+      - name: Check setup
+        id: setup
+        run: |
+          if [ -z "${{ vars.AWS_DEPLOY_ROLE_ARN }}" ]; then
+            echo "::warning::AWS_DEPLOY_ROLE_ARN is not set, so nothing is deployed. See docs/deployment.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install AWS CLI if the runner image lacks it
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          command -v aws >/dev/null && exit 0
+          curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o /tmp/awscli.zip
+          unzip -q /tmp/awscli.zip -d /tmp && sudo /tmp/aws/install
+
+      - uses: actions/checkout@v4
+        if: steps.setup.outputs.ready == 'true'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || inputs.ref }}
+          fetch-depth: 0 # to compare with the last deployed commit
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: steps.setup.outputs.ready == 'true'
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: deploy-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Read stack config
+        id: config
+        if: steps.setup.outputs.ready == 'true'
+        run: |
+          config=$(aws ssm get-parameter --name "$SPORTMATE_DEPLOY_CONFIG" --query Parameter.Value --output text)
+          for key in web_url alerts_topic_arn deployed_param_prefix; do
+            echo "$key=$(jq -r --arg k "$key" '.[$k]' <<<"$config")" >> "$GITHUB_OUTPUT"
+          done
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Decide what to deploy
+        id: plan
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          PREFIX: ${{ steps.config.outputs.deployed_param_prefix }}
+          MANUAL_TARGET: ${{ inputs.target }}
+        run: |
+          # By hand: what was asked. After a merge: each half whose files changed since
+          # the commit last deployed from here (unknown: deploy it).
+          changed() {
+            local last
+            last=$(aws ssm get-parameter --name "${PREFIX}$1" --query Parameter.Value --output text 2>/dev/null) || return 0
+            git cat-file -e "$last^{commit}" 2>/dev/null || return 0
+            shift
+            ! git diff --quiet "$last" HEAD -- "$@"
+          }
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            backend=false; frontend=false
+            case $MANUAL_TARGET in
+              all) backend=true; frontend=true ;;
+              backend) backend=true ;;
+              frontend) frontend=true ;;
+            esac
+          else
+            backend=false; frontend=false
+            if changed backend backend infra/docker-compose.prod.yml; then backend=true; fi
+            if changed frontend frontend; then frontend=true; fi
+          fi
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
+          echo "Deploying $(git rev-parse --short HEAD): backend=$backend frontend=$frontend" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.plan.outputs.backend == 'true'
+
+      - name: Deploy backend (image, migrations, restart, health check)
+        if: steps.plan.outputs.backend == 'true'
+        run: infra/scripts/deploy.sh backend
+
+      - name: Record backend commit
+        if: steps.plan.outputs.backend == 'true'
+        run: >-
+          aws ssm put-parameter --overwrite --type String
+          --name "${{ steps.config.outputs.deployed_param_prefix }}backend"
+          --value "${{ steps.config.outputs.sha }}"
+
+      - uses: actions/setup-node@v4
+        if: steps.plan.outputs.frontend == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Deploy frontend (build, upload, invalidate, check)
+        if: steps.plan.outputs.frontend == 'true'
+        env:
+          # The contents of frontend/.env.local from the laptop (public browser keys:
+          # Google Maps, Firebase). Vite reads .env.production.local in builds.
+          FRONTEND_ENV: ${{ vars.FRONTEND_ENV }}
+        run: |
+          printf '%s\n' "$FRONTEND_ENV" > frontend/.env.production.local
+          infra/scripts/deploy.sh frontend
+
+      - name: Record frontend commit
+        if: steps.plan.outputs.frontend == 'true'
+        run: >-
+          aws ssm put-parameter --overwrite --type String
+          --name "${{ steps.config.outputs.deployed_param_prefix }}frontend"
+          --value "${{ steps.config.outputs.sha }}"
+
+      - name: Alert on failure
+        if: failure() && steps.config.outputs.alerts_topic_arn != ''
+        run: |
+          aws sns publish --topic-arn "${{ steps.config.outputs.alerts_topic_arn }}" \
+            --subject "SportMate deploy failed" \
+            --message "Deploy of $(git rev-parse --short HEAD) failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+          The site keeps running the previous version unless the failure came after the new containers started. See docs/deployment.md, Roll back."
