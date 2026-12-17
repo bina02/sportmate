@@ -1,30 +1,41 @@
-import type { ReactNode } from "react";
+import { lazy, type ComponentType, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { AuthProvider } from "./auth/AuthProvider";
 import { PhoneVerificationProvider } from "./phone/PhoneVerification";
 import { AppShell, TabLayout } from "./components/layout/AppShell";
 import { AppStartGate, RequireAuth } from "./components/RequireAuth";
-import { ChatPage } from "./pages/ChatPage";
-import { CheckInPage } from "./pages/CheckInPage";
-import { FriendsPage } from "./pages/FriendsPage";
-import { GameCreatePage } from "./pages/GameCreatePage";
 import { GameDetailPage } from "./pages/GameDetailPage";
 import { GameList } from "./pages/GameList";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { MessagesPage } from "./pages/MessagesPage";
 import { MyGamesPage } from "./pages/MyGamesPage";
-import { OAuthCallbackPage } from "./pages/OAuthCallbackPage";
-import { PracticePage } from "./pages/PracticePage";
-import { NotificationsPage } from "./pages/NotificationsPage";
-import { ProfileEditPage } from "./pages/ProfileEditPage";
 import { ProfilePage } from "./pages/ProfilePage";
-import { SeatOfferPage } from "./pages/SeatOfferPage";
-import { SettingsPage } from "./pages/SettingsPage";
-import { SocialSignupPage } from "./pages/SocialSignupPage";
-import { UserPage } from "./pages/UserPage";
-import { WelcomeProfilePage } from "./pages/welcome/WelcomeProfilePage";
-import { WelcomeSportsPage } from "./pages/welcome/WelcomeSportsPage";
+
+/**
+ * Screens off the tab bar load on demand, so the first paint only pulls the tab
+ * screens (and the login page). Heavy libraries such as the Maps loader
+ * (GameCreatePage) and the QR renderer (CheckInPage) stay out of the entry chunk.
+ * AppShell wraps the outlet in a Suspense boundary.
+ */
+function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
+  return lazy(() => load().then((m) => ({ default: m[name] })));
+}
+
+const ChatPage = page(() => import("./pages/ChatPage"), "ChatPage");
+const CheckInPage = page(() => import("./pages/CheckInPage"), "CheckInPage");
+const FriendsPage = page(() => import("./pages/FriendsPage"), "FriendsPage");
+const GameCreatePage = page(() => import("./pages/GameCreatePage"), "GameCreatePage");
+const OAuthCallbackPage = page(() => import("./pages/OAuthCallbackPage"), "OAuthCallbackPage");
+const PracticePage = page(() => import("./pages/PracticePage"), "PracticePage");
+const NotificationsPage = page(() => import("./pages/NotificationsPage"), "NotificationsPage");
+const ProfileEditPage = page(() => import("./pages/ProfileEditPage"), "ProfileEditPage");
+const SeatOfferPage = page(() => import("./pages/SeatOfferPage"), "SeatOfferPage");
+const SettingsPage = page(() => import("./pages/SettingsPage"), "SettingsPage");
+const SocialSignupPage = page(() => import("./pages/SocialSignupPage"), "SocialSignupPage");
+const UserPage = page(() => import("./pages/UserPage"), "UserPage");
+const WelcomeProfilePage = page(() => import("./pages/welcome/WelcomeProfilePage"), "WelcomeProfilePage");
+const WelcomeSportsPage = page(() => import("./pages/welcome/WelcomeSportsPage"), "WelcomeSportsPage");
 
 const signedIn = (page: ReactNode) => <RequireAuth>{page}</RequireAuth>;
 

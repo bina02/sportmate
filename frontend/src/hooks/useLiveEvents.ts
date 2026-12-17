@@ -1,16 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { connectLive } from "../api/live";
+import { appendMessage, conversationsKey, noteMessageInList } from "./chatCache";
 import { useAuth } from "./useAuth";
 import { myGamesKey } from "./useMyGames";
 
-export const conversationsKey = ["conversations"] as const;
+export { conversationsKey, messagesKey } from "./chatCache";
 export const notificationsKey = ["notifications"] as const;
-export const messagesKey = (conversationId: number) => ["conversation", conversationId, "messages"] as const;
 
 /**
- * While signed in, listens for pushed events and refreshes what they touch. An event
- * is only a hint: the data itself is always read from the API.
+ * While signed in, listens for pushed events and refreshes what they touch. Most events
+ * are only a hint and the data is read again from the API; a chat message carries the
+ * whole message, so it goes straight into the cache. After a reconnect everything is
+ * read again, which covers whatever was missed while offline.
  */
 export function useLiveEvents() {
   const { user } = useAuth();
@@ -35,8 +37,12 @@ export function useLiveEvents() {
         }
         else queryClient.invalidateQueries({ queryKey: ["friend-requests"] });
       } else if (event.type === "message") {
-        queryClient.invalidateQueries({ queryKey: conversationsKey });
-        queryClient.invalidateQueries({ queryKey: messagesKey(event.conversation_id) });
+        // Pushed messages always come from someone else.
+        appendMessage(queryClient, event.conversation_id, event.message);
+        if (!noteMessageInList(queryClient, event.conversation_id, event.message, { unread: true })) {
+          // A conversation the list does not have yet (e.g. a new DM): read the list again.
+          queryClient.invalidateQueries({ queryKey: conversationsKey });
+        }
       }
     });
   }, [userId, queryClient]);
