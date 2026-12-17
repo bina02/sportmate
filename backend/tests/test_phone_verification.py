@@ -9,14 +9,14 @@ import httpx
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from app.api.deps import get_phone_token_verifier, phone_verification_required
 from app.core.database import SessionLocal
 from app.domain.account_keys import UnsupportedPhoneError, normalize_phone
 from app.domain.enums import Attendance, AuthProvider
 from app.main import app
-from app.models import Participation
+from app.models import NotificationOutbox, Participation
 from app.services.oauth.providers import ExternalAccount
 from app.services.phone_verification import (
     FirebasePhoneTokenVerifier,
@@ -27,7 +27,7 @@ from tests.test_account_deletion import deleted_ok
 from tests.test_min_players import move_start
 from tests.test_oauth import callback, fakes, social_signup  # noqa: F401 (fixture)
 from tests.test_participations import create_game, join, joined_ok
-from tests.test_social import uid
+from tests.test_social import make_friends, uid
 
 ME = "/api/v1/users/me"
 
@@ -145,11 +145,12 @@ async def test_joining_and_hosting_wait_for_a_verified_phone(
     await joined_ok(client, game, player)
 
 
-async def test_line_signup_needs_no_sms(client, sports, fakes, phone_required):  # noqa: F811
+async def test_line_signup_verifies_too(client, sports, fakes, phone_required):  # noqa: F811
     _, line = fakes
     data, _ = await social_signup(client, line, email=None)
-    # LINE only registers people with a phone number, so the LINE account stands in.
-    assert data["user"]["identity_verified"] is True
+    # A LINE account says nothing about which phone it is, so it cannot stand in for
+    # one: the same phone could also have a Google account.
+    assert data["user"]["identity_verified"] is False
 
 
 async def test_google_signup_still_verifies(client, sports, fakes, phone_required):  # noqa: F811
@@ -238,6 +239,7 @@ async def test_no_shows_come_back_with_the_same_line_account(
     await verified_ok(client, host, random_mobile())
 
     old, subject = await social_signup(client, line, email=None)
+    await verified_ok(client, old, random_mobile())
     await no_shows(client, host, old, 2)
     await deleted_ok(client, old, password=None)
 
@@ -368,3 +370,109 @@ async def test_firebase_token_signed_by_someone_else(firebase):
     stranger = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     with pytest.raises(InvalidPhoneTokenError):
         await verifier.verify(firebase_token(stranger))
+
+
+# --- One person, one account: Google and LINE with the same phone -----------------
+
+
+async def notified(user_id: int, kind: str) -> list[dict]:
+    async with SessionLocal() as session:
+        rows = await session.scalars(
+            select(NotificationOutbox).where(
+                NotificationOutbox.user_id == user_id, NotificationOutbox.kind == kind
+            )
+        )
+        return [row.data for row in rows]
+
+
+async def test_new_line_account_moves_onto_the_google_account_with_that_phone(
+    client,
+    sports,
+    fakes,  # noqa: F811
+    phone_required,
+    signup,
+):
+    google, line = fakes
+    host, viewer = await signup(nickname="ホスト"), await signup()
+    await verified_ok(client, host, random_mobile())
+    number = random_mobile()
+
+    first, _ = await social_signup(client, google)
+    await verified_ok(client, first, number)
+    await no_shows(client, host, first, 2)
+
+    second, line_subject = await social_signup(client, line, email=None)
+    response = await verify(client, second, number)
+    assert response.status_code == 409
+    detail = response.json()["detail"]
+    assert detail["code"] == "PHONE_ON_ANOTHER_ACCOUNT"
+    assert detail["account"]["id"] == uid(first)
+
+    response = await client.post(
+        f"{ME}/phone/merge",
+        headers=bearer(second["access_token"]),
+        json={"id_token": f"phone:{number}"},
+    )
+    assert response.status_code == 200, response.text
+    merged = response.json()
+    # Signed in as the first account, with its record.
+    assert merged["user"]["id"] == uid(first)
+    assert (await record_of(client, viewer, uid(first)))["no_show"] == 2
+    # The empty second account is gone...
+    assert (await client.get(ME, headers=bearer(second["access_token"]))).status_code == 401
+    # ...and LINE now signs in to the first one.
+    line.accounts["again"] = ExternalAccount(
+        AuthProvider.LINE, line_subject, None, False, "x", None
+    )
+    r = await callback(client, "line", "again")
+    assert r.json()["result"] == "signed_in"
+    assert r.json()["session"]["user"]["id"] == uid(first)
+    # The first account is told a login was added.
+    assert await notified(uid(first), "LOGIN_METHOD_ADDED") == [{"provider": "line"}]
+
+
+async def test_an_account_in_use_cannot_be_moved(
+    client,
+    sports,
+    fakes,  # noqa: F811
+    phone_required,
+    signup,
+):
+    google, line = fakes
+    number = random_mobile()
+    first, _ = await social_signup(client, google)
+    await verified_ok(client, first, number)
+
+    # Has a friend already: it is somebody's account, not an empty one.
+    second, _ = await social_signup(client, line, email=None)
+    await make_friends(client, second, await signup())
+    response = await verify(client, second, number)
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Phone number in use"
+    response = await client.post(
+        f"{ME}/phone/merge",
+        headers=bearer(second["access_token"]),
+        json={"id_token": f"phone:{number}"},
+    )
+    assert response.status_code == 409
+
+    # An email/password account is not moved either.
+    third = await signup()
+    response = await verify(client, third, number)
+    assert response.json()["detail"] == "Phone number in use"
+
+
+async def test_no_second_login_of_the_same_kind(
+    client,
+    sports,
+    fakes,  # noqa: F811
+    phone_required,
+):
+    google, _ = fakes
+    number = random_mobile()
+    first, _ = await social_signup(client, google)
+    await verified_ok(client, first, number)
+    # Another Google account with the same phone: the first already has Google.
+    second, _ = await social_signup(client, google)
+    response = await verify(client, second, number)
+    assert response.json()["detail"] == "Phone number in use"

@@ -15,14 +15,23 @@ resource "random_password" "account_key" {
   special = false
 }
 
+# Sent by CloudFront to the API origin in X-Origin-Verify (frontend.tf); the API refuses
+# requests without it, so the server cannot be reached through someone else's
+# distribution. Rotating it: change both at once and expect a few minutes of 403s.
+resource "random_password" "origin_verify" {
+  length  = 48
+  special = false
+}
+
 locals {
   param_path = "/sportmate/${var.environment}/"
   web_origin = "https://${aws_cloudfront_distribution.web.domain_name}"
 
   secure_params = {
-    DATABASE_URL       = "postgresql+asyncpg://${aws_db_instance.main.username}:${random_password.db.result}@${aws_db_instance.main.address}:${aws_db_instance.main.port}/${aws_db_instance.main.db_name}?ssl=require"
-    JWT_SECRET         = random_password.jwt.result
-    ACCOUNT_KEY_SECRET = random_password.account_key.result
+    DATABASE_URL         = "postgresql+asyncpg://${aws_db_instance.main.username}:${random_password.db.result}@${aws_db_instance.main.address}:${aws_db_instance.main.port}/${aws_db_instance.main.db_name}?ssl=require"
+    JWT_SECRET           = random_password.jwt.result
+    ACCOUNT_KEY_SECRET   = random_password.account_key.result
+    ORIGIN_VERIFY_SECRET = random_password.origin_verify.result
   }
 
   plain_params = {
@@ -34,6 +43,8 @@ locals {
     VAPID_SUBJECT    = var.vapid_subject
     MEDIA_STORAGE    = "s3"
     MEDIA_BUCKET     = aws_s3_bucket.media.bucket
+    # CloudFront appends the viewer's address to X-Forwarded-For (per-IP rate limits).
+    FORWARDED_PROXY_HOPS = "1"
     # Firebase project that sends the SMS codes; unset turns phone verification off.
     FIREBASE_PROJECT_ID = var.firebase_project_id
   }

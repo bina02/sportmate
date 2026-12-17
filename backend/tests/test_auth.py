@@ -1,7 +1,11 @@
 from datetime import UTC, datetime, timedelta
+from random import randrange
 
 import jwt
+import pytest
+from starlette.requests import Request
 
+from app.api.deps import client_ip
 from app.core.config import get_settings
 from app.core.security import create_access_token
 from tests.conftest import bearer, unique_email
@@ -107,3 +111,78 @@ async def test_protected_route_rejects_missing_or_bad_tokens(client, signup):
         response = await client.get("/api/v1/users/me", headers=bearer(token))
         assert response.status_code == 401, token
         assert response.headers["www-authenticate"] == "Bearer"
+
+
+# --- Login rate limit -------------------------------------------------------------
+
+
+async def login(client, email: str, password: str, **headers: str):
+    return await client.post(
+        "/api/v1/auth/login", json={"email": email, "password": password}, headers=headers
+    )
+
+
+@pytest.fixture
+def behind_cloudfront(monkeypatch):
+    monkeypatch.setattr(get_settings(), "forwarded_proxy_hops", 1)
+
+
+def random_ip() -> str:
+    """A documentation address (2001:db8::/32) of its own for each call."""
+    return f"2001:db8::{randrange(16**4):x}:{randrange(16**4):x}:{randrange(16**4):x}"
+
+
+async def test_login_attempts_per_email_are_limited(client, signup, behind_cloudfront):
+    account = await signup()
+    email = account["user"]["email"]
+    # Successful sign-ins do not count against the email.
+    for _ in range(get_settings().login_limit_per_email + 1):
+        r = await login(client, email, account["password"], **{"X-Forwarded-For": random_ip()})
+        assert r.status_code == 200
+    for _ in range(get_settings().login_limit_per_email):
+        # From a different address each time: the email's own limit is what stops it.
+        r = await login(client, email, "wrong-password", **{"X-Forwarded-For": random_ip()})
+        assert r.status_code == 401
+    # Over the limit even with the right password, and in any spelling of the email.
+    response = await login(
+        client, email.upper(), account["password"], **{"X-Forwarded-For": random_ip()}
+    )
+    assert response.status_code == 429
+    assert int(response.headers["Retry-After"]) > 0
+    # Other accounts are not affected.
+    other = await signup()
+    r = await login(
+        client, other["user"]["email"], other["password"], **{"X-Forwarded-For": random_ip()}
+    )
+    assert r.status_code == 200
+
+
+async def test_login_attempts_per_ip_are_limited(client, signup, behind_cloudfront):
+    account = await signup()
+    viewer = random_ip()
+    for _ in range(get_settings().login_limit_per_ip):
+        # Whatever the client puts in front, the address CloudFront appended counts.
+        forwarded = f"{random_ip()}, {viewer}"
+        r = await login(client, unique_email(), "wrong-password", **{"X-Forwarded-For": forwarded})
+        assert r.status_code == 401
+    r = await login(
+        client, account["user"]["email"], account["password"], **{"X-Forwarded-For": viewer}
+    )
+    assert r.status_code == 429
+    # Another address still gets in.
+    r = await login(
+        client, account["user"]["email"], account["password"], **{"X-Forwarded-For": random_ip()}
+    )
+    assert r.status_code == 200
+
+
+def _request(headers: dict[str, str], peer: str = "203.0.113.9") -> Request:
+    raw = [(k.lower().encode(), v.encode()) for k, v in headers.items()]
+    return Request({"type": "http", "headers": raw, "client": (peer, 1)})
+
+
+def test_client_ip(behind_cloudfront, monkeypatch):
+    assert client_ip(_request({"X-Forwarded-For": "1.1.1.1, 2.2.2.2"})) == "2.2.2.2"
+    assert client_ip(_request({})) == "203.0.113.9"
+    monkeypatch.setattr(get_settings(), "forwarded_proxy_hops", 0)
+    assert client_ip(_request({"X-Forwarded-For": "1.1.1.1"})) == "203.0.113.9"

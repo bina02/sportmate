@@ -244,9 +244,10 @@ class ParticipationService:
         await self._schedules.lock(member_ids)
         await self._games.lock_seats(game_id, exclusive=False)
         existing = await self._participations.lock_for_users(game_id, member_ids)
-        removed = [uid for uid, row in existing.items() if row.removed_at is not None]
+        # Removed by the host: on this account, or on a deleted one of the same person.
+        removed = await self._participations.removed_among(game_id, member_ids)
         if removed:
-            raise JoinNotAllowedError(removed)
+            raise JoinNotAllowedError([uid for uid in member_ids if uid in removed])
         # Cancelled rows are reused; anything else (joined, waiting, rejected) blocks.
         taken = [uid for uid, row in existing.items() if row.status != _CANCELLED]
         if taken:
@@ -525,6 +526,7 @@ class ParticipationService:
         offer.status = SeatOfferStatus.ACCEPTED
         row.status = ParticipationStatus.JOINED
         row.waitlist_no = None
+        row.attendance = None  # seated again: a late cancellation from before is lifted
         await self._session.flush()
         await warn_blockers(self._participations, self._notifications, game_id, [user.id])
         await self._session.commit()
@@ -838,9 +840,9 @@ class ParticipationService:
         # Placeholder until the seat decision below, in the same transaction.
         row.status = ParticipationStatus.PENDING
         row.waitlist_no = None
-        # Coming back wipes the late cancellation: the player is in the game again and
-        # is judged on whether they show up.
-        row.attendance = None
+        # A late cancellation stays while the player only waits (pending, waitlisted):
+        # it is cleared when they hold a seat again (`_set_status`, `accept_offer`,
+        # `SeatHandover`), and from then on they are judged on whether they show up.
         return row
 
     @staticmethod
@@ -850,6 +852,9 @@ class ParticipationService:
         for row in rows:
             row.status = status
             row.waitlist_no = waitlist_no
+            if status == ParticipationStatus.JOINED:
+                # Seated again after a late cancellation: judged on showing up now.
+                row.attendance = None
 
 
 _CANCELLED = ParticipationStatus.CANCELLED

@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,8 +51,8 @@ class AccountService:
         and no password has nothing to check; the app asks for an explicit
         confirmation instead.
         """
-        if user.password_hash is not None and not verify_password(
-            password or "", user.password_hash
+        if user.password_hash is not None and not await asyncio.to_thread(
+            verify_password, password or "", user.password_hash
         ):
             raise PasswordMismatchError
 
@@ -66,6 +67,18 @@ class AccountService:
         for identity in await IdentityRepository(self._session).list_for_user(user.id):
             if identity.provider == AuthProvider.LINE:
                 await keys.keep_line(user, identity.subject)
+        await self._wipe(user, now)
+        return called_off
+
+    async def retire(self, user: User) -> None:
+        """Retire a new, empty account whose login moved to an existing one.
+
+        Commits the caller's transaction too (PhoneVerificationService.merge). The new
+        account had no games, friends or messages, so there is nothing to leave.
+        """
+        await self._wipe(user, datetime.now(UTC))
+
+    async def _wipe(self, user: User, now: datetime) -> None:
         await self._users.delete_links(user.id)
         # The row stays, so the photos' ON DELETE CASCADE never fires: remove them here.
         pictures = await self._photos.detach_all(user)
@@ -80,4 +93,3 @@ class AccountService:
         await self._session.commit()
         # Stored files go only once the rows are gone (S3 on AWS).
         await self._photos.discard_all(pictures)
-        return called_off

@@ -1,3 +1,4 @@
+import asyncio
 from datetime import date
 
 from sqlalchemy.exc import IntegrityError
@@ -48,7 +49,8 @@ class AuthService:
 
         user = User(
             email=normalize_email(data.email),
-            password_hash=hash_password(data.password),
+            # Argon2 takes tens of ms of CPU: off the event loop.
+            password_hash=await asyncio.to_thread(hash_password, data.password),
             nickname=data.nickname.strip(),
             birth_date=data.birth_date,
             home_area=data.home_area,
@@ -69,7 +71,11 @@ class AuthService:
         """Email + password login, kept for accounts made before LINE/Google-only
         sign-up so they can still get in and link a provider."""
         user = await self._users.get_by_email(normalize_email(email))
-        password_ok = verify_password(password, user.password_hash if user else None)
+        # Argon2 takes tens of ms of CPU and memory: off the event loop, so a burst of
+        # logins does not stall every other request of this process.
+        password_ok = await asyncio.to_thread(
+            verify_password, password, user.password_hash if user else None
+        )
         if user is None or not password_ok:
             raise InvalidCredentialsError
         return await self._users.load_profile(user)  # the response shows the profile

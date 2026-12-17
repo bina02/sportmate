@@ -18,9 +18,12 @@ ACCEPTED_FORMATS = frozenset({"JPEG", "PNG", "WEBP"})
 # Bytes read from the request at most. A larger body is refused before decoding.
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
-# A small file can still claim a huge canvas (a "decompression bomb"). 50 MP covers
-# any phone camera; anything above is refused before the pixels are allocated.
-MAX_PIXELS = 50_000_000
+# A small file can still claim a huge canvas (a "decompression bomb"); anything above
+# this is refused before the pixels are allocated. 25 MP decodes to about 75 MB (RGB),
+# a few hundred MB with the copies made while resizing: as much as the 2 GB app server
+# (t4g.small, two API processes) should spend on one upload. The app shrinks photos
+# over 1.5 MB to 2048px before sending, so a 48 MP phone photo arrives far smaller.
+MAX_PIXELS = 25_000_000
 
 
 class InvalidImageError(Exception):

@@ -9,7 +9,6 @@ from app.domain.enums import Attendance, CheckInMethod, NotificationKind, Partic
 from app.domain.time import OKINAWA_TZ_NAME
 from app.models import (
     AttendanceConfirmation,
-    Block,
     Game,
     NotificationOutbox,
     Participation,
@@ -17,6 +16,7 @@ from app.models import (
 )
 from app.models.game import LIVE_GAME_STATUSES
 from app.repositories.account_key_repository import same_person
+from app.repositories.block_repository import blocked_ids
 
 
 class AttendanceRepository:
@@ -105,14 +105,10 @@ class AttendanceRepository:
             NotificationOutbox.game_id == game_id,
             NotificationOutbox.kind == NotificationKind.BLOCKED_USER_JOINED,
         )
-        still_in = (
-            select(Participation.id)
-            .join(Block, Block.blocked_id == Participation.user_id)
-            .where(
-                Block.blocker_id == user_id,
-                Participation.game_id == game_id,
-                Participation.status == ParticipationStatus.JOINED,
-            )
+        still_in = select(Participation.id).where(
+            Participation.user_id.in_(blocked_ids(user_id)),
+            Participation.game_id == game_id,
+            Participation.status == ParticipationStatus.JOINED,
         )
         stmt = select(notified.exists() & still_in.exists())
         return await self._session.scalar(stmt)

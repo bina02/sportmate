@@ -119,6 +119,7 @@ class SeatHandover:
             )
             row.status = ParticipationStatus.JOINED
             row.waitlist_no = None
+            row.attendance = None  # seated again: a late cancellation from before is lifted
         await self._notifications.enqueue(events)
         await warn_blockers(
             self._participations, self._notifications, game_id, [row.user_id for row in group]

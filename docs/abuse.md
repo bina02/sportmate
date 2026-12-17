@@ -56,7 +56,10 @@ many friends as the game takes. A larger request is `422 Group too large: at mos
 - Seated and waiting players can be removed; pending requests are answered with
   `reject`, and the host cannot remove themselves (`409`).
 - The row stays, as `REJECTED` with `removed_at` set, so a new application from that
-  player (alone or as a companion) is `403 Cannot join this game: <ids>`.
+  player (alone or as a companion) is `403 Cannot join this game: <ids>`. The check
+  also covers earlier, deleted accounts of the same person (`same_person` over the
+  account keys), so 退会 and signing up again with the same phone or LINE account does
+  not get them back in ([social.md](social.md#a-block-follows-the-person-to-a-new-account)).
 - A freed seat goes to the waitlist in the same transaction, a held seat offer is
   closed, and a pending host hand-over to that player is cancelled.
 - Nothing is recorded against the removed player's attendance; they get
@@ -64,7 +67,8 @@ many friends as the game takes. A larger request is `422 Group too large: at mos
 
 ## Host's blocks
 
-`join` checks the host's blocks against everyone in the request. The answer is the same
+`join` checks the host's blocks against everyone in the request, including blocks on
+a deleted earlier account of the same person. The answer is the same
 `403 Cannot join this game` as for a removed player, so a blocked player does not learn
 that they were blocked. Blocks between other players still only warn
 (`BLOCKED_USER_JOINED`); see [social.md](social.md).

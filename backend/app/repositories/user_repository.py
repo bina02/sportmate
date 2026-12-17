@@ -14,6 +14,7 @@ from app.models import (
     UserIdentity,
     UserSport,
 )
+from app.repositories.block_repository import blocked_ids, blocker_ids
 
 
 class UserRepository:
@@ -65,8 +66,8 @@ class UserRepository:
 
     async def search_by_nickname(self, text: str, viewer_id: int, limit: int) -> Sequence[User]:
         """Other users whose nickname contains `text`, minus blocks in either direction."""
-        blocked = select(Block.blocked_id).where(Block.blocker_id == viewer_id)
-        blocked_by = select(Block.blocker_id).where(Block.blocked_id == viewer_id)
+        blocked = blocked_ids(viewer_id)
+        blocked_by = blocker_ids(viewer_id)
         stmt = (
             select(User)
             .where(
@@ -84,15 +85,17 @@ class UserRepository:
     async def delete_links(self, user_id: int) -> None:
         """Delete the rows that tie a deleted account to people, devices and logins.
 
-        Friendships and blocks in both directions, LINE/Google links (so the same
+        Friendships, the blocks this account made, LINE/Google links (so the same
         LINE or Google account can sign up afresh), push devices, the notification
-        inbox, read markers and sports. Games, results and messages stay.
+        inbox, read markers and sports. Games, results and messages stay, and so do
+        blocks made on this account by others: they carry over to a new account of the
+        same person (block_repository.py).
         """
         for stmt in (
             delete(Friendship).where(
                 or_(Friendship.user_id == user_id, Friendship.friend_id == user_id)
             ),
-            delete(Block).where(or_(Block.blocker_id == user_id, Block.blocked_id == user_id)),
+            delete(Block).where(Block.blocker_id == user_id),
             delete(UserIdentity).where(UserIdentity.user_id == user_id),
             delete(PushSubscription).where(PushSubscription.user_id == user_id),
             delete(NotificationOutbox).where(NotificationOutbox.user_id == user_id),

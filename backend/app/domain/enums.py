@@ -151,6 +151,9 @@ class NotificationKind(StrEnum):
     BOOKING_NEEDED = "BOOKING_NEEDED"
     # Attendance is final and this player was recorded as a no-show.
     NO_SHOW_RECORDED = "NO_SHOW_RECORDED"
+    # A LINE or Google account was added to this account by someone who verified its
+    # phone number by SMS (docs/phone-verification.md). `data.provider` says which.
+    LOGIN_METHOD_ADDED = "LOGIN_METHOD_ADDED"
 
 
 class FriendshipState(StrEnum):

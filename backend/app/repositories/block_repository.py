@@ -1,16 +1,35 @@
 from collections.abc import Collection, Sequence
 
-from sqlalchemy import Select, and_, delete, or_, select
+from sqlalchemy import BigInteger, Select, delete, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.enums import ParticipationStatus
 from app.models import Block, Participation, User
+from app.repositories.account_key_repository import same_person
+
+# A block is on the person, not only on the account. The row stays when the blocked
+# account is deleted (only the blocker's own rows go with theirs), and every check
+# below reads it through `same_person`: a new account that verified the same phone or
+# LINE account as a blocked one is blocked too (docs/social.md#blocking).
 
 
 def blocked_ids(user_id: int) -> Select[tuple[int]]:
-    """Ids of the users this user has blocked."""
-    return select(Block.blocked_id).where(Block.blocker_id == user_id)
+    """Ids of the users this user has blocked, with every account of the same person."""
+    people = same_person(select(Block.blocked_id).where(Block.blocker_id == user_id)).subquery()
+    return select(people.c.member_id)
+
+
+def accounts_of(user_ids: Select) -> Select[tuple[int]]:
+    """These users and every account (deleted ones too) that shares a key with them."""
+    people = same_person(user_ids).subquery()
+    return select(people.c.member_id)
+
+
+def blocker_ids(user_id: int) -> Select[tuple[int]]:
+    """Ids of the users who have blocked this user, or an earlier account of theirs."""
+    mine = accounts_of(select(literal(user_id, BigInteger).label("id")))
+    return select(Block.blocker_id).where(Block.blocked_id.in_(mine))
 
 
 class BlockRepository:
@@ -26,40 +45,51 @@ class BlockRepository:
         )
 
     async def remove(self, blocker_id: int, blocked_id: int) -> None:
+        """Lift the block on the person: on this account and on their earlier ones."""
+        accounts = accounts_of(select(literal(blocked_id, BigInteger).label("id")))
         await self._session.execute(
-            delete(Block).where(Block.blocker_id == blocker_id, Block.blocked_id == blocked_id)
+            delete(Block).where(Block.blocker_id == blocker_id, Block.blocked_id.in_(accounts))
         )
 
     async def exists_between(self, a: int, b: int) -> bool:
         """True when either of the two has blocked the other."""
-        stmt = select(Block.blocker_id).where(
+        stmt = select(
             or_(
-                and_(Block.blocker_id == a, Block.blocked_id == b),
-                and_(Block.blocker_id == b, Block.blocked_id == a),
+                literal(b, BigInteger).in_(blocked_ids(a)),
+                literal(a, BigInteger).in_(blocked_ids(b)),
             )
         )
-        return (await self._session.execute(stmt.limit(1))).first() is not None
+        return bool(await self._session.scalar(stmt))
 
     async def blockers_of(self, user_id: int, among: Collection[int]) -> set[int]:
         """Which of `among` have blocked `user_id`."""
-        stmt = select(Block.blocker_id).where(
-            Block.blocked_id == user_id, Block.blocker_id.in_(among)
-        )
+        stmt = blocker_ids(user_id).where(Block.blocker_id.in_(among)).distinct()
         return set((await self._session.scalars(stmt)).all())
 
     async def blocked_among(self, user_id: int, among: Collection[int]) -> set[int]:
         """Which of `among` this user has blocked."""
-        stmt = select(Block.blocked_id).where(
-            Block.blocker_id == user_id, Block.blocked_id.in_(among)
+        people = same_person(select(User.id).where(User.id.in_(among))).subquery()
+        stmt = (
+            select(people.c.owner_id)
+            .join(Block, Block.blocked_id == people.c.member_id)
+            .where(Block.blocker_id == user_id)
+            .distinct()
         )
         return set((await self._session.scalars(stmt)).all())
 
     async def list_blocked(self, user_id: int) -> Sequence[User]:
+        """Accounts that are not deleted, blocked directly or as a deleted one's successor."""
+        people = same_person(select(Block.blocked_id).where(Block.blocker_id == user_id)).subquery()
         stmt = (
             select(User)
-            .join(Block, Block.blocked_id == User.id)
-            .where(Block.blocker_id == user_id)
-            .order_by(Block.created_at.desc(), User.id)
+            .join(people, people.c.member_id == User.id)
+            .join(
+                Block,
+                (Block.blocker_id == user_id) & (Block.blocked_id == people.c.owner_id),
+            )
+            .where(User.deleted_at.is_(None))
+            .group_by(User.id)
+            .order_by(func.max(Block.created_at).desc(), User.id)
         )
         return (await self._session.scalars(stmt)).all()
 

@@ -14,6 +14,7 @@ from app.api.deps import (
 from app.api.v1.uploads import UPLOAD_GUARDS, UPLOAD_RESPONSES, read_upload
 from app.domain.account_keys import UnsupportedPhoneError
 from app.domain.images import InvalidImageError
+from app.schemas.auth import TokenResponse
 from app.schemas.participation import Member
 from app.schemas.user import (
     AccountDeletion,
@@ -24,10 +25,12 @@ from app.schemas.user import (
     UserSportsUpdate,
 )
 from app.services.account_service import PasswordMismatchError
+from app.services.auth_service import AuthService
 from app.services.phone_verification import (
     InvalidPhoneTokenError,
     PhoneAlreadyVerifiedError,
     PhoneInUseError,
+    PhoneOnAnotherAccountError,
 )
 from app.services.profile_photo_service import (
     MAX_PROFILE_PHOTOS,
@@ -108,11 +111,58 @@ async def verify_phone(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(exc)) from None
     except UnsupportedPhoneError:
         raise HTTPException(422, "Only Japanese mobile or US numbers can be used") from None
+    except PhoneOnAnotherAccountError as exc:
+        # The person proved the number, so they may see whose account it is.
+        raise HTTPException(
+            409,
+            {
+                "code": "PHONE_ON_ANOTHER_ACCOUNT",
+                "message": "Phone number in use",
+                "account": Member.from_user(exc.holder).model_dump(),
+            },
+        ) from None
     except PhoneInUseError:
         raise HTTPException(409, "Phone number in use") from None
     except PhoneAlreadyVerifiedError:
         raise HTTPException(409, "Another phone number is already verified") from None
     return MyProfile.from_user(user)
+
+
+@router.post("/me/phone/merge", response_model=TokenResponse)
+async def merge_into_phone_account(
+    body: PhoneVerification,
+    user: CurrentUserDep,
+    service: PhoneVerificationServiceDep,
+    accounts: AccountServiceDep,
+    limiter: RateLimiterDep,
+) -> TokenResponse:
+    """Move this new account's LINE/Google login to the account that has the phone.
+
+    For a `409 PHONE_ON_ANOTHER_ACCOUNT` from `POST /me/phone`: the same Firebase token
+    again. The new account is retired (it has no games, friends or messages) and the
+    answer signs the person in as the existing account, which is told a login was
+    added. 409 `Phone number in use` when that is no longer possible.
+    """
+    verdict = await limiter.hit(f"phone-verify:{user.id}", limit=5, window=60 * 60)
+    if not verdict.allowed:
+        raise HTTPException(
+            429, "Too many attempts", headers={"Retry-After": str(verdict.retry_after)}
+        )
+    try:
+        holder = await service.merge(user, body.id_token)
+    except InvalidPhoneTokenError as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(exc)) from None
+    except UnsupportedPhoneError:
+        raise HTTPException(422, "Only Japanese mobile or US numbers can be used") from None
+    except PhoneInUseError:
+        raise HTTPException(409, "Phone number in use") from None
+    except PhoneAlreadyVerifiedError:
+        raise HTTPException(409, "Another phone number is already verified") from None
+    await accounts.retire(user)
+    token, expires_in = AuthService.issue_token(holder)
+    return TokenResponse(
+        access_token=token, expires_in=expires_in, user=MyProfile.from_user(holder)
+    )
 
 
 @router.put("/me/sports", response_model=MyProfile)

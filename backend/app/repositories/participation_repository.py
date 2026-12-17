@@ -7,9 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.domain.enums import GameStatus, ParticipationStatus, SeatOfferStatus
-from app.models import Block, Game, Participation, SeatOffer
+from app.models import Block, Game, Participation, SeatOffer, User
 from app.models.game import LIVE_GAME_STATUSES
 from app.models.participation import ACTIVE_STATUSES, WAITLIST_NO_SEQ
+from app.repositories.account_key_repository import same_person
 
 
 class ParticipationRepository:
@@ -229,19 +230,34 @@ class ParticipationRepository:
         )
         return list((await self._session.scalars(stmt)).all())
 
+    async def removed_among(self, game_id: int, user_ids: Collection[int]) -> set[int]:
+        """Which of `user_ids` the host removed from the game, on this account or on an
+        earlier (deleted) account of the same person."""
+        people = same_person(select(User.id).where(User.id.in_(user_ids))).subquery()
+        stmt = (
+            select(people.c.owner_id)
+            .join(Participation, Participation.user_id == people.c.member_id)
+            .where(Participation.game_id == game_id, Participation.removed_at.is_not(None))
+            .distinct()
+        )
+        return set((await self._session.scalars(stmt)).all())
+
     async def joined_blockers_of(
         self, game_id: int, user_ids: Collection[int]
     ) -> list[tuple[int, int]]:
-        """(blocker, blocked) for seated players who have blocked any of `user_ids`."""
+        """(blocker, blocked) for seated players who have blocked any of `user_ids`,
+        or an earlier account of the same person."""
+        people = same_person(select(User.id).where(User.id.in_(user_ids))).subquery()
         stmt = (
-            select(Participation.user_id, Block.blocked_id)
+            select(Participation.user_id, people.c.owner_id)
             .join(Block, Block.blocker_id == Participation.user_id)
+            .join(people, people.c.member_id == Block.blocked_id)
             .where(
                 Participation.game_id == game_id,
                 Participation.status == ParticipationStatus.JOINED,
-                Block.blocked_id.in_(user_ids),
             )
-            .order_by(Participation.user_id, Block.blocked_id)
+            .distinct()
+            .order_by(Participation.user_id, people.c.owner_id)
         )
         return [(blocker, blocked) for blocker, blocked in await self._session.execute(stmt)]
 
