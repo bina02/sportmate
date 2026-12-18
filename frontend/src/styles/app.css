@@ -968,6 +968,14 @@ label.btn2 { cursor: pointer; }
 .practice-host { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #d6dbe6; }
 .practice-join { border: 0; background: #fff; color: #0b0d11; font-weight: 900; font-size: 15px; padding: 10px 22px; border-radius: 12px; cursor: pointer; animation: practice-pulse 1.6s ease-in-out infinite; }
 @keyframes practice-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgb(255 255 255 / 0.6); } 50% { box-shadow: 0 0 0 8px rgb(255 255 255 / 0); } }
+.practice-steps { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: #e4e8f2; }
+.practice-steps li, .practice-plan li { display: flex; align-items: center; gap: 8px; }
+.practice-steps li.done { color: #9fb0d8; text-decoration: line-through; }
+.practice-step-no { flex: none; width: 20px; height: 20px; border-radius: 50%; background: rgb(255 255 255 / 0.18); color: #fff; font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.practice-steps li.done .practice-step-no { background: #14c38e; }
+.practice-plan { list-style: none; margin: 0; padding: 0; }
+.practice-plan li { padding: 11px 0; border-bottom: 1px solid var(--color-line); font-size: 14px; font-weight: 700; }
+.practice-plan .practice-step-no { background: var(--color-primary); }
 .practice-tip { position: relative; background: var(--color-elevated); border-radius: 18px; padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 4px; }
 .practice-tip::before { content: ""; position: absolute; right: 54px; top: -8px; width: 16px; height: 16px; background: var(--color-elevated); transform: rotate(45deg); border-radius: 3px; }
 .practice-tip-kicker, .practice-sheet-kicker { font-size: 12px; font-weight: 800; color: var(--color-primary-strong); }

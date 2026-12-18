@@ -29,6 +29,9 @@ const FriendsPage = page(() => import("./pages/FriendsPage"), "FriendsPage");
 const GameCreatePage = page(() => import("./pages/GameCreatePage"), "GameCreatePage");
 const OAuthCallbackPage = page(() => import("./pages/OAuthCallbackPage"), "OAuthCallbackPage");
 const PracticePage = page(() => import("./pages/PracticePage"), "PracticePage");
+const PracticeCreatePage = page(() => import("./pages/PracticeCreatePage"), "PracticeCreatePage");
+const PracticeMinePage = page(() => import("./pages/PracticeGamePages"), "PracticeMinePage");
+const PracticeJoinPage = page(() => import("./pages/PracticeGamePages"), "PracticeJoinPage");
 const NotificationsPage = page(() => import("./pages/NotificationsPage"), "NotificationsPage");
 const ProfileEditPage = page(() => import("./pages/ProfileEditPage"), "ProfileEditPage");
 const SeatOfferPage = page(() => import("./pages/SeatOfferPage"), "SeatOfferPage");
@@ -64,6 +67,10 @@ export function App() {
             <Route path="welcome/sports" element={signedIn(<WelcomeSportsPage />)} />
             <Route path="welcome/profile" element={signedIn(<WelcomeProfilePage />)} />
             <Route path="verify-phone" element={signedIn(<PhoneVerifyPage />)} />
+            {/* The practice: post a game, see it, join the coach's game, then its chat */}
+            <Route path="practice/create" element={signedIn(<PracticeCreatePage />)} />
+            <Route path="practice/mine" element={signedIn(<PracticeMinePage />)} />
+            <Route path="practice/join" element={signedIn(<PracticeJoinPage />)} />
             <Route path="practice" element={signedIn(<PracticePage />)} />
             <Route path="games/:id" element={<GameDetailPage />} />
             <Route path="games/new" element={signedIn(<GameCreatePage />)} />
