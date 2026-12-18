@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useLocation } from "react-router";
+import { Navigate, useLocation, useNavigate } from "react-router";
 import { ApiError } from "../api/client";
 import { mergeIntoPhoneAccount, verifyPhone } from "../api/users";
 import { ME_KEY } from "../auth/AuthProvider";
@@ -28,29 +28,41 @@ const PhoneGateContext = createContext<PhoneGate>({ requireVerifiedPhone: (then)
 
 export const usePhoneGate = () => useContext(PhoneGateContext);
 
-// Screens that are part of signing in: the sheet waits until the user is through them.
+// Screens that are part of signing in: the ask waits until the user is through them.
 const SIGN_IN_PATHS = ["/login", "/signup", "/auth/callback"];
 
+/** The screen of its own that asks for the number right after sign-in. */
+export const VERIFY_PHONE_PATH = "/verify-phone";
+
+/** Where the phone screen goes once the number is checked or put off. */
+type VerifyPhoneState = { returnTo?: string } | null;
+
 /**
- * Asks for a phone number right after a Google (or email) sign-in, and again before the
- * first game the user joins or hosts if they put it off. Accounts made with LINE never
- * see it. See docs/phone-verification.md.
+ * Asks for a phone number right after sign-in, on a screen of its own, and again before
+ * the first game the user joins or hosts if they put it off: that second ask is a sheet
+ * over the game screen, so the game being made or joined is not lost.
+ * See docs/phone-verification.md.
  */
 export function PhoneVerificationProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
   const [pending, setPending] = useState<(() => void) | null>(null);
   const required = user?.phone_verification_required ?? false;
 
   // Once per signed-in user and page load, as soon as sign-in is over.
   const askedFor = useRef<number | null>(null);
   const signingIn = SIGN_IN_PATHS.some((p) => pathname.startsWith(p));
+  const onPhoneScreen = pathname.startsWith(VERIFY_PHONE_PATH);
   useEffect(() => {
     if (required && user && !signingIn && askedFor.current !== user.id) {
       askedFor.current = user.id;
-      setPending(() => () => undefined);
+      if (!onPhoneScreen) {
+        const state: VerifyPhoneState = { returnTo: pathname + search };
+        navigate(VERIFY_PHONE_PATH, { replace: true, state });
+      }
     }
-  }, [required, user, signingIn]);
+  }, [required, user, signingIn, onPhoneScreen, pathname, search, navigate]);
 
   const requireVerifiedPhone = useCallback(
     (then: () => void) => (required ? setPending(() => then) : then()),
@@ -62,19 +74,69 @@ export function PhoneVerificationProvider({ children }: { children: ReactNode })
     <PhoneGateContext.Provider value={value}>
       {children}
       {pending && (
-        <PhoneVerificationSheet
-          onClose={() => setPending(null)}
-          onVerified={() => {
-            setPending(null);
-            pending();
-          }}
-        />
+        <Sheet title="電話番号の確認" onClose={() => setPending(null)}>
+          <PhoneVerificationForm
+            onCancel={() => setPending(null)}
+            onSwitched={() => setPending(null)}
+            onVerified={() => {
+              setPending(null);
+              pending();
+            }}
+          />
+        </Sheet>
       )}
     </PhoneGateContext.Provider>
   );
 }
 
-function PhoneVerificationSheet({ onClose, onVerified }: { onClose: () => void; onVerified: () => void }) {
+/**
+ * The phone screen right after sign-in. 「あとで確認する」 puts it off until the first game
+ * the user joins or hosts.
+ */
+export function PhoneVerifyPage() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = (location.state as VerifyPhoneState)?.returnTo ?? "/";
+  const leave = () => navigate(returnTo, { replace: true });
+
+  // Already checked (or opened from an old link): nothing to do here.
+  if (user && !user.phone_verification_required) return <Navigate to={returnTo} replace />;
+
+  return (
+    <div className="screen welcome">
+      <div className="welcome-bar" />
+      <div className="body welcome-body">
+        <h1 className="welcome-title">
+          電話番号を
+          <br />
+          確認してください
+        </h1>
+        <PhoneVerificationForm
+          onVerified={leave}
+          // The account switched to is an older one, already set up: go home.
+          onSwitched={() => navigate("/", { replace: true })}
+          onCancel={leave}
+        />
+      </div>
+      <div className="footer">
+        <button type="button" className="text-btn muted center-self" onClick={leave}>
+          あとで確認する
+        </button>
+      </div>
+    </div>
+  );
+}
+
+type FormProps = {
+  onVerified: () => void;
+  /** The user moved their login to the older account that already has the number. */
+  onSwitched: () => void;
+  onCancel: () => void;
+};
+
+/** The SMS check itself, shown on the phone screen and in the sheet before a game. */
+function PhoneVerificationForm({ onVerified, onSwitched, onCancel }: FormProps) {
   const queryClient = useQueryClient();
   const [country, setCountry] = useState<Country>("JP");
   const [phone, setPhone] = useState("");
@@ -154,7 +216,7 @@ function PhoneVerificationSheet({ onClose, onVerified }: { onClose: () => void; 
     setError(null);
     try {
       acceptSession(await mergeIntoPhoneAccount(existing.token));
-      onClose();
+      onSwitched();
     } catch (err) {
       setError(verifyErrorMessage(err));
     } finally {
@@ -164,7 +226,7 @@ function PhoneVerificationSheet({ onClose, onVerified }: { onClose: () => void; 
   };
 
   return (
-    <Sheet title="電話番号の確認" onClose={onClose}>
+    <>
       {existing ? (
         <div className="stack">
           <p>この電話番号は、すでに次のアカウントで使われています。</p>
@@ -183,7 +245,7 @@ function PhoneVerificationSheet({ onClose, onVerified }: { onClose: () => void; 
           <button className="btn" type="button" disabled={busy} onClick={moveToExisting}>
             {busy ? "切り替えています…" : "このアカウントでログインする"}
           </button>
-          <button className="btn2" type="button" disabled={busy} onClick={onClose}>
+          <button className="btn2" type="button" disabled={busy} onClick={onCancel}>
             やめる
           </button>
         </div>
@@ -280,7 +342,7 @@ function PhoneVerificationSheet({ onClose, onVerified }: { onClose: () => void; 
       )}
       {/* Firebase's invisible reCAPTCHA lives here. */}
       <div ref={recaptcha} />
-    </Sheet>
+    </>
   );
 }
 

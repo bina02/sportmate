@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   answerAttendance,
+  reportGuests,
   checkInByCode,
   checkInByPosition,
   getAttendance,
@@ -63,6 +64,11 @@ export function useAttendance(gameId: number, seated: boolean) {
     onSuccess: refresh,
   });
 
+  const guests = useMutation({
+    mutationFn: ({ userId, came }: { userId: number; came: boolean }) => reportGuests(gameId, userId, came),
+    onSuccess: refresh,
+  });
+
   return {
     sheet: sheet.data,
     code: code.data?.code,
@@ -70,7 +76,9 @@ export function useAttendance(gameId: number, seated: boolean) {
     checkInByCode: byCode.mutate,
     leaveEarly: leave.mutate,
     answer: (userId: number, attended: boolean) => answer.mutate({ userId, attended }),
-    busy: byPosition.isPending || byCode.isPending || leave.isPending || answer.isPending,
-    error: byPosition.error ?? byCode.error ?? leave.error ?? answer.error,
+    /** Host only: say whether a player's guests came. */
+    reportGuests: (userId: number, came: boolean) => guests.mutate({ userId, came }),
+    busy: byPosition.isPending || byCode.isPending || leave.isPending || answer.isPending || guests.isPending,
+    error: byPosition.error ?? byCode.error ?? leave.error ?? answer.error ?? guests.error,
   };
 }

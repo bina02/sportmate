@@ -57,11 +57,18 @@ class AttendanceAnswer(BaseModel):
     attended: bool = Field(default=True, description="true: they were there. false: they were not")
 
 
+class GuestAttendance(BaseModel):
+    user_id: int = Field(description="The player who brought the guests")
+    came: bool = Field(description="false: the guests did not come")
+
+
 class PlayerAttendanceRead(BaseModel):
     user: Member
     checked_in: bool
     left_early: bool
     attendance: Attendance | None = Field(description="Final result; null until it is decided")
+    guest_count: int = Field(description="Guests without an account the player brought")
+    guests_no_show: bool = Field(description="The host reported that the guests did not come")
     my_answer: bool | None = Field(description="What you said about this player, if anything")
     can_answer: bool = Field(description="You may vouch for or dispute this player now")
 
@@ -84,6 +91,8 @@ class AttendanceSheetRead(BaseModel):
                 checked_in=p.participation.checked_in_at is not None,
                 left_early=p.participation.left_early_at is not None,
                 attendance=p.participation.attendance,
+                guest_count=p.participation.guest_count,
+                guests_no_show=p.participation.guests_no_show,
                 my_answer=p.my_answer,
                 can_answer=p.can_answer,
             )

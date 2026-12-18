@@ -1,7 +1,8 @@
 import { lazy, type ComponentType, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { AuthProvider } from "./auth/AuthProvider";
-import { PhoneVerificationProvider } from "./phone/PhoneVerification";
+// The phone screen shares its module with the provider, which is in the entry chunk anyway.
+import { PhoneVerificationProvider, PhoneVerifyPage } from "./phone/PhoneVerification";
 import { AppShell, TabLayout } from "./components/layout/AppShell";
 import { AppStartGate, RequireAuth } from "./components/RequireAuth";
 import { GameDetailPage } from "./pages/GameDetailPage";
@@ -65,6 +66,7 @@ export function App() {
             <Route path="auth/callback/:provider" element={<OAuthCallbackPage />} />
             <Route path="welcome/sports" element={signedIn(<WelcomeSportsPage />)} />
             <Route path="welcome/profile" element={signedIn(<WelcomeProfilePage />)} />
+            <Route path="verify-phone" element={signedIn(<PhoneVerifyPage />)} />
             {/* The practice: post a game, see it, join the coach's game, then its chat */}
             <Route path="practice/create" element={signedIn(<PracticeCreatePage />)} />
             <Route path="practice/mine" element={signedIn(<PracticeMinePage />)} />

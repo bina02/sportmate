@@ -99,6 +99,10 @@ class GameFullError(ParticipationError):
     pass
 
 
+class GuestsNotReducedError(ParticipationError):
+    """Guests can only be taken off an application, not added to it."""
+
+
 class NoSeatOfferError(ParticipationError):
     """No seat is being held for this player."""
 

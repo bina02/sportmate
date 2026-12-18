@@ -9,6 +9,7 @@ import { Icon } from "../components/ui/Icon";
 import { useAuth } from "../hooks/useAuth";
 import { useChat } from "../hooks/useChat";
 import { useGameDetail } from "../hooks/useGameDetail";
+import { useGuestCounts } from "../hooks/useGuestCounts";
 import { SportCover } from "../components/ui/SportCover";
 import { AGE_GROUP_LABELS } from "../labels";
 import { formatTime } from "../time";
@@ -24,6 +25,8 @@ export function ChatPage() {
     gameId,
   });
   const { data: game } = useGameDetail(gameId ?? NaN);
+  // Who brought guests, so a name reads 「田中 +3」.
+  const guests = useGuestCounts(gameId);
   const [draft, setDraft] = useState("");
   const [leaving, setLeaving] = useState(false);
   const navigate = useNavigate();
@@ -157,6 +160,7 @@ export function ChatPage() {
             key={m.id}
             message={m}
             mine={m.sender.id === user?.id}
+            guests={guests.get(m.sender.id) ?? 0}
             showName={c?.type === "GAME" && chat.messages[i - 1]?.sender.id !== m.sender.id}
             showAvatar={c?.type === "GAME" && chat.messages[i + 1]?.sender.id !== m.sender.id}
           />
@@ -171,7 +175,19 @@ export function ChatPage() {
   );
 }
 
-function Bubble({ message, mine, showName, showAvatar }: { message: Message; mine: boolean; showName: boolean; showAvatar: boolean }) {
+function Bubble({
+  message,
+  mine,
+  guests,
+  showName,
+  showAvatar,
+}: {
+  message: Message;
+  mine: boolean;
+  guests: number;
+  showName: boolean;
+  showAvatar: boolean;
+}) {
   // Messages from someone the viewer blocked stay folded until tapped.
   const [unfolded, setUnfolded] = useState(false);
   return (
@@ -179,6 +195,7 @@ function Bubble({ message, mine, showName, showAvatar }: { message: Message; min
       {!mine && showName && (
         <Link to={`/users/${message.sender.id}`} className="sender indent plain-link">
           {message.sender.nickname}
+          {guests > 0 && ` +${guests}`}
         </Link>
       )}
       <div className="bubble-row">

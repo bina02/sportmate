@@ -155,6 +155,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
           onLeave={() => p.leave()}
           onAccept={p.acceptOffer}
           onConfirm={() => requireVerifiedPhone(p.confirm)}
+          onReduceGuests={(n) => p.reduceGuests(n)}
         />
       )}
       {isHost && game.status !== "CANCELLED" && <p className="alert info">あなたはこの試合のホストです。</p>}
@@ -173,7 +174,11 @@ function GameDetailView({ game }: { game: GameDetail }) {
         <InfoRow
           icon="users"
           title={JOIN_POLICY_LABELS[game.join_policy]}
-          sub={game.max_group_size > 1 ? `友達と一緒の申し込みは1組${game.max_group_size}人まで` : "1人ずつの申し込みのみ"}
+          sub={
+            game.max_group_size > 1
+              ? `同行者(未登録の友達)は1人につき${game.max_group_size - 1}人まで${game.guests_need_approval && game.join_policy === "FREE" ? "・同行者つきは承認制" : ""}`
+              : "同行者なし・1人ずつの申し込みのみ"
+          }
         />
       </div>
 
@@ -214,7 +219,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
               ))}
             </span>
             <span className="muted">
-              参加者{roster.joined.length}人を{showMembers ? "閉じる" : "見る"}
+              参加者{roster.joined.reduce((sum, x) => sum + 1 + x.guest_count, 0)}人を{showMembers ? "閉じる" : "見る"}
               {roster.waitlist_count > 0 && `・キャンセル待ち${roster.waitlist_count}人`}
               {roster.pending_count > 0 && `・承認待ち${roster.pending_count}人`}
             </span>
@@ -227,7 +232,10 @@ function GameDetailView({ game }: { game: GameDetail }) {
                     <div className="member-row">
                       <Link to={`/users/${x.user.id}`} className="list-row grow">
                         <Avatar person={x.user} />
-                        <span className="grow">{x.user.nickname}</span>
+                        <span className="grow">
+                          {x.user.nickname}
+                          {x.guest_count > 0 && <span className="muted"> +{x.guest_count}</span>}
+                        </span>
                         {x.user.id === game.host.id && <span className="tag">ホスト</span>}
                         {x.confirm_by && <span className="tag gray">確認待ち</span>}
                       </Link>
@@ -238,7 +246,10 @@ function GameDetailView({ game }: { game: GameDetail }) {
                   ) : (
                     <div className="list-row">
                       <Avatar person={x.user} />
-                      <span className="grow">{x.user.nickname}</span>
+                      <span className="grow">
+                        {x.user.nickname}
+                        {x.guest_count > 0 && <span className="muted"> +{x.guest_count}</span>}
+                      </span>
                       {x.user.id === game.host.id && <span className="tag">ホスト</span>}
                     </div>
                   )}

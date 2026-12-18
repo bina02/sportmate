@@ -30,6 +30,9 @@ export type GameDraft = {
   capacity: string;
   minPlayers: string;
   joinPolicy: JoinPolicy;
+  /** Guests (friends without an account) per player; 0 = not allowed. */
+  maxGuests: number;
+  guestsNeedApproval: boolean;
   skillLevel: GameLevel;
   bookingStatus: BookingStatus;
   courtNo: string;
@@ -50,6 +53,8 @@ const EMPTY: GameDraft = {
   capacity: "",
   minPlayers: "",
   joinPolicy: "FREE",
+  maxGuests: 0,
+  guestsNeedApproval: false,
   skillLevel: "ANY",
   bookingStatus: "BOOKED",
   courtNo: "",
@@ -70,6 +75,10 @@ function toRequest(d: GameDraft): GameCreate {
     capacity: Number(d.capacity),
     min_players: d.minPlayers ? Number(d.minPlayers) : undefined,
     join_policy: d.joinPolicy,
+    // The server also caps it at what the capacity allows.
+    max_guests: d.maxGuests,
+    // Only matters where players are otherwise seated at once.
+    guests_need_approval: d.joinPolicy === "FREE" && d.guestsNeedApproval,
     skill_level: d.skillLevel,
     booking_status: d.bookingStatus,
     court_no: optional(d.courtNo),

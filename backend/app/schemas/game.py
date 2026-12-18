@@ -4,6 +4,7 @@ from typing import Annotated, Self
 
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, model_validator
 
+from app.domain.abuse import MAX_GUESTS
 from app.domain.areas import OKINAWA_LAT_RANGE, OKINAWA_LNG_RANGE
 from app.domain.enums import BookingStatus, CancelReason, GameLevel, GameStatus, JoinPolicy
 from app.domain.schedule import BOOKING_DEADLINE_BEFORE
@@ -50,6 +51,16 @@ class GameCreate(BaseModel):
         None, description="Below this the game is cancelled 24h before. Default: the sport's"
     )
     join_policy: JoinPolicy = JoinPolicy.FREE
+    max_guests: int = Field(
+        0,
+        ge=0,
+        le=MAX_GUESTS,
+        description="Friends without an account each player may bring (0: none). Never "
+        "more than leaves one group at half the roster",
+    )
+    guests_need_approval: bool = Field(
+        False, description="Applications with guests wait for your answer, even in a FREE game"
+    )
     skill_level: GameLevel = Field(description="ANY: open to every level")
     booking_status: BookingStatus = Field(
         description="PENDING: booked once enough players join; cancelled if still "
@@ -161,9 +172,12 @@ class GameDetail(GameSummary):
     blocked_user_joined: bool = Field(
         description="A user the signed-in viewer has blocked holds a seat in this game"
     )
-    allow_companions: bool
+    allow_companions: bool = Field(description="Players may bring guests")
     max_group_size: int = Field(
         description="Most people one application may bring in, the applicant included"
+    )
+    guests_need_approval: bool = Field(
+        description="Applications with guests wait for the host's answer"
     )
 
     @classmethod
@@ -195,8 +209,9 @@ class GameDetail(GameSummary):
             notes=game.notes,
             created_at=game.created_at,
             blocked_user_joined=blocked_user_joined,
-            allow_companions=game.allow_companions,
+            allow_companions=game.max_group_size > 1,
             max_group_size=game.max_group_size,
+            guests_need_approval=game.guests_need_approval,
         )
 
 

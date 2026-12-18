@@ -4,11 +4,13 @@ from uuid import UUID
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
     Integer,
     Sequence,
+    SmallInteger,
     UniqueConstraint,
     func,
     text,
@@ -41,6 +43,7 @@ class Participation(Base):
     __tablename__ = "participations"
     __table_args__ = (
         UniqueConstraint("game_id", "user_id"),
+        CheckConstraint("guest_count BETWEEN 0 AND 3", name="guest_count_range"),
         # The worker's look-up of invitations whose time is up.
         Index(
             "ix_participations_confirm_by",
@@ -58,6 +61,12 @@ class Participation(Base):
         pg_enum(ParticipationStatus, "participation_status")
     )
     waitlist_no: Mapped[int | None] = mapped_column(Integer)
+    # Friends without an account coming with this player ("+3"). They have no row of
+    # their own: this row holds their seats, and the player answers for them.
+    guest_count: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0")
+    # The host reported that the guests did not come: the player is recorded as a
+    # no-show when attendance is made final, even if they came themselves.
+    guests_no_show: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     checked_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     check_in_method: Mapped[CheckInMethod | None] = mapped_column(
@@ -84,6 +93,11 @@ class Participation(Base):
     def awaiting_confirmation(self) -> bool:
         """Brought along by someone else and has not said yes yet."""
         return self.confirm_by is not None and self.is_active
+
+    @property
+    def seats(self) -> int:
+        """Seats this entry takes or waits for: the player and their guests."""
+        return 1 + self.guest_count
 
     @property
     def is_active(self) -> bool:

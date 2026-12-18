@@ -81,13 +81,15 @@ class SeatHandover:
         for group in await self._participations.lock_waiting(game_id):
             if freed + idle == 0:
                 break
-            if len(group) > freed + idle:
+            # A player's guests take seats too.
+            size = sum(row.seats for row in group)
+            if size > freed + idle:
                 continue
             # Use the seats being handed over first; take the rest from the free ones.
-            from_idle = max(0, len(group) - freed)
+            from_idle = max(0, size - freed)
             if from_idle and not await self._guard.try_reserve(game_id, from_idle):
                 continue
-            freed -= len(group) - from_idle
+            freed -= size - from_idle
             idle -= from_idle
             if deadline is None:
                 await self._seat(game_id, group)
@@ -245,7 +247,7 @@ class WaitlistService:
                 for offer, row in due
             )
             await self._session.flush()
-            await self._handover.pass_on(game_id, len(due), now)
+            await self._handover.pass_on(game_id, sum(row.seats for _, row in due), now)
             await self._session.commit()
             expired += len(due)
         return expired

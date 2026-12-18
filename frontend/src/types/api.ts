@@ -135,10 +135,12 @@ export type GameDetail = GameSummary & {
   created_at: string;
   /** Someone the signed-in viewer has blocked holds a seat in this game */
   blocked_user_joined: boolean;
-  /** Whether players may apply with friends */
+  /** Whether players may bring guests (friends without an account) */
   allow_companions: boolean;
   /** Most people one application may bring in, the applicant included (at most half the roster) */
   max_group_size: number;
+  /** Applications with guests wait for the host's answer, even in a FREE game */
+  guests_need_approval: boolean;
 };
 
 export type PinnedLocation = { lat: number; lng: number; note: string; area: string };
@@ -155,6 +157,9 @@ export type GameCreate = {
   capacity: number;
   min_players?: number;
   join_policy: JoinPolicy;
+  /** Guests (friends without an account) each player may bring; 0 = none */
+  max_guests: number;
+  guests_need_approval: boolean;
   skill_level: GameLevel;
   booking_status: BookingStatus;
   court_no?: string;
@@ -180,6 +185,10 @@ export type PlayerAttendance = {
   /** What the viewer said about this player: true vouched, false disputed */
   my_answer: boolean | null;
   can_answer: boolean;
+  /** Friends without an account the player brought */
+  guest_count: number;
+  /** The host reported that the guests did not come */
+  guests_no_show: boolean;
 };
 
 export type AttendanceSheet = {
@@ -263,6 +272,8 @@ export type Participation = {
   id: number;
   user: Member;
   status: ParticipationStatus;
+  /** Friends without an account coming with this player ("+3") */
+  guest_count: number;
   group_id: string | null;
   /** 1 = next in line; a group shares one position */
   waitlist_position: number | null;
@@ -302,6 +313,7 @@ export type MyGame = {
   game: GameSummary;
   is_host: boolean;
   status: ParticipationStatus;
+  guest_count: number;
   waitlist_position: number | null;
   offer_expires_at: string | null;
   /** Set while the player was brought along and has not said yes yet */

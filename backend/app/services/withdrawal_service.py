@@ -23,6 +23,7 @@ from app.domain.errors import (
     CannotRemoveError,
     GameClosedError,
     GameNotFoundError,
+    GuestsNotReducedError,
     HostCannotLeaveError,
     NotHostError,
     NotParticipatingError,
@@ -101,6 +102,35 @@ class WithdrawalService:
         freed = await self._vacate(game_id, row)
         if inviter is not None:
             await self._notify_companion_left(game_id, row, inviter, "DECLINED")
+        if freed:
+            await self._session.flush()
+            await self._handover.pass_on(game_id, freed)
+        await self._session.commit()
+
+    async def reduce_guests(self, game_id: int, user: User, guests: int) -> None:
+        """Bring fewer guests than applied for. The seats they held go to the waitlist.
+
+        Only fewer: more guests is a new application, so it cannot jump the line.
+        Nothing is recorded against the player; leaving the game altogether is `cancel`.
+        """
+        game = await self._games.get(game_id)
+        if game is None:
+            raise GameNotFoundError(game_id)
+        await self._games.lock_seats(game_id, exclusive=True)
+        row = (await self._participations.lock_for_users(game_id, [user.id])).get(user.id)
+        if row is None or not row.is_active:
+            raise NotParticipatingError(game_id)
+        ensure_not_closed(game)
+        if not 0 <= guests < row.guest_count:
+            raise GuestsNotReducedError(game_id)
+        freed = 0
+        if row.status == ParticipationStatus.JOINED or (
+            row.status == ParticipationStatus.WAITLISTED
+            and await self._offers.lock_open(row.id) is not None
+        ):
+            # Seated, or a seat is being held for them: those seats are counted taken.
+            freed = row.guest_count - guests
+        row.guest_count = guests
         if freed:
             await self._session.flush()
             await self._handover.pass_on(game_id, freed)
@@ -270,14 +300,15 @@ class WithdrawalService:
         return called_off
 
     async def _vacate(self, game_id: int, row: Participation) -> int:
-        """Take the row out of the game. Returns the seats this frees (0 or 1).
+        """Take the row out of the game. Returns the seats this frees: 0, or the
+        player's own and their guests'.
 
         The caller holds the game's exclusive seat lock and the row's lock, and passes
         freed seats on with `SeatHandover` before committing.
         """
         freed = 0
         if row.status == ParticipationStatus.JOINED:
-            freed = 1
+            freed = row.seats
             # A game cannot be handed to someone who is no longer in it.
             await self._transfers.cancel_pending_to(game_id, row.user_id, datetime.now(UTC))
         elif row.status == ParticipationStatus.WAITLISTED:
@@ -285,7 +316,7 @@ class WithdrawalService:
             if offer is not None:
                 # Turning down a held seat: it moves on to the next in line.
                 offer.status = SeatOfferStatus.DECLINED
-                freed = 1
+                freed = row.seats
         row.status = _CANCELLED
         row.waitlist_no = None
         row.confirm_by = None

@@ -11,11 +11,14 @@ type Props = {
   onLeave: () => void;
   onAccept: () => void;
   onConfirm: () => void;
+  /** Bring fewer guests than applied for. */
+  onReduceGuests: (guests: number) => void;
 };
 
 /** The viewer's own entry: an invitation to answer, a held seat to accept, and leaving. */
-export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm }: Props) {
+export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, onReduceGuests }: Props) {
   const [confirming, setConfirming] = useState(false);
+  const [reducing, setReducing] = useState(false);
   const others = group.filter((m) => m.id !== me.id);
   const invited = !!me.confirm_by;
   const tone = invited || me.offer_expires_at ? "warn" : me.status === "JOINED" ? "accent" : "soft";
@@ -68,6 +71,38 @@ export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm }
           {me.status === "PENDING" && <p className="muted">ホストの承認をお待ちください。</p>}
           {me.status === "WAITLISTED" && <p className="muted">空きが出ると順番に通知でお知らせします。</p>}
         </>
+      )}
+      {me.guest_count > 0 && (
+        <div className="row wrap">
+          <span className="grow muted">
+            同行者 +{me.guest_count}人(来られなかった場合はあなたの無断欠席になります)
+          </span>
+          {open &&
+            (reducing ? (
+              <span className="row">
+                {Array.from({ length: me.guest_count }, (_, n) => (
+                  <button
+                    key={n}
+                    className="btn2 small"
+                    disabled={busy}
+                    onClick={() => {
+                      onReduceGuests(n);
+                      setReducing(false);
+                    }}
+                  >
+                    {n === 0 ? "なし" : `+${n}人`}
+                  </button>
+                ))}
+                <button className="btn2 small" onClick={() => setReducing(false)}>
+                  やめる
+                </button>
+              </span>
+            ) : (
+              <button className="text-btn small" onClick={() => setReducing(true)}>
+                人数を減らす
+              </button>
+            ))}
+        </div>
       )}
       {others.length > 0 && (
         <p className="muted">

@@ -8,6 +8,7 @@ from app.schemas.attendance import (
     CheckInCode,
     CheckInRead,
     CheckInRequest,
+    GuestAttendance,
     LeaveEarlyRequest,
 )
 from app.services.attendance_service import (
@@ -15,7 +16,9 @@ from app.services.attendance_service import (
     CheckInClosedError,
     InvalidCodeError,
     NoCoordinatesError,
+    NoGuestsError,
     NotCheckedInError,
+    NotGameHostError,
     NotPlayerError,
     OutOfRangeError,
     RelatedPlayerError,
@@ -36,6 +39,10 @@ def _http_error(exc: AttendanceError | GameNotFoundError) -> HTTPException:
             return HTTPException(404, "Game not found")
         case TargetNotFoundError():
             return HTTPException(404, "This user holds no seat in the game")
+        case NoGuestsError():
+            return HTTPException(404, "This player brought no guests")
+        case NotGameHostError():
+            return HTTPException(403, "Only the host can do this")
         case NotPlayerError():
             return HTTPException(403, "Only players in the game can do this")
         case NotCheckedInError():
@@ -129,6 +136,23 @@ async def answer_attendance(
     """
     try:
         await service.answer(game_id, user, body.user_id, attended=body.attended)
+    except (AttendanceError, GameNotFoundError) as exc:
+        raise _http_error(exc) from None
+    return Response(status_code=_NO_CONTENT)
+
+
+@router.post("/guest-attendance", status_code=_NO_CONTENT)
+async def report_guests(
+    game_id: int, body: GuestAttendance, user: CurrentUserDep, service: AttendanceServiceDep
+) -> Response:
+    """Host only: say whether the guests a player brought came.
+
+    Guests have no account and cannot check in. `came: false` records the player who
+    brought them as a no-show when attendance is made final; `came: true` takes that
+    back. From the start of the game until 24 hours after its end.
+    """
+    try:
+        await service.report_guests(game_id, user, body.user_id, came=body.came)
     except (AttendanceError, GameNotFoundError) as exc:
         raise _http_error(exc) from None
     return Response(status_code=_NO_CONTENT)

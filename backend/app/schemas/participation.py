@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from app.domain.abuse import MAX_GUESTS
 from app.domain.attendance import MonthRecord
 from app.domain.enums import Attendance, ParticipationStatus
 from app.models import Participation, User
@@ -21,10 +22,21 @@ class Member(BaseModel):
         return cls(id=user.id, nickname=user.nickname, avatar_url=user.avatar_url)
 
 
+class JoinRequest(BaseModel):
+    guests: int = Field(
+        0, ge=0, le=MAX_GUESTS, description="Friends without an account coming with you"
+    )
+
+
+class GuestsUpdate(BaseModel):
+    guests: int = Field(ge=0, le=MAX_GUESTS, description="Fewer than now")
+
+
 class ParticipationRead(BaseModel):
     id: int
     user: Member
     status: ParticipationStatus
+    guest_count: int = Field(description="Friends without an account coming with this player")
     group_id: UUID | None = Field(description="Shared by people who applied together")
     waitlist_position: int | None = Field(description="1 = next in line. Groups count once")
     offer_expires_at: datetime | None = Field(
@@ -41,6 +53,7 @@ class ParticipationRead(BaseModel):
             id=row.id,
             user=Member.from_user(row.user),
             status=row.status,
+            guest_count=row.guest_count,
             group_id=row.group_id,
             waitlist_position=roster.waitlist_positions.get(row.id),
             offer_expires_at=roster.offers.get(row.id),
@@ -89,6 +102,7 @@ class MyGameRead(BaseModel):
     game: GameSummary
     is_host: bool
     status: ParticipationStatus
+    guest_count: int = Field(description="Friends without an account coming with the player")
     waitlist_position: int | None = Field(description="1 = next in line. Groups count once")
     offer_expires_at: datetime | None = Field(
         description="Set while a freed seat is being held for this player"
@@ -109,6 +123,7 @@ class MyGameRead(BaseModel):
             game=GameSummary.from_game(entry.game),
             is_host=entry.game.host_id == row.user_id,
             status=row.status,
+            guest_count=row.guest_count,
             waitlist_position=entry.waitlist_position,
             offer_expires_at=entry.offer_expires_at,
             confirm_by=row.confirm_by,
