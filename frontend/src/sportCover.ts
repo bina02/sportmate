@@ -44,7 +44,7 @@ const PHOTOS: Record<string, string> = {
 };
 
 const EMOJI: Record<string, string> = {
-  soccer: "⚽", futsal: "⚽", beach_soccer: "⚽", basketball: "🏀", basketball_3x3: "🏀",
+  soccer: "⚽", futsal: "🥅", beach_soccer: "🏖️", basketball: "🏀", basketball_3x3: "🏀",
   volleyball: "🏐", beach_volleyball: "🏐", badminton: "🏸", tennis: "🎾", soft_tennis: "🎾",
   table_tennis: "🏓", pickleball: "🏓", squash: "🎾", baseball: "⚾", softball: "🥎",
   handball: "🤾", rugby: "🏉", lacrosse: "🥍", ultimate: "🥏", dodgeball: "🔴", golf: "⛳",
