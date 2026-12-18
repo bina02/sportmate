@@ -89,6 +89,14 @@ class SelfTargetError(AttendanceError):
     pass
 
 
+class NotGameHostError(AttendanceError):
+    """Only the host reports on guests."""
+
+
+class NoGuestsError(AttendanceError):
+    """The player holds no seat in the game, or brought no guests."""
+
+
 @dataclass(frozen=True)
 class Position:
     lat: float
@@ -233,6 +241,37 @@ class AttendanceService:
         await self._attendance.record(game_id, user.id, target_id, attended=attended)
         await self._session.commit()
 
+    async def report_guests(
+        self,
+        game_id: int,
+        host: User,
+        target_id: int,
+        *,
+        came: bool,
+        now: datetime | None = None,
+    ) -> None:
+        """The host says whether a player's guests came. They cannot check in themselves.
+
+        Guests who did not come are counted against the player who brought them: when
+        attendance is made final, that player is recorded as a no-show even if they
+        came themselves. Open while the other players can vouch (from the start of the
+        game until 24 hours after its end), and can be taken back until then.
+        """
+        now = now or datetime.now(UTC)
+        game = await self._live_game(game_id)
+        # The same lock as vouching and making attendance final.
+        await self._games.lock(game_id)
+        state = await self._games.seat_state(game_id)
+        if state.host_id != host.id:
+            raise NotGameHostError(game_id)
+        if state.status not in LIVE_GAME_STATUSES or not _review_open(game, now):
+            raise ReviewClosedError(game_id)
+        target = (await self._participations.lock_for_users(game_id, [target_id])).get(target_id)
+        if target is None or target.status != ParticipationStatus.JOINED or not target.guest_count:
+            raise NoGuestsError(target_id)
+        target.guests_no_show = not came
+        await self._session.commit()
+
     async def month_record(self, user: User, now: datetime | None = None) -> MonthRecord:
         """The player's month in numbers (home screen), from the games they attended."""
         today = (now or datetime.now(UTC)).astimezone(OKINAWA_TZ).date()
@@ -338,6 +377,9 @@ class AttendanceService:
             row.attendance, method = results[row.id]
             if method is not None:
                 row.check_in_method = method
+            # The player answers for the guests they brought.
+            if row.guests_no_show and row.attendance == Attendance.ATTENDED:
+                row.attendance = Attendance.NO_SHOW
         await self._notifications.enqueue(
             Notification(
                 user_id=row.user_id,

@@ -20,6 +20,7 @@ from app.domain.errors import (
     GameFullError,
     GameNotFoundError,
     GroupTooLargeError,
+    GuestsNotReducedError,
     HostCannotLeaveError,
     InvalidCompanionsError,
     InvitationExpiredError,
@@ -35,7 +36,7 @@ from app.domain.errors import (
     ScheduleConflictError,
     SeatOfferExpiredError,
 )
-from app.schemas.participation import ParticipationRead, RosterRead
+from app.schemas.participation import GuestsUpdate, JoinRequest, ParticipationRead, RosterRead
 from app.services.participation_queries import ROSTER_PAGE_DEFAULT, ROSTER_PAGE_MAX
 
 router = APIRouter(prefix="/games/{game_id}/participations", tags=["participations"])
@@ -77,6 +78,8 @@ def _http_error(exc: _Failure) -> HTTPException:
             return HTTPException(422, str(exc))
         case GroupTooLargeError(limit=limit):
             return HTTPException(422, f"Group too large: at most {limit}")
+        case GuestsNotReducedError():
+            return HTTPException(422, "Guests can only be reduced")
         case JoinNotAllowedError(user_ids=ids):
             return HTTPException(403, f"Cannot join this game: {', '.join(map(str, ids))}")
         case NoInvitationError():
@@ -144,10 +147,19 @@ async def join_game(
     user: VerifiedUserDep,
     service: ParticipationServiceDep,
     limiter: RateLimiterDep,
+    body: JoinRequest | None = None,
 ) -> list[ParticipationRead]:
-    """Apply for one seat: your own. The entry comes back JOINED, WAITLISTED or PENDING.
+    """Apply for your seat, and one for each guest. The entry comes back JOINED,
+    WAITLISTED or PENDING.
 
-    Applying together with friends is no longer offered; a request body is ignored.
+    `guests`: friends without an account coming with you, up to the game's
+    `max_group_size - 1`. You answer for them: if they do not come, you are recorded
+    as a no-show. Applying together with friends who have accounts is no longer
+    offered; `companion_ids` is ignored.
+
+    422 `Group too large: at most <n>` when the game takes fewer guests. 409 `Not
+    enough seats left` when the host approves guests in a game that is otherwise
+    first come, first served, and they do not all fit (such requests do not wait).
 
     409 `Schedule conflict: <user id>` when the player has a game at an overlapping
     time. 403 `Cannot join this game: <user id>` when the host took them out or does
@@ -155,12 +167,24 @@ async def join_game(
     """
     per_game = await _check_join_rate(limiter, game_id, user.id)
     try:
-        roster = await service.join(game_id, user)
+        roster = await service.join(game_id, user, guests=body.guests if body else 0)
     except (ParticipationError, GameNotFoundError, ScheduleConflictError) as exc:
         raise _http_error(exc) from None
     if get_settings().join_limit_per_game_per_day > 0:
         await limiter.add(per_game, window=_DAY)
     return [ParticipationRead.build(row, roster) for row in roster.participations]
+
+
+@router.patch("/me", status_code=status.HTTP_204_NO_CONTENT)
+async def update_my_guests(
+    game_id: int, body: GuestsUpdate, user: CurrentUserDep, service: WithdrawalServiceDep
+) -> Response:
+    """Bring fewer guests. The seats they held go to the waitlist. 422 if not fewer."""
+    try:
+        await service.reduce_guests(game_id, user, body.guests)
+    except (ParticipationError, GameNotFoundError) as exc:
+        raise _http_error(exc) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)

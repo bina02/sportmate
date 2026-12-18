@@ -81,6 +81,12 @@ function RequestRow({ members }: { members: Participation[] }) {
           {members.map((m) => m.user.nickname).join("、")}
         </Link>
         {members.length > 1 && <div className="muted">{members.length}人で申し込み</div>}
+        {members.some((m) => m.guest_count > 0) && (
+          <div className="muted">
+            同行者 +{members.reduce((sum, m) => sum + m.guest_count, 0)}人(アプリ未登録)・
+            {members.reduce((sum, m) => sum + 1 + m.guest_count, 0)}枠
+          </div>
+        )}
         {members.some((m) => m.confirm_by) && <div className="muted">友達の参加確認待ち</div>}
       </div>
     </div>

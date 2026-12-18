@@ -80,8 +80,9 @@ export function participationErrorMessage(error: unknown): string {
   if (detail.startsWith("Cannot join this game")) return "この試合には申し込めません。";
   if (detail.startsWith("Group too large")) {
     const limit = Number(detail.split(" ").pop());
-    return limit > 1 ? `この試合は1組${limit}人までです。` : "この試合は1人ずつの申し込みのみです。";
+    return limit > 1 ? `この試合の同行者は1人につき${limit - 1}人までです。` : "この試合は同行者を受け付けていません。";
   }
+  if (detail === "Guests can only be reduced") return "同行者は減らすことだけできます。増やす場合は申し込み直してください。";
   if (error.status === 403) return "この操作はホストのみ行えます。";
   if (detail.startsWith(SCHEDULE_CONFLICT)) return "同じ時間帯にすでに別の試合の予定があります。";
   if (detail.startsWith("Already applied")) return "すでに申し込み済みの人が含まれています。";
@@ -101,6 +102,8 @@ export function participationErrorMessage(error: unknown): string {
 export function attendanceErrorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) return "位置情報を取得できませんでした。端末の設定を確認するか、QRコードをお試しください。";
   const detail = error.detail ?? "";
+  if (detail === "This player brought no guests") return "この参加者は同行者を連れていません。";
+  if (detail === "Only the host can do this") return "この操作はホストのみ行えます。";
   if (detail.startsWith("Too far from the venue")) return "会場から離れすぎています。会場に着いてからもう一度お試しください。";
   if (detail === "This venue has no location on record") return "この会場は位置情報が未登録です。QRコードでチェックインしてください。";
   if (detail === "This code is not valid") return "QRコードの有効期限が切れています。もう一度読み取ってください。";

@@ -8,6 +8,9 @@ from datetime import datetime, timedelta
 # Friends one application may bring along.
 MAX_COMPANIONS = 3
 
+# Guests without an account one player may bring ("+3"); the host may allow fewer.
+MAX_GUESTS = 3
+
 # A friend who was brought along has this long to say yes. Until then their place is
 # held; after it the place is freed and nothing is recorded against them.
 CONFIRM_WITHIN = timedelta(minutes=30)
@@ -26,6 +29,15 @@ def group_limit(capacity: int, allow_companions: bool) -> int:
     if not allow_companions:
         return 1
     return max(1, min(1 + MAX_COMPANIONS, capacity // 2))
+
+
+def guest_limit(capacity: int, max_guests: int) -> int:
+    """The most guests one player may bring to this game.
+
+    The host's setting, but never so many that the player and their guests take more
+    than half the roster: a group of four cannot fill a game of six on its own.
+    """
+    return max(0, min(max_guests, MAX_GUESTS, capacity // 2 - 1))
 
 
 def confirm_deadline(now: datetime, starts_at: datetime) -> datetime:

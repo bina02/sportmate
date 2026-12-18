@@ -1,10 +1,13 @@
 import type { MonthRecord, MyGame, Participation, Roster } from "../types/api";
-import { apiDelete, apiGet, apiPost } from "./client";
+import { apiDelete, apiGet, apiPatch, apiPost } from "./client";
 
 const base = (gameId: number) => `/games/${gameId}/participations`;
 
 export const getRoster = (gameId: number) => apiGet<Roster>(base(gameId));
-export const joinGame = (gameId: number) => apiPost<Participation[]>(base(gameId), {});
+/** `guests`: friends without an account coming along; the player answers for them. */
+export const joinGame = (gameId: number, guests = 0) => apiPost<Participation[]>(base(gameId), { guests });
+/** Bring fewer guests; their seats go to the waitlist. */
+export const reduceGuests = (gameId: number, guests: number) => apiPatch<void>(`${base(gameId)}/me`, { guests });
 export const leaveGame = (gameId: number) => apiDelete(`${base(gameId)}/me`);
 export const confirmInvitation = (gameId: number) => apiPost<void>(`${base(gameId)}/me/confirm`);
 export const removePlayer = (gameId: number, participationId: number) =>

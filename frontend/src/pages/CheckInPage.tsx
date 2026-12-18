@@ -62,6 +62,9 @@ function CheckIn({ game, sheet, a }: { game: GameDetail; sheet: AttendanceSheet;
   const reviewOpen = started && now <= new Date(sheet.review_closes_at) && game.status !== "FINISHED";
   const absent = sheet.players.filter((p) => !p.checked_in && p.user.id !== sheet.me.user.id);
   const checkedIn = sheet.players.filter((p) => p.checked_in).length;
+  // Guests have no account and cannot check in: the host says whether they came.
+  const isHost = game.host.id === sheet.me.user.id;
+  const withGuests = sheet.players.filter((p) => p.guest_count > 0);
 
   return (
     <>
@@ -140,11 +143,43 @@ function CheckIn({ game, sheet, a }: { game: GameDetail; sheet: AttendanceSheet;
           {sheet.players.map((p) => (
             <li key={p.user.id} className="list-row">
               <Avatar person={p.user} />
-              <span className="grow">{p.user.nickname}</span>
+              <span className="grow">
+                {p.user.nickname}
+                {p.guest_count > 0 && <span className="muted"> +{p.guest_count}</span>}
+              </span>
               {p.checked_in ? <span className="tag">チェックイン済み</span> : <span className="tag gray">未</span>}
             </li>
           ))}
         </ul>
+      )}
+
+      {isHost && reviewOpen && withGuests.length > 0 && (
+        <section className="stack">
+          <h2 className="section-title">同行者の出席</h2>
+          <p className="muted">
+            同行者はチェックインできません。来なかったときは、連れてきた人の無断欠席として記録されます。
+            {formatTime(sheet.review_closes_at)}まで変更できます。
+          </p>
+          {withGuests.map((p) => (
+            <div key={p.user.id} className="card">
+              <div className="row">
+                <Avatar person={p.user} />
+                <span className="grow strong">
+                  {p.user.nickname} +{p.guest_count}
+                </span>
+                {p.guests_no_show && <span className="tag gray">来なかったと報告済み</span>}
+              </div>
+              <div className="row">
+                <button className="btn2 grow" disabled={a.busy || !p.guests_no_show} onClick={() => a.reportGuests(p.user.id, true)}>
+                  全員来た
+                </button>
+                <button className="btn2 grow" disabled={a.busy || p.guests_no_show} onClick={() => a.reportGuests(p.user.id, false)}>
+                  来なかった人がいる
+                </button>
+              </div>
+            </div>
+          ))}
+        </section>
       )}
 
       {reviewOpen && absent.length > 0 && (

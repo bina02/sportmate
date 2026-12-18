@@ -76,6 +76,8 @@ export function GameCreatePage() {
 
   // 人数が集まり次第予約 needs time to fill the game and book before the 24-hour deadline.
   const startsAt = draft.date && draft.startTime && draft.endTime ? toGameTimes(draft.date, draft.startTime, draft.endTime).starts_at : null;
+  // Same rule as the server: one player and their guests never take over half the roster.
+  const guestLimit = guestLimitFor(Number(draft.capacity) || 0);
   const canWaitToBook = startsAt !== null && new Date(startsAt).getTime() - Date.now() > BOOKING_DEADLINE_BEFORE_MS;
   useEffect(() => {
     if (!canWaitToBook && draft.bookingStatus === "PENDING") form.update({ bookingStatus: "BOOKED" });
@@ -343,6 +345,35 @@ export function GameCreatePage() {
             承認制・ホストの承認で参加
           </label>
         </fieldset>
+        <fieldset className="field">
+          <legend>同行者(アプリ未登録の友達)</legend>
+          <select
+            className="select"
+            aria-label="1人が連れてこられる同行者"
+            value={Math.min(draft.maxGuests, guestLimit)}
+            onChange={(e) => update({ maxGuests: Number(e.target.value) })}
+          >
+            <option value={0}>受け付けない</option>
+            {[1, 2, 3].map((n) => (
+              <option key={n} value={n} disabled={n > guestLimit}>
+                1人につき{n}人まで{n > guestLimit ? "(定員が少ないため不可)" : ""}
+              </option>
+            ))}
+          </select>
+          <span className="hint">
+            同行者の分も席が埋まります。同行者が来なかったときは、連れてきた人の無断欠席として記録されます。
+          </span>
+          {draft.maxGuests > 0 && guestLimit > 0 && draft.joinPolicy === "FREE" && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={draft.guestsNeedApproval}
+                onChange={(e) => update({ guestsNeedApproval: e.target.checked })}
+              />
+              同行者つきの申し込みだけ承認制にする
+            </label>
+          )}
+        </fieldset>
         <div className="fields-row">
           <label className="field">
             会場の予約
@@ -398,4 +429,9 @@ export function GameCreatePage() {
       )}
     </Screen>
   );
+}
+
+/** Guests one player may bring at this capacity: up to 3, and never past half the roster. */
+function guestLimitFor(capacity: number): number {
+  return Math.max(0, Math.min(3, Math.floor(capacity / 2) - 1));
 }
