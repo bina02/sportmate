@@ -1,11 +1,11 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.domain.abuse import MAX_COMPANIONS, confirm_deadline
+from app.domain.abuse import MAX_COMPANIONS
 from app.domain.capacity import CapacityGuard
 from app.domain.enums import (
     GameStatus,
@@ -20,12 +20,10 @@ from app.domain.errors import (
     GameFullError,
     GameNotFoundError,
     GroupTooLargeError,
-    InvalidCompanionsError,
     InvitationExpiredError,
     JoinNotAllowedError,
     NoInvitationError,
     NoSeatOfferError,
-    NotFriendsError,
     NotHostError,
     NotPendingError,
     RequestNotFoundError,
@@ -77,33 +75,30 @@ class ParticipationService:
         self._blocks = blocks
         self._guard = guard
 
-    async def join(self, game_id: int, user: User, companion_ids: Sequence[int] = ()) -> Roster:
-        """Apply for the game, alone or with up to three friends. Returns the new entries.
+    async def join(self, game_id: int, user: User, guests: int = 0) -> Roster:
+        """Apply for the game: one seat for the player, plus one for each guest.
 
-        Free games: everyone gets a seat if the group fits, otherwise the whole group
-        takes one place on the waitlist. Approval games: the request waits for the
-        host and takes no seat until it is approved. Nobody in the request may have
-        another live game at an overlapping time, whatever their status there.
+        Guests are friends without an account ("+3"). They have no row of their own:
+        the player's row holds `1 + guests` seats, they come and go with the player,
+        and the player answers for them (`guests_no_show`).
+
+        Free games: the player and their guests are seated at once if they all fit,
+        otherwise they take one place on the waitlist together. Approval games, and
+        applications with guests to a game whose host wants to approve those: the
+        request waits for the host and takes no seat until it is approved. The player
+        may not have another live game at an overlapping time.
         """
         # A place in line is drawn on arrival, before waiting for any lock, so the
         # waitlist follows the order in which requests reached the server.
         waitlist_no = await self._participations.next_waitlist_no()
         game = await open_game(self._games, game_id)
-        member_ids = [user.id, *dict.fromkeys(companion_ids)]
-        if user.id in companion_ids or len(member_ids) - 1 > MAX_COMPANIONS:
-            raise InvalidCompanionsError("companions must be up to three other users")
-        if len(member_ids) > game.max_group_size:
+        if guests > game.guest_limit:
             raise GroupTooLargeError(game.max_group_size)
-        # Players the host has blocked stay out of the host's games, as applicants or
-        # as someone's companion.
-        unwelcome = await self._blocks.blocked_among(game.host_id, member_ids)
-        if unwelcome:
-            raise JoinNotAllowedError([uid for uid in member_ids if uid in unwelcome])
-        if companion_ids:
-            friends = await self._friendships.friend_ids_among(user.id, companion_ids)
-            not_friends = [uid for uid in member_ids[1:] if uid not in friends]
-            if not_friends:
-                raise NotFriendsError(not_friends)
+        seats = 1 + guests
+        member_ids = [user.id]
+        # Players the host has blocked stay out of the host's games.
+        if await self._blocks.blocked_among(game.host_id, member_ids):
+            raise JoinNotAllowedError(member_ids)
 
         # Users, then the game's seat lock, then rows in this game: the same order on
         # every path. The seat lock is shared: applications do not wait for each
@@ -112,26 +107,27 @@ class ParticipationService:
         await self._games.lock_seats(game_id, exclusive=False)
         existing = await self._participations.lock_for_users(game_id, member_ids)
         # Removed by the host: on this account, or on a deleted one of the same person.
-        removed = await self._participations.removed_among(game_id, member_ids)
-        if removed:
-            raise JoinNotAllowedError([uid for uid in member_ids if uid in removed])
+        if await self._participations.removed_among(game_id, member_ids):
+            raise JoinNotAllowedError(member_ids)
         # Cancelled rows are reused; anything else (joined, waiting, rejected) blocks.
         taken = [uid for uid, row in existing.items() if row.status != _CANCELLED]
         if taken:
             raise AlreadyAppliedError(taken)
-        busy = await self._schedules.busy_user_ids(
+        if await self._schedules.busy_user_ids(
             member_ids, game.starts_at, game.ends_at, exclude_game_id=game_id
-        )
-        if busy:
-            raise ScheduleConflictError([uid for uid in member_ids if uid in busy])
+        ):
+            raise ScheduleConflictError(member_ids)
 
-        group_id = uuid4() if len(member_ids) > 1 else None
-        rows = [self._fresh_row(existing.get(uid), game_id, uid, group_id) for uid in member_ids]
-        # Friends brought along hold their place until they say yes (`confirm`).
-        deadline = confirm_deadline(datetime.now(UTC), game.starts_at)
-        for row in rows[1:]:
-            row.invited_by_id = user.id
-            row.confirm_by = deadline
+        needs_approval = game.needs_approval(guests)
+        # The waitlist of a FREE game seats people automatically, which would skip the
+        # host's answer. A request with guests that the host approves therefore only
+        # goes in while the seats are there.
+        if needs_approval and game.join_policy == JoinPolicy.FREE and game.remaining < seats:
+            raise GameFullError(game_id)
+
+        row = self._fresh_row(existing.get(user.id), game_id, user.id, None)
+        row.guest_count = guests
+        rows = [row]
         try:
             # Insert before taking seats: a duplicate request fails here, and its
             # rollback leaves the seat count untouched.
@@ -140,11 +136,9 @@ class ParticipationService:
             await self._session.rollback()
             raise AlreadyAppliedError(member_ids) from None
 
-        if game.join_policy == JoinPolicy.APPROVAL and game.remaining >= len(rows):
+        if needs_approval and game.remaining >= seats:
             self._set_status(rows, ParticipationStatus.PENDING)
-        elif game.join_policy == JoinPolicy.FREE and await self._guard.try_reserve(
-            game_id, len(rows)
-        ):
+        elif not needs_approval and await self._guard.try_reserve(game_id, seats):
             self._set_status(rows, ParticipationStatus.JOINED)
             await self._after_seats_taken(game_id, member_ids)
         else:
@@ -202,7 +196,7 @@ class ParticipationService:
     async def approve(self, game_id: int, participation_id: int, host: User) -> None:
         """Seat a pending or waitlisted request. A group is approved whole, or not at all."""
         game, members = await self._pending_request(game_id, participation_id, host)
-        if not await self._guard.try_reserve(game_id, len(members)):
+        if not await self._guard.try_reserve(game_id, sum(row.seats for row in members)):
             await open_game(self._games, game_id)  # cancelled meanwhile -> GameClosedError
             raise GameFullError(game_id)
         self._set_status(members, ParticipationStatus.JOINED)
@@ -288,7 +282,7 @@ class ParticipationService:
                         f"join-requested:{game.id}:{applicant.id}:"
                         f"{datetime.now(UTC).date().isoformat()}"
                     ),
-                    data=sender | {"people": len(rows)},
+                    data=sender | {"people": sum(row.seats for row in rows)},
                 )
             )
         await self._notifications.enqueue(events)
@@ -345,6 +339,8 @@ class ParticipationService:
         row.joined_at = datetime.now(UTC)
         row.invited_by_id = None
         row.confirm_by = None
+        row.guest_count = 0
+        row.guests_no_show = False
         # Placeholder until the seat decision below, in the same transaction.
         row.status = ParticipationStatus.PENDING
         row.waitlist_no = None

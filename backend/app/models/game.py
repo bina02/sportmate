@@ -17,7 +17,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.domain.abuse import group_limit
+from app.domain.abuse import guest_limit
 from app.domain.enums import (
     BookingStatus,
     CancelReason,
@@ -44,6 +44,7 @@ class Game(TimestampMixin, Base):
         CheckConstraint("current_count >= 0", name="current_count_non_negative"),
         CheckConstraint("capacity > 0", name="capacity_positive"),
         CheckConstraint("ends_at > starts_at", name="ends_after_start"),
+        CheckConstraint("max_guests BETWEEN 0 AND 3", name="max_guests_range"),
         # A game is either at a registered venue or at a pinned location.
         CheckConstraint(
             "venue_id IS NOT NULL OR (location_lat IS NOT NULL AND location_lng IS NOT NULL)",
@@ -95,8 +96,14 @@ class Game(TimestampMixin, Base):
     join_policy: Mapped[JoinPolicy] = mapped_column(
         pg_enum(JoinPolicy, "join_policy"), default=JoinPolicy.FREE
     )
-    # Whether players may apply with friends. Off: everyone applies on their own.
+    # Applying together with friends who have accounts is gone; always False now.
     allow_companions: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # Guests without an account each player may bring (0 = none). See `guest_limit`.
+    max_guests: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0")
+    # An application with guests waits for the host's answer even in a FREE game.
+    guests_need_approval: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false"
+    )
     skill_level: Mapped[GameLevel] = mapped_column(pg_enum(GameLevel, "game_level"))
     booking_status: Mapped[BookingStatus] = mapped_column(pg_enum(BookingStatus, "booking_status"))
     court_no: Mapped[str | None] = mapped_column(String(20))
@@ -131,9 +138,20 @@ class Game(TimestampMixin, Base):
         return self.capacity - self.current_count
 
     @property
+    def guest_limit(self) -> int:
+        """The most guests one player may bring to this game."""
+        return guest_limit(self.capacity, self.max_guests)
+
+    @property
     def max_group_size(self) -> int:
         """The most people one application may bring in, the applicant included."""
-        return group_limit(self.capacity, self.allow_companions)
+        return 1 + self.guest_limit
+
+    def needs_approval(self, guest_count: int) -> bool:
+        """Whether an application waits for the host's answer before it takes seats."""
+        return self.join_policy == JoinPolicy.APPROVAL or (
+            guest_count > 0 and self.guests_need_approval
+        )
 
 
 class HostTransfer(TimestampMixin, Base):

@@ -5,7 +5,9 @@
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
 | GET | `/api/v1/games/{id}/participations?limit=&offset=` | Optional | Roster: every seated player, and how many are pending and waiting. Signed-in viewers also get their own entry; the host also gets one page (`limit` default 50, at most 200) of the pending requests and of the waitlist |
-| POST | `/api/v1/games/{id}/participations` | Bearer | Apply for your own seat; no body. Returns `201` with your entry. Applying together with friends was removed, and `companion_ids` from an older app is ignored |
+| POST | `/api/v1/games/{id}/participations` | Bearer | Apply for your own seat, plus one per guest: `{"guests": 0-3}` (body optional). Returns `201` with your entry. Applying together with friends who have accounts was removed, and `companion_ids` from an older app is ignored |
+| PATCH | `/api/v1/games/{id}/participations/me` | Bearer | Bring fewer guests: `{"guests": n}`, fewer than now. Their seats go to the waitlist. `204` |
+| POST | `/api/v1/games/{id}/guest-attendance` | Bearer (host) | `{"user_id", "came"}`: whether a player's guests came. `false` records that player as a no-show when attendance is made final. From the start until 24 hours after the end. `204` |
 | DELETE | `/api/v1/games/{id}/participations/me` | Bearer | Leave the game, the waitlist or a pending request, or decline a held seat. `204` |
 | POST | `/api/v1/games/{id}/participations/me/offer/accept` | Bearer | Take the seat being held for you. `204` |
 | POST | `/api/v1/games/{id}/participations/me/confirm` | Bearer | Kept for invitations made before applying together was removed (`confirm_by` in your entry). `204`; to say no, `DELETE .../me` |
@@ -30,6 +32,28 @@ When the last seat is taken the game moves from `OPEN` to `CONFIRMED`, and any r
 still `PENDING` are turned down (`REJECTED`). A seat that frees up goes to the waitlist
 first ([waitlist.md](waitlist.md)); if nobody waiting can use it, the game goes back
 to `OPEN`.
+
+## Guests (同行者)
+
+A player may bring friends who have no account ("田中 +3"). Guests have no row of their
+own: the player's participation holds `1 + guest_count` seats, they join, wait, leave and
+are approved together with the player, and the player answers for them.
+
+- The host sets `max_guests` (0-3, default 0 = not allowed) when posting the game. A
+  player and their guests never take more than half the roster
+  (`guest_limit` in `app/domain/abuse.py`), so the effective limit can be lower;
+  `max_group_size` on the game is that limit plus the player.
+- `guests_need_approval`: in a `FREE` game, applications with guests wait for the
+  host (`PENDING`), while players applying alone are still seated at once. Such a
+  request is refused (409 `Not enough seats left`) when the seats are not there,
+  because the FREE waitlist seats people automatically and would skip the host.
+- Seats are counted in `games.current_count` like any other: guests fill the game, and
+  a freed group of seats goes to the first waiting entry whose player and guests all fit.
+- Guests cannot check in. The host reports on the check-in screen whether they came;
+  if not, the player who brought them is recorded as `NO_SHOW`, even if they came.
+- Fewer guests can be set at any time before the start, without a late-cancellation
+  record (not yet covered: reducing at the last minute is not penalised).
+- The game chat and the roster show the player as 「田中 +3」.
 
 ## Rules
 

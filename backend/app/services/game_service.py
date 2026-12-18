@@ -61,6 +61,9 @@ class GameService:
             join_policy=data.join_policy,
             # Every application is for one seat: applying together with friends is gone.
             allow_companions=False,
+            # Friends without an account, held on the player's own seat ("+3").
+            max_guests=data.max_guests,
+            guests_need_approval=data.guests_need_approval,
             skill_level=data.skill_level,
             booking_status=data.booking_status,
             court_no=data.court_no or None,
