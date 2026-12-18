@@ -1004,7 +1004,8 @@ label.btn2 { cursor: pointer; }
 .confetti i:nth-child(3n) { width: 12px; height: 6px; }
 @keyframes confetti-fall {
   0% { opacity: 1; transform: translateY(0) rotate(0); }
-  100% { opacity: 0.9; transform: translateY(70vh) rotate(540deg); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(70vh) rotate(540deg); }
 }
 @media (prefers-reduced-motion: reduce) {
   .confetti, .practice-join { animation: none; }
