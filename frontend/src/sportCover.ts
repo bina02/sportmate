@@ -44,12 +44,12 @@ const PHOTOS: Record<string, string> = {
 };
 
 const EMOJI: Record<string, string> = {
-  soccer: "⚽", futsal: "⚽", beach_soccer: "⚽", basketball: "🏀", basketball_3x3: "🏀",
-  volleyball: "🏐", beach_volleyball: "🏐", badminton: "🏸", tennis: "🎾", soft_tennis: "🎾",
-  table_tennis: "🏓", pickleball: "🏓", squash: "🎾", baseball: "⚾", softball: "🥎",
+  soccer: "⚽", futsal: "🥅", beach_soccer: "🏖️", basketball: "🏀", basketball_3x3: "⛹️",
+  volleyball: "🏐", beach_volleyball: "🌴", badminton: "🏸", tennis: "🎾", soft_tennis: "⚪",
+  table_tennis: "🏓", pickleball: "🥒", squash: "🧱", baseball: "⚾", softball: "🥎",
   handball: "🤾", rugby: "🏉", lacrosse: "🥍", ultimate: "🥏", dodgeball: "🔴", golf: "⛳",
   bowling: "🎳", running: "🏃", cycling: "🚴", hiking: "🥾", swimming: "🏊", surfing: "🏄",
-  bouldering: "🧗", yoga: "🧘", american_football: "🏈", sup: "🏄", kayak: "🛶", diving: "🤿",
+  bouldering: "🧗", yoga: "🧘", american_football: "🏈", sup: "🚣", kayak: "🛶", diving: "🤿",
   fitness: "🏋️", boxing: "🥊", karate: "🥋", dance: "💃", skateboard: "🛹",
 };
 
