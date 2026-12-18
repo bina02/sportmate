@@ -5,6 +5,7 @@ import { Screen } from "../components/layout/Screen";
 import { Icon } from "../components/ui/Icon";
 import { useAuth } from "../hooks/useAuth";
 import { finishPractice } from "../tutorial";
+import { useCoachGame } from "../components/practice/PracticeGameView";
 
 type Line = { from: "coach" | "me" | "system"; text: string };
 
@@ -12,12 +13,14 @@ const QUICK_REPLIES = ["よろしくお願いします!", "初心者です🔰",
 const TYPING_MS = 900;
 
 /**
- * The practice game's chat: a scripted coach explains the game chat, the player says
- * hello, and the practice ends. Nothing here is sent to the server.
+ * Step 3 of the practice, the chat of the coach's game the player just joined: a scripted
+ * coach explains the game chat, the player says hello, and the practice ends.
+ * Nothing here is sent to the server.
  */
 export function PracticePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const game = useCoachGame();
   const name = user?.nickname ?? "あなた";
   const [lines, setLines] = useState<Line[]>([{ from: "system", text: `${name}さんが参加しました🎉` }]);
   const [typing, setTyping] = useState(false);
@@ -61,7 +64,7 @@ export function PracticePage() {
     setDraft("");
     setGreeted(true);
     setLines((l) => [...l, { from: "me", text: body }]);
-    coachSays(["ばっちりです👍\nこれで練習はおしまい。次は本番の試合を探しましょう!"], () => {
+    coachSays(["ばっちりです👍\n試合を作る・参加する・チャット、これで全部体験できました。\n次は本番の試合を探しましょう!"], () => {
       timers.current.push(window.setTimeout(() => setCleared(true), 1400));
     });
   };
@@ -81,8 +84,8 @@ export function PracticePage() {
     <span className="row">
       <AppLogo size={28} />
       <span className="practice-title">
-        <span className="ellipsis">はじめての練習試合</span>
-        <small className="muted">参加者 2人</small>
+        <span className="ellipsis">{game.title}</span>
+        <small className="muted">参加者 {game.current_count + 1}人</small>
       </span>
     </span>
   );
@@ -181,7 +184,7 @@ function PracticeClear({ onDone }: { onDone: () => void }) {
           練習試合はホームから消えます。
         </p>
         <ul className="clear-list">
-          {["試合に参加する", "チャットであいさつ", "参加の流れを確認"].map((t) => (
+          {["試合を作る", "試合に参加する", "チャットであいさつ"].map((t) => (
             <li key={t}>
               <span className="clear-check">
                 <Icon name="check" size={14} />

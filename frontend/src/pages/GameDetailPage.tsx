@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { participationErrorMessage } from "../api/errors";
 import { Link, Navigate, useLocation, useParams } from "react-router";
 import { GameTags, SeatBar, seatSummary } from "../components/GameCard";
@@ -16,7 +16,8 @@ import { RemovePlayer } from "../components/game/RemovePlayer";
 import { HostTransferPanel } from "../components/HostTransferPanel";
 import { Loading, Screen } from "../components/layout/Screen";
 import { Avatar } from "../components/ui/Avatar";
-import { Icon, type IconName } from "../components/ui/Icon";
+import { Icon } from "../components/ui/Icon";
+import { InfoRow } from "../components/game/InfoRow";
 import { useAuth } from "../hooks/useAuth";
 import { useGameDetail } from "../hooks/useGameDetail";
 import { useParticipation } from "../hooks/useParticipation";
@@ -332,21 +333,6 @@ function PublishedCard({ game }: { game: GameDetail }) {
           {copied ? "コピーしました" : "リンクをコピー"}
         </button>
       </div>
-    </div>
-  );
-}
-
-function InfoRow({ icon, title, sub, action }: { icon: IconName; title: string; sub?: string; action?: ReactNode }) {
-  return (
-    <div className="info-row">
-      <span className="info-icon">
-        <Icon name={icon} size={18} />
-      </span>
-      <div className="grow">
-        <div className="strong">{title}</div>
-        {sub && <div className="muted small">{sub}</div>}
-      </div>
-      {action}
     </div>
   );
 }

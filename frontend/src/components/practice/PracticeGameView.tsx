@@ -1,0 +1,149 @@
+import type { ReactNode } from "react";
+import { GameTags, SeatBar, seatSummary } from "../GameCard";
+import { InfoRow } from "../game/InfoRow";
+import { AppLogo } from "../ui/AppLogo";
+import { Avatar } from "../ui/Avatar";
+import { SportCover } from "../ui/SportCover";
+import { useAuth } from "../../hooks/useAuth";
+import { useReferenceData } from "../../hooks/useReferenceData";
+import { GAME_LEVEL_LABELS, JOIN_POLICY_LABELS } from "../../labels";
+import { formatGameTime, okinawaDate, toGameTimes } from "../../time";
+import type { PracticeGame } from "../../tutorial";
+import type { GameSummary } from "../../types/api";
+
+/** What the practice screens show of a game: the same fields as a real game page. */
+export type PracticeGameInfo = GameSummary & {
+  host: string;
+  /** The coach's game shows the app's logo for its host. */
+  hostIsCoach: boolean;
+  fee_note: string | null;
+  notes: string | null;
+};
+
+/** The game the player posted in step 1, as its page shows it: only the host is in. */
+export function ownGame(game: PracticeGame, nickname: string): PracticeGameInfo {
+  const times = toGameTimes(game.date, game.startTime, game.endTime);
+  return {
+    id: 0,
+    title: game.title,
+    sport: game.sport,
+    area: game.area,
+    place_name: game.place,
+    ...times,
+    capacity: game.capacity,
+    current_count: 1,
+    remaining: game.capacity - 1,
+    status: "OPEN",
+    cancel_reason: null,
+    cancel_note: null,
+    join_policy: game.joinPolicy,
+    skill_level: game.skillLevel,
+    booking_status: "BOOKED",
+    cover_url: null,
+    host: nickname,
+    hostIsCoach: false,
+    fee_note: null,
+    notes: null,
+  };
+}
+
+/** The coach's game the player joins in step 2: tomorrow evening, three seats left. */
+export function coachGame(sport: { code: string; name: string }): PracticeGameInfo {
+  return {
+    id: 0,
+    title: `${sport.name}しませんか・初心者歓迎`,
+    sport,
+    area: "那覇市",
+    place_name: "練習用コート",
+    ...toGameTimes(okinawaDate(1), "19:00", "21:00"),
+    capacity: 10,
+    current_count: 7,
+    remaining: 3,
+    status: "OPEN",
+    cancel_reason: null,
+    cancel_note: null,
+    join_policy: "FREE",
+    skill_level: "ANY",
+    booking_status: "BOOKED",
+    cover_url: null,
+    host: "SportMateコーチ",
+    hostIsCoach: true,
+    fee_note: "1人500円(練習用)",
+    notes: "飲み物・タオル\nこれは練習用の試合です。実際には開催されません。",
+  };
+}
+
+const FALLBACK_SPORT = { code: "futsal", name: "フットサル" };
+
+/** The coach's game, in the first sport the player picked when signing up. */
+export function useCoachGame(): PracticeGameInfo {
+  const { user } = useAuth();
+  const { sports } = useReferenceData();
+  const code = user?.sports[0]?.sport;
+  const sport = sports.find((s) => s.code === code);
+  return coachGame(sport ? { code: sport.code, name: sport.name } : FALLBACK_SPORT);
+}
+
+/**
+ * A practice game laid out like a real game page, with a 練習 tag on its picture.
+ * `top` goes right under the picture, where the real page tells a host it was posted.
+ */
+export function PracticeGameView({ game, top }: { game: PracticeGameInfo; top?: ReactNode }) {
+  const seats = seatSummary(game);
+  return (
+    <>
+      <SportCover sport={game.sport} variant="hero">
+        <div className="hero-text">
+          <GameTags game={game} extra={<span className="tag practice-badge">練習</span>} />
+          <h2 className="hero-title">{game.title}</h2>
+          <div className="hero-meta">
+            {formatGameTime(game.starts_at, game.ends_at)}・{game.place_name}
+          </div>
+        </div>
+      </SportCover>
+
+      {top}
+
+      <div className="card seat-card">
+        <div className="row between">
+          <span className="strong">{seats.count}</span>
+          {seats.left && <span className="seats">{seats.left}</span>}
+        </div>
+        <SeatBar game={game} />
+      </div>
+
+      <div className="row">
+        {game.hostIsCoach ? <AppLogo size={40} /> : <Avatar person={{ nickname: game.host }} />}
+        <div className="grow">
+          <div className="strong">ホスト・{game.host}</div>
+          <div className="muted">出席率とノーショー記録はプロフィールで確認できます</div>
+        </div>
+      </div>
+
+      <div className="card info-rows">
+        <InfoRow icon="calendar" title={formatGameTime(game.starts_at, game.ends_at)} />
+        <InfoRow icon="pin" title={game.place_name} sub={game.area ?? undefined} />
+        <InfoRow icon="yen" title={game.fee_note ?? "参加費の記載なし"} />
+        <InfoRow icon="star" title={GAME_LEVEL_LABELS[game.skill_level]} />
+        <InfoRow icon="users" title={JOIN_POLICY_LABELS[game.join_policy]} />
+      </div>
+
+      {game.notes && (
+        <div className="card">
+          <div className="card-title">持ち物・ルール</div>
+          <p className="pre">{game.notes}</p>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The coach's tip at the top of each practice screen. */
+export function CoachNote({ children }: { children: ReactNode }) {
+  return (
+    <div className="coach-note" role="note">
+      <AppLogo size={28} />
+      <p>{children}</p>
+    </div>
+  );
+}
