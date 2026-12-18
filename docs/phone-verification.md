@@ -15,8 +15,10 @@ that never verified a phone; they are asked on their next sign-in. The LINE id i
 kept as a key, so deleting a LINE account and signing up again with it brings the
 record back even before the phone is verified.
 
-The app asks right after sign-in (a sheet over the first screen after
-sign-in), and once more on the first join or host if the user closed it. The code is
+The app asks right after sign-in, on a screen of its own (`/verify-phone`, before
+the welcome steps for a new account; 「あとで確認する」 puts it off), and once more on the
+first join or host if the user put it off. That second ask is a sheet over the game
+screen, so a game being made is not lost and the join or host goes on once verified. The code is
 accepted for 3 minutes in the app, with a countdown; a new one can be asked for after 30
 seconds, or once it has run out. Firebase's error code is shown with the message (for
 example `auth/too-many-requests`), so a report from a user says which step failed.
