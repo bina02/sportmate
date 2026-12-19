@@ -132,12 +132,14 @@ export function PhoneVerifyPage() {
     <div className="screen welcome">
       <div className="welcome-bar" />
       <div className="body welcome-body">
-        <h1 className="welcome-title">
-          電話番号を
-          <br />
-          確認してください
-        </h1>
         <PhoneVerificationForm
+          heading={
+            <h1 className="welcome-title">
+              電話番号を
+              <br />
+              確認してください
+            </h1>
+          }
           onVerified={leave}
           // The account switched to is an older one, already set up: go home.
           onSwitched={() => navigate("/", { replace: true })}
@@ -158,10 +160,12 @@ type FormProps = {
   /** The user moved their login to the older account that already has the number. */
   onSwitched: () => void;
   onCancel: () => void;
+  /** Shown above the form, except while the code is typed: that step has its own title. */
+  heading?: ReactNode;
 };
 
 /** The SMS check itself, shown on the phone screen and in the sheet before a game. */
-function PhoneVerificationForm({ onVerified, onSwitched, onCancel }: FormProps) {
+function PhoneVerificationForm({ onVerified, onSwitched, onCancel, heading }: FormProps) {
   const queryClient = useQueryClient();
   const [country, setCountry] = useState<Country>("JP");
   const [phone, setPhone] = useState("");
@@ -206,16 +210,17 @@ function PhoneVerificationForm({ onVerified, onSwitched, onCancel }: FormProps) 
     }
   };
 
-  const check = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!confirmCode || expired) return;
+  // Runs as soon as the sixth digit is in: typed, pasted or filled in from the SMS.
+  const check = async (entered: string) => {
+    if (!confirmCode || expired || busy) return;
     setBusy(true);
     setError(null);
     let token: string;
     try {
-      token = await confirmCode(code.trim());
+      token = await confirmCode(entered);
     } catch (err) {
       setError(firebaseErrorMessage(err));
+      setCode(""); // a wrong code: start over in the first cell
       setBusy(false);
       return;
     }
@@ -252,6 +257,7 @@ function PhoneVerificationForm({ onVerified, onSwitched, onCancel }: FormProps) 
 
   return (
     <>
+      {(existing || !confirmCode) && heading}
       {existing ? (
         <div className="stack">
           <p>この電話番号は、すでに次のアカウントで使われています。</p>
@@ -317,57 +323,95 @@ function PhoneVerificationForm({ onVerified, onSwitched, onCancel }: FormProps) 
           </button>
         </form>
       ) : (
-        <form className="stack" onSubmit={check}>
-          <p className="muted">{phone} にSMSで届いた6桁の確認コードを入力してください。{country === "US" && " Enter the 6-digit code we texted you."}</p>
-          <label className="field">
-            確認コード
-            <input
-              className="input"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{6}"
-              maxLength={6}
-              disabled={expired}
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-            />
-          </label>
-          <p className={expired ? "alert error" : "muted"} role="timer" aria-live="polite">
-            {expired
-              ? "確認コードの有効期限が切れました。もう一度送信してください。"
-              : `有効期限 残り ${formatSeconds(remaining)}`}
+        <form
+          className="code-step"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (code.length === CODE_LENGTH) check(code);
+          }}
+        >
+          <h2 className="code-title">確認コード</h2>
+          <p className="muted">{phone}</p>
+          <CodeCells
+            value={code}
+            disabled={expired}
+            checking={busy}
+            onChange={(next) => {
+              setCode(next);
+              if (next.length === CODE_LENGTH) check(next);
+            }}
+          />
+          <p className={expired ? "code-meta expired" : "code-meta"} role="timer" aria-live="polite">
+            {busy ? "確認しています…" : expired ? "有効期限が切れました" : `残り ${formatSeconds(remaining)}`}
           </p>
           {error && (
             <p className="alert error" role="alert">
               {error}
             </p>
           )}
-          <button className="btn" type="submit" disabled={busy || expired || code.length !== 6}>
-            {busy ? "確認しています…" : "確認する"}
+          <button className="text-btn small" type="button" disabled={busy || !canResend} onClick={() => send()}>
+            {canResend ? "コードを再送信" : `再送信まで ${RESEND_AFTER_SECONDS - elapsed}秒`}
           </button>
-          <div className="row">
-            <button className="text-btn" type="button" disabled={busy || !canResend} onClick={() => send()}>
-              {canResend ? "コードを再送信" : `再送信まで ${RESEND_AFTER_SECONDS - elapsed}秒`}
-            </button>
-            <button
-              className="text-btn"
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setConfirmCode(null);
-                setSentAt(null);
-                setCode("");
-                setError(null);
-              }}
-            >
-              電話番号を入力し直す
-            </button>
-          </div>
+          <button
+            className="text-btn muted small"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setConfirmCode(null);
+              setSentAt(null);
+              setCode("");
+              setError(null);
+            }}
+          >
+            電話番号を入力し直す
+          </button>
         </form>
       )}
       {/* Firebase's invisible reCAPTCHA lives here. */}
       <div ref={recaptcha} />
     </>
+  );
+}
+
+const CODE_LENGTH = 6;
+
+/**
+ * The code as six cells. One real input lies over them, so the keyboard, paste and the
+ * SMS code iOS offers above the keyboard all work as in a plain field.
+ */
+function CodeCells({
+  value,
+  disabled,
+  checking,
+  onChange,
+}: {
+  value: string;
+  disabled: boolean;
+  /** The code is being checked: no typing, but the field keeps the focus for a retry. */
+  checking: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="code-cells">
+      <input
+        className="code-input"
+        aria-label="確認コード"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9]*"
+        maxLength={CODE_LENGTH}
+        autoFocus
+        disabled={disabled}
+        readOnly={checking}
+        value={value}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH))}
+      />
+      {Array.from({ length: CODE_LENGTH }, (_, i) => (
+        <span key={i} className={i === value.length ? "code-cell current" : "code-cell"} aria-hidden="true">
+          {value[i] ?? ""}
+        </span>
+      ))}
+    </div>
   );
 }
 
