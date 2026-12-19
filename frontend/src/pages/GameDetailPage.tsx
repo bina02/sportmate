@@ -9,6 +9,7 @@ import { CancelGame } from "../components/game/CancelGame";
 import { CoverEditor } from "../components/game/CoverEditor";
 import { HostRequests } from "../components/game/HostRequests";
 import { JoinSheet } from "../components/game/JoinSheet";
+import { VenueMap } from "../components/place/PlacePicker";
 import { LineMark } from "../components/ui/LineMark";
 import { XMark } from "../components/ui/XMark";
 import { MyStatus } from "../components/game/MyStatus";
@@ -187,6 +188,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
           }
         />
       </div>
+      {coords && <VenueMap at={{ lat: Number(coords.lat), lng: Number(coords.lng) }} name={game.venue?.name ?? game.place_name} />}
 
       <dl className="card facts">
         {game.min_players && (
