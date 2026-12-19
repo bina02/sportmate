@@ -84,8 +84,10 @@ class AttendanceRecord(BaseModel):
     attended: int
     no_show: int
     late_cancel: int = Field(description="Left within 3 hours of the start")
+    left_early: int = Field(description="Came, then left during the game without an excuse")
     attendance_rate: float | None = Field(
-        description="attended / (attended + no_show + late_cancel); null before the first game"
+        description="attended / (attended + no_show + late_cancel + left_early); "
+        "null before the first game"
     )
 
     @classmethod
@@ -94,12 +96,15 @@ class AttendanceRecord(BaseModel):
         no_show = counts.get(Attendance.NO_SHOW, 0)
         late_cancel = counts.get(Attendance.LATE_CANCEL, 0)
         # A late cancellation leaves the game a player short just like a no-show, so
-        # both lower the rate. The profile shows only the rate, not the two counts.
-        played = attended + no_show + late_cancel
+        # both lower the rate, and so does walking out of a game that was under way.
+        # The profile shows only the rate, not the counts.
+        left_early = counts.get(Attendance.LEFT_EARLY, 0)
+        played = attended + no_show + late_cancel + left_early
         return cls(
             attended=attended,
             no_show=no_show,
             late_cancel=late_cancel,
+            left_early=left_early,
             attendance_rate=round(attended / played, 2) if played else None,
         )
 

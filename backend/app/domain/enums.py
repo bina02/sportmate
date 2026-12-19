@@ -77,12 +77,28 @@ class Attendance(StrEnum):
     ATTENDED = "ATTENDED"
     NO_SHOW = "NO_SHOW"
     LATE_CANCEL = "LATE_CANCEL"
+    # Checked in, then left during the game without a reason the host excused.
+    LEFT_EARLY = "LEFT_EARLY"
     VOID = "VOID"
 
 
 class LeaveReason(StrEnum):
     INJURY = "INJURY"
     PERSONAL = "PERSONAL"
+
+
+# Leaving for one of these is not held against the player once the host confirms it.
+EXCUSED_LEAVE_REASONS = frozenset({LeaveReason.INJURY})
+
+
+class UrgentCallStatus(StrEnum):
+    """A host's call for substitutes during the game (docs/urgent-call.md)."""
+
+    OPEN = "OPEN"
+    # Every seat asked for was taken.
+    FILLED = "FILLED"
+    # Closed by the host before it filled.
+    CLOSED = "CLOSED"
 
 
 class SeatOfferStatus(StrEnum):
@@ -151,6 +167,16 @@ class NotificationKind(StrEnum):
     BOOKING_NEEDED = "BOOKING_NEEDED"
     # Attendance is final and this player was recorded as a no-show.
     NO_SHOW_RECORDED = "NO_SHOW_RECORDED"
+    # To the host: a checked-in player said they had to leave during the game.
+    # `data.reason` is the LeaveReason they gave.
+    PLAYER_LEFT_EARLY = "PLAYER_LEFT_EARLY"
+    # Attendance is final and this player was recorded as having left during the game.
+    LEFT_EARLY_RECORDED = "LEFT_EARLY_RECORDED"
+    # A game that is being played is short of players and can be joined right now.
+    # `data.expires_at` is when the call closes, `data.seats` how many are wanted.
+    URGENT_CALL = "URGENT_CALL"
+    # To the host: someone took a seat from their call for substitutes.
+    URGENT_CALL_ACCEPTED = "URGENT_CALL_ACCEPTED"
     # A LINE or Google account was added to this account by someone who verified its
     # phone number by SMS (docs/phone-verification.md). `data.provider` says which.
     LOGIN_METHOD_ADDED = "LOGIN_METHOD_ADDED"

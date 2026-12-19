@@ -52,6 +52,14 @@ class LeaveEarlyRequest(BaseModel):
     reason: LeaveReason
 
 
+class EarlyLeaveRecord(BaseModel):
+    user_id: int = Field(description="The checked-in player who left")
+    reason: LeaveReason | None = Field(
+        description="INJURY is excused; PERSONAL is recorded as LEFT_EARLY. "
+        "null: they did not leave after all"
+    )
+
+
 class AttendanceAnswer(BaseModel):
     user_id: int
     attended: bool = Field(default=True, description="true: they were there. false: they were not")
@@ -66,6 +74,10 @@ class PlayerAttendanceRead(BaseModel):
     user: Member
     checked_in: bool
     left_early: bool
+    leave_reason: LeaveReason | None = Field(description="Why they left, as it stands now")
+    leave_confirmed: bool = Field(description="The host confirmed the leave and its reason")
+    is_substitute: bool = Field(description="Joined during the game from a call for players")
+    can_record_leave: bool = Field(description="You (the host) may record this player's leave")
     attendance: Attendance | None = Field(description="Final result; null until it is decided")
     guest_count: int = Field(description="Guests without an account the player brought")
     guests_no_show: bool = Field(description="The host reported that the guests did not come")
@@ -90,6 +102,10 @@ class AttendanceSheetRead(BaseModel):
                 user=Member.from_user(p.participation.user),
                 checked_in=p.participation.checked_in_at is not None,
                 left_early=p.participation.left_early_at is not None,
+                leave_reason=p.participation.leave_reason,
+                leave_confirmed=p.participation.leave_confirmed_by_host,
+                is_substitute=p.participation.is_substitute,
+                can_record_leave=p.can_record_leave,
                 attendance=p.participation.attendance,
                 guest_count=p.participation.guest_count,
                 guests_no_show=p.participation.guests_no_show,
@@ -100,7 +116,8 @@ class AttendanceSheetRead(BaseModel):
         ]
         return cls(
             check_in_opens_at=opens_at,
-            check_in_closes_at=closes_at,
+            # A substitute checks in until the game ends.
+            check_in_closes_at=sheet.game.ends_at if sheet.me.is_substitute else closes_at,
             review_closes_at=sheet.game.ends_at + REVIEW_PERIOD,
             me=next(p for p in players if p.user.id == sheet.me.user_id),
             players=players,

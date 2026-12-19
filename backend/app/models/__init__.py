@@ -12,7 +12,12 @@ from app.models.messaging import (
     Message,
 )
 from app.models.notification import NotificationOutbox
-from app.models.participation import AttendanceConfirmation, Participation, SeatOffer
+from app.models.participation import (
+    AttendanceConfirmation,
+    Participation,
+    SeatOffer,
+    UrgentCall,
+)
 from app.models.push import PushSubscription
 from app.models.social import Block, Friendship
 from app.models.sport import Sport
@@ -37,6 +42,7 @@ __all__ = [
     "PushSubscription",
     "SeatOffer",
     "Sport",
+    "UrgentCall",
     "User",
     "UserIdentity",
     "UserPhoto",

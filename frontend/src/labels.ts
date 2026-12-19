@@ -1,4 +1,4 @@
-import type { Attendance, BookingStatus, CancelReason, GameStatus, GameLevel, JoinPolicy, ParticipationStatus, SkillLevel, AgeGroup } from "./types/api";
+import type { Attendance, BookingStatus, CancelReason, GameStatus, GameLevel, JoinPolicy, LeaveReason, ParticipationStatus, SkillLevel, AgeGroup } from "./types/api";
 
 export const AGE_GROUP_LABELS: Record<AgeGroup, string> = {
   JUNIOR_HIGH: "中学生",
@@ -55,7 +55,13 @@ export const ATTENDANCE_LABELS: Record<Attendance, string> = {
   ATTENDED: "出席",
   NO_SHOW: "無断欠席",
   LATE_CANCEL: "直前キャンセル",
+  LEFT_EARLY: "途中離脱",
   VOID: "不成立(記録なし)",
+};
+
+export const LEAVE_REASON_LABELS: Record<LeaveReason, string> = {
+  INJURY: "ケガ・体調不良",
+  PERSONAL: "個人の事情",
 };
 
 export const JOIN_POLICY_SHORT: Record<JoinPolicy, string> = {

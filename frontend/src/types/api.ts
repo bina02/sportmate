@@ -42,7 +42,7 @@ export type FriendshipState = "NONE" | "REQUEST_SENT" | "REQUEST_RECEIVED" | "FR
 /** Another player's profile as the signed-in viewer sees it. */
 export type UserProfile = PublicProfile & {
   friendship: FriendshipState;
-  attendance: { attended: number; no_show: number; late_cancel: number; attendance_rate: number | null };
+  attendance: { attended: number; no_show: number; late_cancel: number; left_early: number; attendance_rate: number | null };
 };
 
 /** `email` is null for a LINE account that did not share one. */
@@ -171,7 +171,7 @@ export type ParticipationStatus = "PENDING" | "JOINED" | "WAITLISTED" | "REJECTE
 
 export type Member = { id: number; nickname: string; avatar_url: string | null };
 
-export type Attendance = "ATTENDED" | "NO_SHOW" | "LATE_CANCEL" | "VOID";
+export type Attendance = "ATTENDED" | "NO_SHOW" | "LATE_CANCEL" | "LEFT_EARLY" | "VOID";
 export type LeaveReason = "INJURY" | "PERSONAL";
 export type CheckIn = { checked_in_at: string; method: "GPS" | "QR" | "PEER" };
 export type CheckInCode = { code: string; expires_at: string };
@@ -180,6 +180,13 @@ export type PlayerAttendance = {
   user: Member;
   checked_in: boolean;
   left_early: boolean;
+  /** Why they left, as it stands now: the host's word once `leave_confirmed` */
+  leave_reason: LeaveReason | null;
+  leave_confirmed: boolean;
+  /** Joined during the game from the host's call for players (急募) */
+  is_substitute: boolean;
+  /** The viewer is the host and may record that this player left */
+  can_record_leave: boolean;
   /** Final result; null until it is decided */
   attendance: Attendance | null;
   /** What the viewer said about this player: true vouched, false disputed */
@@ -238,6 +245,10 @@ export type NotificationKind =
   | "REMOVED_BY_HOST"
   | "CHECK_IN_OPEN"
   | "NO_SHOW_RECORDED"
+  | "PLAYER_LEFT_EARLY"
+  | "LEFT_EARLY_RECORDED"
+  | "URGENT_CALL"
+  | "URGENT_CALL_ACCEPTED"
   | "BOOKING_NEEDED"
   | "BLOCKED_USER_JOINED"
   | "HOST_TRANSFER_REQUESTED"
@@ -281,7 +292,29 @@ export type Participation = {
   offer_expires_at: string | null;
   /** Set while a friend who was brought along has not said yes yet */
   confirm_by: string | null;
+  /** Joined during the game from the host's call for players (急募) */
+  is_substitute: boolean;
   joined_at: string;
+};
+
+/** A game's call for substitutes while it is being played (急募), as the viewer sees it. */
+export type UrgentCallState = {
+  call: {
+    id: number;
+    status: "OPEN" | "FILLED" | "CLOSED";
+    seats: number;
+    filled: number;
+    closes_at: string;
+    created_at: string;
+  } | null;
+  is_open: boolean;
+  seats_left: number;
+  can_accept: boolean;
+  /** Host only: players the game is short of right now */
+  vacancies: number;
+  /** Host only */
+  can_open: boolean;
+  calls_left: number;
 };
 
 export type Roster = {

@@ -129,7 +129,8 @@ class AttendanceRepository:
             .join(Game, Game.id == Participation.game_id)
             .where(
                 Participation.user_id == user_id,
-                Participation.attendance == Attendance.ATTENDED,
+                # Leaving early is on the player's record, but they did play.
+                Participation.attendance.in_([Attendance.ATTENDED, Attendance.LEFT_EARLY]),
             )
         )
 

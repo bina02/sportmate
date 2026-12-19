@@ -11,15 +11,18 @@ All require a bearer token and a seat in the game (`JOINED`), otherwise 403.
 | --- | --- | --- |
 | POST | `/api/v1/games/{id}/check-in` | Check in with `{ "position": { "lat", "lng", "accuracy_m" } }` or `{ "code": "..." }` |
 | GET | `/api/v1/games/{id}/check-in/code` | A code for other players to scan. Only after checking in |
-| POST | `/api/v1/games/{id}/check-in/leave` | `{ "reason": "INJURY" \| "PERSONAL" }`: had to leave during the game. `204` |
+| POST | `/api/v1/games/{id}/check-in/leave` | `{ "reason": "INJURY" \| "PERSONAL" }`: had to leave during the game. The host is told. `204` |
+| POST | `/api/v1/games/{id}/early-leaves` | Host only. `{ "user_id", "reason" }`: a checked-in player left, and why; `reason: null` takes it back. `204` |
 | GET | `/api/v1/games/{id}/attendance` | Who has checked in, what you answered, and whom you may answer for |
 | POST | `/api/v1/games/{id}/attendance-confirmations` | `{ "user_id", "attended" }`: vouch for a player who did not check in, or dispute it. `204` |
-| GET | `/api/v1/users/{id}` | Profile with `attendance`: `attended`, `no_show`, `late_cancel`, `attendance_rate` (attended / (attended + no_show + late_cancel)). The app shows only `attended` and the rate |
+| GET | `/api/v1/users/{id}` | Profile with `attendance`: `attended`, `no_show`, `late_cancel`, `left_early`, `attendance_rate` (attended / (attended + no_show + late_cancel + left_early)). The app shows only `attended` and the rate |
 
 ## Check-in
 
 Check-in is open from 30 minutes before the start until 30 minutes after it (422
-outside that time).
+outside that time). A substitute who came in through the host's call for players
+([urgent-call.md](urgent-call.md)) checks in until the game ends, and a checked-in
+player's code can be shown until then.
 
 | Way | Rule |
 | --- | --- |
@@ -64,7 +67,8 @@ with several workers, each game is judged once.
 
 | Result | When |
 | --- | --- |
-| `ATTENDED` | Checked in, or vouched for as above (`check_in_method = PEER`). Leaving early does not change it |
+| `ATTENDED` | Checked in, or vouched for as above (`check_in_method = PEER`), and stayed, or left for a reason the host excused |
+| `LEFT_EARLY` | Checked in, then left during the game ([below](#leaving-during-the-game)). The player gets `LEFT_EARLY_RECORDED` |
 | `NO_SHOW` | Held a seat, no check-in, not vouched for. The player gets `NO_SHOW_RECORDED` |
 | `LATE_CANCEL` | Gave up a seat within 3 hours of the start, or, for the host, called the game off within that time ([games.md](games.md#calling-a-game-off)). Recorded at that moment, counted separately from no-shows |
 | `VOID` | Fewer than two players checked in: the game is taken not to have happened (rain, no court) and nobody is a no-show |
@@ -74,6 +78,29 @@ a held seat is never a late cancellation. A late cancellation is cleared only wh
 player holds a seat in the same game again (joining, approval, a seat from the waitlist):
 from then on they are judged on whether they show up. Applying again and only waiting
 (a pending request, the waitlist) keeps it, and so does leaving again from there.
+
+### Leaving during the game
+
+A player who checked in and has to go says so on the check-in screen with a reason
+(`INJURY`, `PERSONAL`). The host is told (`PLAYER_LEFT_EARLY`) and can call for a
+substitute. The host can also record the leave of a player who walked off without a
+word, and take a record back.
+
+What it means for the player is decided when attendance is made final:
+
+| Leave | Result |
+| --- | --- |
+| The host confirmed it with `INJURY` (`leave_confirmed_by_host`) | `ATTENDED` |
+| The host recorded `PERSONAL` | `LEFT_EARLY` |
+| Reported by the player, never confirmed by the host | `LEFT_EARLY`, whatever reason they gave |
+
+The player's own word does not excuse them: otherwise everyone leaving would tap
+"injury". Once the host has confirmed a reason, the player cannot change it. The host
+has until the review period ends, 24 hours after the game. The host's own leave is
+theirs to report and nobody excuses it.
+
+`LEFT_EARLY` lowers the attendance rate like a late cancellation and is counted
+separately from no-shows. The game still counts as played in the home screen's 〇月の記録.
 
 ### Leaving because of a blocked user
 

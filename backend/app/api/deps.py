@@ -36,6 +36,7 @@ from app.services.factory import (
     build_attendance_service,
     build_participation_queries,
     build_participation_service,
+    build_urgent_call_service,
     build_withdrawal_service,
 )
 from app.services.game_booking_service import GameBookingService
@@ -55,6 +56,7 @@ from app.services.phone_verification import (
 )
 from app.services.profile_photo_service import ProfilePhotoService
 from app.services.social_service import SocialService
+from app.services.urgent_call_service import UrgentCallService
 from app.services.user_service import UserService
 from app.services.venue_service import VenueService
 from app.services.web_push import PushSubscriptionService
@@ -194,6 +196,10 @@ def get_host_transfer_service(session: SessionDep) -> HostTransferService:
     )
 
 
+def get_urgent_call_service(session: SessionDep) -> UrgentCallService:
+    return build_urgent_call_service(session)
+
+
 def get_attendance_service(session: SessionDep) -> AttendanceService:
     return build_attendance_service(session)
 
@@ -259,6 +265,7 @@ GameCoverServiceDep = Annotated[GameCoverService, Depends(get_game_cover_service
 GameBookingServiceDep = Annotated[GameBookingService, Depends(get_game_booking_service)]
 AccountServiceDep = Annotated[AccountService, Depends(get_account_service)]
 AttendanceServiceDep = Annotated[AttendanceService, Depends(get_attendance_service)]
+UrgentCallServiceDep = Annotated[UrgentCallService, Depends(get_urgent_call_service)]
 HostTransferServiceDep = Annotated[HostTransferService, Depends(get_host_transfer_service)]
 ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]
 NotificationServiceDep = Annotated[NotificationService, Depends(get_notification_service)]

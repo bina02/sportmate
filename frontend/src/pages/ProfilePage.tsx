@@ -22,7 +22,7 @@ export function ProfilePage() {
   const a = record?.attendance;
   const rate = a?.attendance_rate ?? null;
   // Every game with a result: attended, no-show or cancelled close to the start.
-  const counted = a ? a.attended + a.no_show + a.late_cancel : 0;
+  const counted = a ? a.attended + a.no_show + a.late_cancel + a.left_early : 0;
 
   return (
     <div className="screen">

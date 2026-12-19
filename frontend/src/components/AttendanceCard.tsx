@@ -4,7 +4,7 @@ import type { UserProfile } from "../types/api";
 export function AttendanceCard({ title, attendance }: { title: string; attendance: UserProfile["attendance"] }) {
   const rate = attendance.attendance_rate;
   // Every game with a result: attended, no-show or cancelled close to the start.
-  const counted = attendance.attended + attendance.no_show + attendance.late_cancel;
+  const counted = attendance.attended + attendance.no_show + attendance.late_cancel + attendance.left_early;
   return (
     <div className="card">
       <div className="card-title">{title}</div>

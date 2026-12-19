@@ -90,7 +90,11 @@ class SelfTargetError(AttendanceError):
 
 
 class NotGameHostError(AttendanceError):
-    """Only the host reports on guests."""
+    """Only the host reports on guests and on players who left."""
+
+
+class TargetNotCheckedInError(AttendanceError):
+    """Only a player who checked in can have left during the game."""
 
 
 class NoGuestsError(AttendanceError):
@@ -111,6 +115,8 @@ class PlayerAttendance:
     my_answer: bool | None
     # Whether the viewer may vouch for or dispute this player now.
     can_answer: bool
+    # Whether the viewer (the host) may record that this player left, and why.
+    can_record_leave: bool = False
 
 
 @dataclass(frozen=True)
@@ -159,10 +165,13 @@ class AttendanceService:
         """
         now = now or datetime.now(UTC)
         game = await self._live_game(game_id)
+        row = await self._seat(game_id, user.id, lock=True)
         opens_at, closes_at = check_in_window(game.starts_at)
+        # A substitute arrives during the game: they check in until it ends.
+        if row.is_substitute:
+            closes_at = game.ends_at
         if not opens_at <= now <= closes_at:
             raise CheckInClosedError(game_id)
-        row = await self._seat(game_id, user.id, lock=True)
         if row.checked_in_at is not None:
             return row
 
@@ -182,7 +191,9 @@ class AttendanceService:
         """A code for other players to scan, and when it stops working."""
         now = now or datetime.now(UTC)
         game = await self._live_game(game_id)
-        if now > check_in_window(game.starts_at)[1]:
+        # Until the end of the game, not only while check-in is open: a substitute who
+        # arrives later scans it. Who may still check in is decided in `check_in`.
+        if now > game.ends_at:
             raise CheckInClosedError(game_id)
         row = await self._seat(game_id, user.id)
         if row.checked_in_at is None:
@@ -193,7 +204,12 @@ class AttendanceService:
     async def leave_early(
         self, game_id: int, user: User, reason: LeaveReason, now: datetime | None = None
     ) -> None:
-        """Note that a checked-in player had to go. They still count as attended."""
+        """A checked-in player says they have to go, and why.
+
+        The host is told, so that they can confirm the reason and call for a
+        substitute. What it means for the player's record is decided when attendance
+        is made final (`_finalize`): excused only if the host confirmed the reason.
+        """
         now = now or datetime.now(UTC)
         game = await self._live_game(game_id)
         row = await self._seat(game_id, user.id, lock=True)
@@ -201,8 +217,72 @@ class AttendanceService:
             raise NotCheckedInError(game_id)
         if not row.checked_in_at <= now <= game.ends_at:
             raise CheckInClosedError(game_id)
-        row.left_early_at = now
-        row.leave_reason = reason
+        if row.left_early_at is None:
+            row.left_early_at = now
+        # What the host has confirmed stands; the player's word does not replace it.
+        if not row.leave_confirmed_by_host:
+            row.leave_reason = reason
+        if user.id != game.host_id:
+            await self._notifications.enqueue(
+                [
+                    Notification(
+                        user_id=game.host_id,
+                        kind=NotificationKind.PLAYER_LEFT_EARLY,
+                        game_id=game_id,
+                        dedupe_key=f"player-left-early:{row.id}",
+                        data={
+                            "user_id": user.id,
+                            "nickname": user.nickname,
+                            "reason": row.leave_reason.value if row.leave_reason else None,
+                        },
+                    )
+                ]
+            )
+        await self._session.commit()
+
+    async def record_leave(
+        self,
+        game_id: int,
+        host: User,
+        target_id: int,
+        reason: LeaveReason | None,
+        now: datetime | None = None,
+    ) -> None:
+        """The host says that a checked-in player left during the game, and why.
+
+        The host's word decides how the leave is recorded: a reason in
+        `EXCUSED_LEAVE_REASONS` (an injury) leaves the player's record as attended,
+        any other is recorded as `LEFT_EARLY`. `reason=None` takes it back: the
+        player did not leave after all. Open from the start of the game until 24
+        hours after its end, like vouching. The host's own leave is theirs to report
+        and nobody excuses it.
+        """
+        now = now or datetime.now(UTC)
+        if target_id == host.id:
+            raise SelfTargetError(game_id)
+        game = await self._live_game(game_id)
+        # The same lock as vouching and making attendance final.
+        await self._games.lock(game_id)
+        state = await self._games.seat_state(game_id)
+        if state.host_id != host.id:
+            raise NotGameHostError(game_id)
+        if state.status not in LIVE_GAME_STATUSES or not _review_open(game, now):
+            raise ReviewClosedError(game_id)
+        target = (await self._participations.lock_for_users(game_id, [target_id])).get(target_id)
+        if target is None or target.status != ParticipationStatus.JOINED:
+            raise TargetNotFoundError(target_id)
+        if target.checked_in_at is None:
+            raise TargetNotCheckedInError(target_id)
+        if reason is None:
+            target.left_early_at = None
+            target.leave_reason = None
+            target.leave_confirmed_by_host = False
+        else:
+            if target.left_early_at is None:
+                # Recorded after the game: the moment they left is not known.
+                target.left_early_at = max(target.checked_in_at, min(now, game.ends_at))
+            target.leave_reason = reason
+            target.leave_confirmed_by_host = True
         await self._session.commit()
 
     async def answer(
@@ -300,11 +380,9 @@ class AttendanceService:
             raise NotPlayerError(game_id)
         answers = await self._attendance.given_by(game_id, user.id)
         friends = await self._friendships.friend_ids_among(user.id, [row.user_id for row in rows])
-        may_review = (
-            game.status in LIVE_GAME_STATUSES
-            and _review_open(game, now)
-            and me.check_in_method in _ON_SITE
-        )
+        review_open = game.status in LIVE_GAME_STATUSES and _review_open(game, now)
+        may_review = review_open and me.check_in_method in _ON_SITE
+        is_host = game.host_id == user.id
         players = [
             PlayerAttendance(
                 participation=row,
@@ -314,6 +392,10 @@ class AttendanceService:
                 and row.checked_in_at is None
                 and row.user_id not in friends
                 and not _same_group(me, row),
+                can_record_leave=is_host
+                and review_open
+                and row.id != me.id
+                and row.checked_in_at is not None,
             )
             for row in rows
         ]
@@ -380,6 +462,14 @@ class AttendanceService:
             # The player answers for the guests they brought.
             if row.guests_no_show and row.attendance == Attendance.ATTENDED:
                 row.attendance = Attendance.NO_SHOW
+            # They came and then left: on record as that, unless the host confirmed
+            # a reason that excuses it.
+            if (
+                row.attendance == Attendance.ATTENDED
+                and row.left_early_at is not None
+                and not row.leave_excused
+            ):
+                row.attendance = Attendance.LEFT_EARLY
         await self._notifications.enqueue(
             Notification(
                 user_id=row.user_id,
@@ -389,6 +479,16 @@ class AttendanceService:
             )
             for row in rows
             if row.attendance == Attendance.NO_SHOW
+        )
+        await self._notifications.enqueue(
+            Notification(
+                user_id=row.user_id,
+                kind=NotificationKind.LEFT_EARLY_RECORDED,
+                game_id=game_id,
+                dedupe_key=f"left-early:{row.id}",
+            )
+            for row in rows
+            if row.attendance == Attendance.LEFT_EARLY
         )
 
     async def _live_game(self, game_id: int) -> Game:

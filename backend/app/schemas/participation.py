@@ -45,6 +45,9 @@ class ParticipationRead(BaseModel):
     confirm_by: datetime | None = Field(
         description="Set while a friend who was brought along has not said yes yet"
     )
+    is_substitute: bool = Field(
+        default=False, description="Joined during the game from the host's call for players"
+    )
     joined_at: datetime
 
     @classmethod
@@ -58,6 +61,7 @@ class ParticipationRead(BaseModel):
             waitlist_position=roster.waitlist_positions.get(row.id),
             offer_expires_at=roster.offers.get(row.id),
             confirm_by=row.confirm_by,
+            is_substitute=row.is_substitute,
             joined_at=row.joined_at,
         )
 
