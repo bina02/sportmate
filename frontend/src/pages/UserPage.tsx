@@ -110,6 +110,7 @@ export function UserPage() {
             )}
             {profile.friendship === "FRIENDS" && <span className="tag">フレンド</span>}
           </div>
+          <div className="muted">@{profile.handle}</div>
           <div className="muted">{profile.home_area ?? "エリア未設定"}</div>
         </div>
       </div>

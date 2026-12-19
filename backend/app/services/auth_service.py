@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_access_token, hash_password, verify_password
+from app.domain.handles import random_handle
 from app.models import User
 from app.repositories.user_repository import UserRepository
 from app.schemas.auth import PasswordAccountData
@@ -52,6 +53,7 @@ class AuthService:
             # Argon2 takes tens of ms of CPU: off the event loop.
             password_hash=await asyncio.to_thread(hash_password, data.password),
             nickname=data.nickname.strip(),
+            handle=data.handle or random_handle(),
             birth_date=data.birth_date,
             home_area=data.home_area,
             sports=[],

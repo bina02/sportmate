@@ -56,6 +56,10 @@ class UserRepository:
         # A deleted account has no email, so it is never found here.
         return await self._session.scalar(select(User).where(User.email == email))
 
+    async def get_by_handle(self, handle: str) -> User | None:
+        # A deleted account has no handle, so it is never found here.
+        return await self._session.scalar(select(User).where(User.handle == handle))
+
     async def lock(self, user_id: int) -> None:
         """Hold the user's row until the transaction ends (`FOR NO KEY UPDATE`).
 
@@ -106,6 +110,16 @@ class UserRepository:
             .limit(limit)
         )
         return (await self._session.scalars(stmt)).all()
+
+    async def find_by_handle(self, handle: str, viewer_id: int) -> User | None:
+        """The other user with exactly this handle, unless a block stands between the two."""
+        stmt = select(User).where(
+            User.handle == handle,
+            User.id != viewer_id,
+            User.id.not_in(blocked_ids(viewer_id)),
+            User.id.not_in(blocker_ids(viewer_id)),
+        )
+        return await self._session.scalar(stmt)
 
     async def delete_links(self, user_id: int) -> None:
         """Delete the rows that tie a deleted account to people, devices and logins.

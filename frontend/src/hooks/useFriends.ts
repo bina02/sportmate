@@ -53,7 +53,7 @@ export function useFriends() {
   const found = useQuery({
     queryKey: ["user", "search", term],
     queryFn: () => searchUsers(term),
-    enabled: term.length > 0,
+    enabled: term.replace(/^@/, "").length > 0,
   });
   return { friends, requests, blocks, search, setSearch, found, ...useSocialActions() };
 }

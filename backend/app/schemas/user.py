@@ -1,17 +1,34 @@
 from datetime import date
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, EmailStr, Field, field_validator
 
 from app.core.config import get_settings
 from app.domain.areas import OKINAWA_MUNICIPALITIES
 from app.domain.enums import AgeGroup, Attendance, FriendshipState, SkillLevel
+from app.domain.handles import RESERVED_HANDLES, is_valid_handle, normalize_handle
 from app.domain.school import age_group
 from app.domain.sports import OTHER_SPORT
 from app.models import User, UserSport
 
 Nickname = Annotated[str, Field(min_length=1, max_length=50)]
 Bio = Annotated[str, Field(max_length=500)]
+
+
+def _check_handle(value: str) -> str:
+    if not is_valid_handle(value):
+        raise ValueError("handle must be 3-20 characters of a-z, 0-9 and _")
+    if value in RESERVED_HANDLES:
+        raise ValueError("this handle is reserved")
+    return value
+
+
+def _normalize_handle(value: object) -> object:
+    return normalize_handle(value) if isinstance(value, str) else value
+
+
+# Stored lowercase without the leading @, whichever way it was typed.
+Handle = Annotated[str, BeforeValidator(_normalize_handle), AfterValidator(_check_handle)]
 
 
 def _check_area(value: str | None) -> str | None:
@@ -50,8 +67,16 @@ class ProfileUpdate(BaseModel):
     """
 
     nickname: Nickname | None = None
+    handle: Handle | None = Field(
+        default=None, description="New ID; null leaves it as is. 409 when someone has it"
+    )
     bio: Bio | None = None
     home_area: HomeArea = None
+
+
+class HandleAvailability(BaseModel):
+    handle: str = Field(description="As it would be stored: lowercase, no @")
+    available: bool
 
 
 class ProfilePhoto(BaseModel):
@@ -64,6 +89,7 @@ class PublicProfile(BaseModel):
 
     id: int
     nickname: str
+    handle: str = Field(description="Unique ID, shown as @handle; friends search by it")
     avatar_url: str | None
     bio: str | None
     home_area: str | None
@@ -166,6 +192,7 @@ def _profile_fields(user: User) -> dict[str, object]:
     return {
         "id": user.id,
         "nickname": user.nickname,
+        "handle": user.handle,
         "avatar_url": user.avatar_url,
         "bio": user.bio,
         "home_area": user.home_area,

@@ -156,6 +156,9 @@ export function coverErrorMessage(error: unknown): string {
 /** A file the browser can tell is unusable before sending it. */
 export class PhotoFileError extends Error {}
 
+/** The API's 409 when the ID asked for belongs to someone else. */
+export const isHandleTaken = (error: unknown) => error instanceof ApiError && error.detail === "handle_taken";
+
 // The API's 403 for joining or hosting before verifying a phone (docs/phone-verification.md).
 export const PHONE_VERIFICATION_REQUIRED = "Phone verification required";
 const PHONE_VERIFICATION_MESSAGE = "試合に参加・作成するには、電話番号の確認が必要です。";

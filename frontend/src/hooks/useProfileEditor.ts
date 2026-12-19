@@ -6,6 +6,7 @@ import type { MyProfile, SkillLevel } from "../types/api";
 
 export type ProfileDraft = {
   nickname: string;
+  handle: string;
   bio: string;
   home_area: string;
   /** sport code -> level; a sport missing from the map is not played */
@@ -14,6 +15,7 @@ export type ProfileDraft = {
 
 const toDraft = (user: MyProfile): ProfileDraft => ({
   nickname: user.nickname,
+  handle: user.handle,
   bio: user.bio ?? "",
   home_area: user.home_area ?? "",
   sports: Object.fromEntries(user.sports.map((s) => [s.sport, s.skill_level])),
@@ -29,6 +31,7 @@ export function useProfileEditor(user: MyProfile) {
     mutationFn: async (d: ProfileDraft) => {
       await updateMe({
         nickname: d.nickname,
+        handle: d.handle,
         bio: d.bio || null,
         home_area: d.home_area || null,
       });

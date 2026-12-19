@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { ApiError } from "../api/client";
-import { errorMessage } from "../api/errors";
+import { errorMessage, isHandleTaken } from "../api/errors";
 import { socialSignup } from "../api/oauth";
 import { PROVIDER_LABELS } from "../auth/socialFlow";
 import { Screen } from "../components/layout/Screen";
+import { HandleField } from "../components/profile/HandleField";
 import { BirthDateInput } from "../components/ui/BirthDateInput";
 import { useAuth } from "../hooks/useAuth";
 import { useReferenceData } from "../hooks/useReferenceData";
@@ -34,10 +35,13 @@ function SocialSignupForm({ pending }: { pending: SignupState }) {
   const navigate = useNavigate();
   const [form, setForm] = useState({
     nickname: pending.nickname ?? "",
+    handle: "",
     birth_date: "",
     home_area: "",
   });
   const [error, setError] = useState<string | null>(null);
+  // The ID the server refused because someone took it first.
+  const [takenHandle, setTakenHandle] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const set = (changes: Partial<typeof form>) => setForm((f) => ({ ...f, ...changes }));
 
@@ -55,7 +59,9 @@ function SocialSignupForm({ pending }: { pending: SignupState }) {
       // Next: the sports they are into, then a short profile, then the practice game.
       navigate("/welcome/sports", { replace: true });
     } catch (err) {
-      if (err instanceof ApiError && err.status === 400) {
+      if (isHandleTaken(err)) {
+        setTakenHandle(form.handle);
+      } else if (err instanceof ApiError && err.status === 400) {
         setError("登録の有効期限(30分)が切れました。ログイン画面からもう一度お試しください。");
       } else if (err instanceof ApiError && err.status === 409) {
         setError("このアカウントはすでに登録されています。ログイン画面からログインしてください。");
@@ -84,6 +90,7 @@ function SocialSignupForm({ pending }: { pending: SignupState }) {
             onChange={(e) => set({ nickname: e.target.value })}
           />
         </label>
+        <HandleField value={form.handle} onChange={(handle) => set({ handle })} taken={takenHandle === form.handle} />
         <label className="field">
           生年月日(公開されません)
           <BirthDateInput value={form.birth_date} onChange={(birth_date) => set({ birth_date })} />

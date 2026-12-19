@@ -29,6 +29,8 @@ export type ProfilePhoto = { id: number; url: string };
 export type PublicProfile = {
   id: number;
   nickname: string;
+  /** Unique ID, shown as @handle; friends search by it */
+  handle: string;
   avatar_url: string | null;
   bio: string | null;
   home_area: string | null;
@@ -72,6 +74,7 @@ export type OAuthResult =
 export type SocialSignupInput = {
   signup_token: string;
   nickname: string;
+  handle: string;
   birth_date: string;
   home_area?: string | null;
 };
@@ -81,7 +84,7 @@ export type LoginMethods = {
   identities: { provider: AuthProviderName; email: string | null; linked_at: string }[];
 };
 
-export type ProfileUpdate = Partial<Pick<MyProfile, "nickname" | "bio" | "home_area">>;
+export type ProfileUpdate = Partial<Pick<MyProfile, "nickname" | "handle" | "bio" | "home_area">>;
 
 export type Sport = {
   code: string;
@@ -174,6 +177,8 @@ export type GameCreate = {
 export type ParticipationStatus = "PENDING" | "JOINED" | "WAITLISTED" | "REJECTED" | "CANCELLED";
 
 export type Member = { id: number; nickname: string; avatar_url: string | null };
+/** A search result; the handle tells apart people with the same nickname. */
+export type FoundUser = Member & { handle: string };
 
 export type Attendance = "ATTENDED" | "NO_SHOW" | "LATE_CANCEL" | "LEFT_EARLY" | "VOID";
 export type LeaveReason = "INJURY" | "PERSONAL";
