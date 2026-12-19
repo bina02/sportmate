@@ -1109,3 +1109,6 @@ label.btn2 { cursor: pointer; }
 }
 .phone-number::placeholder { color: var(--color-input); }
 .phone-send { align-self: stretch; }
+/* On the screen of its own the step sits in the middle, a little above it so the keyboard leaves it in view. */
+.phone-verify-body { padding-bottom: 16dvh; }
+.phone-verify-body .code-step { padding-top: 0; }

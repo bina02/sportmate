@@ -131,7 +131,7 @@ export function PhoneVerifyPage() {
   return (
     <div className="screen welcome">
       <div className="welcome-bar" />
-      <div className="body welcome-body">
+      <div className="body welcome-body centered phone-verify-body">
         <PhoneVerificationForm
           onVerified={leave}
           // The account switched to is an older one, already set up: go home.
