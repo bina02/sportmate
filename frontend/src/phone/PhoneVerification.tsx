@@ -133,13 +133,6 @@ export function PhoneVerifyPage() {
       <div className="welcome-bar" />
       <div className="body welcome-body">
         <PhoneVerificationForm
-          heading={
-            <h1 className="welcome-title">
-              電話番号を
-              <br />
-              確認してください
-            </h1>
-          }
           onVerified={leave}
           // The account switched to is an older one, already set up: go home.
           onSwitched={() => navigate("/", { replace: true })}
@@ -160,12 +153,10 @@ type FormProps = {
   /** The user moved their login to the older account that already has the number. */
   onSwitched: () => void;
   onCancel: () => void;
-  /** Shown above the form, except while the code is typed: that step has its own title. */
-  heading?: ReactNode;
 };
 
 /** The SMS check itself, shown on the phone screen and in the sheet before a game. */
-function PhoneVerificationForm({ onVerified, onSwitched, onCancel, heading }: FormProps) {
+function PhoneVerificationForm({ onVerified, onSwitched, onCancel }: FormProps) {
   const queryClient = useQueryClient();
   const [country, setCountry] = useState<Country>("JP");
   const [phone, setPhone] = useState("");
@@ -257,7 +248,6 @@ function PhoneVerificationForm({ onVerified, onSwitched, onCancel, heading }: Fo
 
   return (
     <>
-      {(existing || !confirmCode) && heading}
       {existing ? (
         <div className="stack">
           <p>この電話番号は、すでに次のアカウントで使われています。</p>
@@ -283,44 +273,42 @@ function PhoneVerificationForm({ onVerified, onSwitched, onCancel, heading }: Fo
       ) : !firebaseConfigured ? (
         <p className="alert error">現在、電話番号の確認を利用できません。時間をおいてお試しください。</p>
       ) : !confirmCode ? (
-        <form className="stack" onSubmit={send}>
+        <form className="code-step" onSubmit={send}>
+          <h2 className="code-title">電話番号</h2>
           <p className="muted">
-            はじめに一度だけ、SMSで電話番号を確認します。確認が済むと試合に参加・作成できます。ドタキャンや無断欠席の記録を守り、安心して遊べる場にするためです。
+            SMSで確認コードを送ります{country === "US" && " / We text you a code"}
           </p>
-          {country === "US" && (
-            <p className="muted">We text you a code once, to keep no-show records honest. You need it to join or host games. Your number is never shown to others.</p>
-          )}
-          <ul className="notes">
-            <li>電話番号はほかの人には表示されません。SportMateには番号そのものではなく、復元できない形(ハッシュ)だけを保存します。</li>
-            <li>1つの番号は1つのアカウントでのみ使えます。</li>
-          </ul>
-          <label className="field">
-            国・地域 / Country
-            <select className="select" value={country} onChange={(e) => setCountry(e.target.value as Country)}>
-              <option value="JP">日本 (+81)</option>
-              <option value="US">アメリカ / United States (+1)</option>
+          <div className="phone-card">
+            <select
+              className="phone-country"
+              aria-label="国・地域 / Country"
+              value={country}
+              onChange={(e) => setCountry(e.target.value as Country)}
+            >
+              <option value="JP">🇯🇵 +81</option>
+              <option value="US">🇺🇸 +1</option>
             </select>
-          </label>
-          <label className="field">
-            {country === "JP" ? "携帯電話番号" : "電話番号 / Phone number"}
             <input
-              className="input"
+              className="phone-number"
+              aria-label={country === "JP" ? "携帯電話番号" : "電話番号 / Phone number"}
               type="tel"
               inputMode="tel"
               autoComplete="tel-national"
-              placeholder={country === "JP" ? "090-1234-5678" : "(202) 555-0123"}
+              autoFocus
+              placeholder={country === "JP" ? "090 1234 5678" : "202 555 0123"}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
             />
-          </label>
+          </div>
           {error && (
             <p className="alert error" role="alert">
               {error}
             </p>
           )}
-          <button className="btn" type="submit" disabled={busy || phone.trim() === ""}>
-            {busy ? "送信しています…" : "確認コードを送信"}
+          <button className="btn phone-send" type="submit" disabled={busy || phone.trim() === ""}>
+            {busy ? "送信しています…" : "コードを送信"}
           </button>
+          <p className="muted small">番号はほかの人に表示されません。1つの番号は1つのアカウントでのみ使えます。</p>
         </form>
       ) : (
         <form
