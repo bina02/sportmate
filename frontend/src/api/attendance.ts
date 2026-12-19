@@ -12,6 +12,9 @@ export const checkInByCode = (gameId: number, code: string) => apiPost<CheckIn>(
 export const getCheckInCode = (gameId: number) => apiGet<CheckInCode>(`${base(gameId)}/check-in/code`);
 export const leaveEarly = (gameId: number, reason: LeaveReason) =>
   apiPost<void>(`${base(gameId)}/check-in/leave`, { reason });
+/** Host only: a checked-in player left during the game. `null` takes it back. */
+export const recordLeave = (gameId: number, userId: number, reason: LeaveReason | null) =>
+  apiPost<void>(`${base(gameId)}/early-leaves`, { user_id: userId, reason });
 /** Host only: whether the guests a player brought came. `false` counts as the player's no-show. */
 export const reportGuests = (gameId: number, userId: number, came: boolean) =>
   apiPost<void>(`${base(gameId)}/guest-attendance`, { user_id: userId, came });

@@ -16,6 +16,7 @@ it adds. There are 21 tables:
 | `venues` | Venue master (seeded from CSV) | `name` unique, GiST index on location |
 | `games` | A game posted by a host | `current_count <= capacity`, `ends_at > starts_at`, venue or pinned location required, GiST index on `point_lat/lng` |
 | `participations` | A user's place in a game | (`game_id`, `user_id`) unique |
+| `urgent_calls` | The host's call for substitutes during a game: seats wanted, seats taken, closing time | One `OPEN` row per game (partial unique index); `filled <= seats` |
 | `seat_offers` | Freed seat held for a waiting player, with a deadline | One `OFFERED` row per participation (partial unique index) |
 | `host_transfers` | A host asking a seated player to take the game over | One `PENDING` row per game (partial unique index) |
 | `notification_outbox` | Notifications queued with the change they report; also each user's inbox (`read_at`) | `dedupe_key` unique |

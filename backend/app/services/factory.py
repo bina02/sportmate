@@ -20,11 +20,13 @@ from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.schedule_repository import ScheduleRepository
 from app.repositories.seat_offer_repository import SeatOfferRepository
+from app.repositories.urgent_call_repository import UrgentCallRepository
 from app.repositories.user_repository import UserRepository
 from app.services.attendance_service import AttendanceService
 from app.services.game_lifecycle_service import GameLifecycleService
 from app.services.participation_queries import ParticipationQueryService
 from app.services.participation_service import ParticipationService
+from app.services.urgent_call_service import UrgentCallService
 from app.services.waitlist_service import SeatHandover, WaitlistService
 from app.services.withdrawal_service import WithdrawalService
 
@@ -90,6 +92,19 @@ def build_attendance_service(session: AsyncSession) -> AttendanceService:
         ParticipationRepository(session),
         FriendshipRepository(session),
         AttendanceRepository(session),
+        NotificationRepository(session),
+    )
+
+
+def build_urgent_call_service(session: AsyncSession) -> UrgentCallService:
+    return UrgentCallService(
+        session,
+        GameRepository(session),
+        ParticipationRepository(session),
+        ScheduleRepository(session),
+        BlockRepository(session),
+        UrgentCallRepository(session),
+        SeatOfferRepository(session),
         NotificationRepository(session),
     )
 

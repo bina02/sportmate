@@ -110,6 +110,28 @@ export function attendanceErrorMessage(error: unknown): string {
   if (detail.startsWith("Friends and people")) return "フレンドや一緒に申し込んだ人のコード・回答は使えません。";
   if (detail === "Check-in is not open") return "チェックインの受付時間外です。";
   if (detail === "Check in first") return "先にチェックインしてください。";
+  if (detail === "This player has not checked in") return "チェックインしていない参加者は、途中離脱にできません。";
+  if (detail === "Attendance can no longer be changed") return "出席の記録は確定したため、変更できません。";
+  return "エラーが発生しました。時間をおいて再度お試しください。";
+}
+
+/** Messages for a call for substitutes during a game (急募). */
+export function urgentCallErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) return "サーバーに接続できませんでした。";
+  const detail = error.detail ?? "";
+  if (error.status === 401) return "ログインしてください。";
+  if (detail === PHONE_VERIFICATION_REQUIRED) return PHONE_VERIFICATION_MESSAGE;
+  if (detail === "Someone else took the seat" || detail === "This game is not calling for players") {
+    return "ひと足違いで、急募の枠は埋まりました。";
+  }
+  if (detail === "You are already in this game") return "すでにこの試合に参加しています。";
+  if (detail === "Schedule conflict") return "同じ時間帯に別の試合の予定があります。";
+  if (detail === "Cannot join this game") return "この試合には参加できません。";
+  if (detail === "A call is already open") return "すでに急募中です。";
+  if (detail === "No more calls can be opened for this game") return "この試合の急募は3回までです。";
+  if (detail.startsWith("Players can only be called")) return "急募できるのは、試合開始から終了15分前までです。";
+  if (detail.startsWith("The game is short of")) return "欠員の人数より多くは募集できません。";
+  if (error.status === 403) return "この操作はホストのみ行えます。";
   return "エラーが発生しました。時間をおいて再度お試しください。";
 }
 

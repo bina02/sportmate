@@ -188,6 +188,8 @@ a.card:hover { border-color: var(--color-input); }
 .card.danger .cancel-note { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .card.booking-notice { display: flex; flex-direction: column; gap: 8px; }
 .card.booking-notice p { margin: 0; }
+.card.urgent-call { display: flex; flex-direction: column; gap: 10px; }
+.card.urgent-call p { margin: 0; }
 .card-title { font-weight: 700; }
 
 .row { display: flex; align-items: center; gap: 8px; }

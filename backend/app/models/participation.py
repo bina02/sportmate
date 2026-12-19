@@ -18,11 +18,13 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.domain.enums import (
+    EXCUSED_LEAVE_REASONS,
     Attendance,
     CheckInMethod,
     LeaveReason,
     ParticipationStatus,
     SeatOfferStatus,
+    UrgentCallStatus,
 )
 from app.models._types import pg_enum
 from app.models.base import Base, TimestampMixin
@@ -44,6 +46,11 @@ class Participation(Base):
     __table_args__ = (
         UniqueConstraint("game_id", "user_id"),
         CheckConstraint("guest_count BETWEEN 0 AND 3", name="guest_count_range"),
+        Index(
+            "ix_participations_urgent_call_id",
+            "urgent_call_id",
+            postgresql_where=text("urgent_call_id IS NOT NULL"),
+        ),
         # The worker's look-up of invitations whose time is up.
         Index(
             "ix_participations_confirm_by",
@@ -75,6 +82,16 @@ class Participation(Base):
     attendance: Mapped[Attendance | None] = mapped_column(pg_enum(Attendance, "attendance"))
     left_early_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     leave_reason: Mapped[LeaveReason | None] = mapped_column(pg_enum(LeaveReason, "leave_reason"))
+    # The host confirmed the leave and its reason. Only then can the reason excuse it
+    # (EXCUSED_LEAVE_REASONS); a leave nobody confirmed is recorded as LEFT_EARLY.
+    leave_confirmed_by_host: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false"
+    )
+    # Set for a substitute: the call for players during the game that this seat came
+    # from. Such a seat is counted in the call, not in `games.current_count`.
+    urgent_call_id: Mapped[int | None] = mapped_column(
+        ForeignKey("urgent_calls.id", ondelete="SET NULL")
+    )
     # Left close to the start without a late cancellation being recorded, because a
     # user they had blocked was seated after them. Counted against a limit.
     late_cancel_waived: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
@@ -103,6 +120,55 @@ class Participation(Base):
     def is_active(self) -> bool:
         """Holds a seat, waits for one, or waits for the host's answer."""
         return self.status in ACTIVE_STATUSES
+
+    @property
+    def is_substitute(self) -> bool:
+        """Came in during the game through the host's call for players."""
+        return self.urgent_call_id is not None
+
+    @property
+    def leave_excused(self) -> bool:
+        """Left during the game for a reason the host confirmed and that is excused."""
+        return (
+            self.left_early_at is not None
+            and self.leave_confirmed_by_host
+            and self.leave_reason in EXCUSED_LEAVE_REASONS
+        )
+
+
+class UrgentCall(TimestampMixin, Base):
+    """The host asking for substitutes while the game is being played.
+
+    `filled` only grows, through one conditional UPDATE per acceptance, so the seats
+    go to whoever accepts first and never to more people than were asked for.
+    """
+
+    __tablename__ = "urgent_calls"
+    __table_args__ = (
+        CheckConstraint("seats > 0", name="seats_positive"),
+        CheckConstraint("filled BETWEEN 0 AND seats", name="filled_within_seats"),
+        # One open call per game.
+        Index(
+            "uq_urgent_calls_open_game",
+            "game_id",
+            unique=True,
+            postgresql_where=text("status = 'OPEN'"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    game_id: Mapped[int] = mapped_column(ForeignKey("games.id", ondelete="CASCADE"), index=True)
+    opened_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    seats: Mapped[int] = mapped_column(SmallInteger)
+    filled: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0")
+    status: Mapped[UrgentCallStatus] = mapped_column(
+        pg_enum(UrgentCallStatus, "urgent_call_status"), default=UrgentCallStatus.OPEN
+    )
+    # Nobody can accept from this moment on, whatever the status says.
+    closes_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    def is_open(self, now: datetime) -> bool:
+        return self.status == UrgentCallStatus.OPEN and now < self.closes_at
 
 
 class SeatOffer(TimestampMixin, Base):

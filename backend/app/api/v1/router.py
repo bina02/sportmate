@@ -15,6 +15,7 @@ from app.api.v1.routes import (
     push,
     realtime,
     reference,
+    urgent_calls,
     users,
     venues,
 )
@@ -31,6 +32,7 @@ api_router.include_router(venues.router)
 api_router.include_router(games.router)
 api_router.include_router(participations.router)
 api_router.include_router(attendance.router)
+api_router.include_router(urgent_calls.router)
 api_router.include_router(host_transfers.router)
 api_router.include_router(chat.router)
 api_router.include_router(notifications.router)

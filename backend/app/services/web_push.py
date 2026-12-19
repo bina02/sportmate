@@ -34,7 +34,11 @@ _URGENT = {
     NotificationKind.SEAT_OFFERED,
     NotificationKind.CHECK_IN_OPEN,
     NotificationKind.GAME_CANCELLED,
+    NotificationKind.URGENT_CALL,
 }
+
+# Pointless once `data.expires_at` has passed: a held seat, a call for substitutes.
+_EXPIRING = {NotificationKind.SEAT_OFFERED, NotificationKind.URGENT_CALL}
 
 
 class SubscriptionGoneError(Exception):
@@ -94,9 +98,9 @@ def push_payload(notification: Notification, game_title: str | None) -> dict[str
 
 
 def time_to_live(notification: Notification, now: datetime) -> int:
-    """A seat offer is pointless once it has expired; everything else keeps the default."""
+    """An offer or a call is pointless once it has expired; the rest keep the default."""
     expires_at = notification.data.get("expires_at")
-    if notification.kind is NotificationKind.SEAT_OFFERED and isinstance(expires_at, str):
+    if notification.kind in _EXPIRING and isinstance(expires_at, str):
         left = (datetime.fromisoformat(expires_at) - now).total_seconds()
         return max(0, min(DEFAULT_TTL_SECONDS, int(left)))
     return DEFAULT_TTL_SECONDS

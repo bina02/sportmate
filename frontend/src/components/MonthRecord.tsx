@@ -50,7 +50,7 @@ export function MonthRecord() {
             {rate !== null && <small>%</small>}
           </span>
           <span className={a && a.no_show === 0 && rate !== null ? "stat-sub up" : "stat-sub"}>
-            {rate === null || !a ? "記録なし" : `${a.attended + a.no_show + a.late_cancel}試合中${a.attended}回`}
+            {rate === null || !a ? "記録なし" : `${a.attended + a.no_show + a.late_cancel + a.left_early}試合中${a.attended}回`}
           </span>
         </div>
         <div className="stat-tile">

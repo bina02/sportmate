@@ -13,6 +13,7 @@ import { LineMark } from "../components/ui/LineMark";
 import { XMark } from "../components/ui/XMark";
 import { MyStatus } from "../components/game/MyStatus";
 import { RemovePlayer } from "../components/game/RemovePlayer";
+import { UrgentCall } from "../components/game/UrgentCall";
 import { HostTransferPanel } from "../components/HostTransferPanel";
 import { Loading, Screen } from "../components/layout/Screen";
 import { Avatar } from "../components/ui/Avatar";
@@ -146,7 +147,10 @@ function GameDetailView({ game }: { game: GameDetail }) {
       </div>
 
 
-      {me?.status === "JOINED" && !me.confirm_by && game.status !== "CANCELLED" && <CheckInEntry game={game} />}
+      {roster && <UrgentCall game={game} isHost={isHost} seated={seated} />}
+      {me?.status === "JOINED" && !me.confirm_by && game.status !== "CANCELLED" && (
+        <CheckInEntry game={game} substitute={me.is_substitute} />
+      )}
       {me && user && !isHost && game.status !== "CANCELLED" && (
         <MyStatus
           me={me}
@@ -238,6 +242,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
                           {x.guest_count > 0 && <span className="muted"> +{x.guest_count}</span>}
                         </span>
                         {x.user.id === game.host.id && <span className="tag">ホスト</span>}
+                        {x.is_substitute && <span className="tag warn">急募</span>}
                         {x.confirm_by && <span className="tag gray">確認待ち</span>}
                       </Link>
                       {isHost && open && x.user.id !== game.host.id && (
@@ -271,9 +276,12 @@ function GameDetailView({ game }: { game: GameDetail }) {
 }
 
 /** Where check-in stands for a seated player, with the way to the check-in screen. */
-function CheckInEntry({ game }: { game: GameDetail }) {
+function CheckInEntry({ game, substitute }: { game: GameDetail; substitute: boolean }) {
   const now = Date.now();
-  const { opens, closes } = checkInWindow(game.starts_at);
+  const usual = checkInWindow(game.starts_at);
+  const opens = usual.opens;
+  // A substitute arrives during the game and checks in until it ends.
+  const closes = substitute ? new Date(game.ends_at).getTime() : usual.closes;
   // After the window, the same screen collects answers about who was there.
   const reviewUntil = new Date(game.ends_at).getTime() + 24 * 3_600_000;
   // Shown from the day before; until then the game's time on the card is enough.

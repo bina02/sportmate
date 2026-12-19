@@ -7,6 +7,7 @@ import {
   getAttendance,
   getCheckInCode,
   leaveEarly,
+  recordLeave,
   type Position,
 } from "../api/attendance";
 import type { LeaveReason } from "../types/api";
@@ -26,7 +27,7 @@ function currentPosition(): Promise<Position> {
 }
 
 /** Check-in state of a game for one of its seated players; `sheet` is undefined for anyone else. */
-export function useAttendance(gameId: number, seated: boolean) {
+export function useAttendance(gameId: number, seated: boolean, endsAt?: string) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const key = [...gameKey(gameId), "attendance", user?.id ?? null] as const;
@@ -43,11 +44,15 @@ export function useAttendance(gameId: number, seated: boolean) {
 
   const checkedIn = !!sheet.data?.me.checked_in;
   const windowOpen = !!sheet.data && new Date() <= new Date(sheet.data.check_in_closes_at);
+  // A substitute (急募) arrives after check-in has closed for everyone else and may
+  // need a code to scan, until the game ends.
+  const substituteComing =
+    !!sheet.data?.players.some((p) => p.is_substitute && !p.checked_in) && !!endsAt && new Date() <= new Date(endsAt);
   // The code is valid for 45 seconds; a new one every 30 keeps the one on screen usable.
   const code = useQuery({
     queryKey: [...key, "code"],
     queryFn: () => getCheckInCode(gameId),
-    enabled: checkedIn && windowOpen,
+    enabled: checkedIn && (windowOpen || substituteComing),
     refetchInterval: 30_000,
     retry: false,
   });
@@ -69,6 +74,11 @@ export function useAttendance(gameId: number, seated: boolean) {
     onSuccess: refresh,
   });
 
+  const leaveOf = useMutation({
+    mutationFn: ({ userId, reason }: { userId: number; reason: LeaveReason | null }) => recordLeave(gameId, userId, reason),
+    onSuccess: refresh,
+  });
+
   return {
     sheet: sheet.data,
     code: code.data?.code,
@@ -78,7 +88,10 @@ export function useAttendance(gameId: number, seated: boolean) {
     answer: (userId: number, attended: boolean) => answer.mutate({ userId, attended }),
     /** Host only: say whether a player's guests came. */
     reportGuests: (userId: number, came: boolean) => guests.mutate({ userId, came }),
-    busy: byPosition.isPending || byCode.isPending || leave.isPending || answer.isPending || guests.isPending,
-    error: byPosition.error ?? byCode.error ?? leave.error ?? answer.error ?? guests.error,
+    /** Host only: a checked-in player left during the game; `null` takes it back. */
+    recordLeave: (userId: number, reason: LeaveReason | null) => leaveOf.mutate({ userId, reason }),
+    busy:
+      byPosition.isPending || byCode.isPending || leave.isPending || answer.isPending || guests.isPending || leaveOf.isPending,
+    error: byPosition.error ?? byCode.error ?? leave.error ?? answer.error ?? guests.error ?? leaveOf.error,
   };
 }

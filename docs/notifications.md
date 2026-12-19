@@ -95,6 +95,10 @@ the worker exits.
 | `WAITLIST_SEAT_FREE` | Host of an approval game | A seat frees up with people waiting | One per freed seat |
 | `CHECK_IN_OPEN` | Every seated player | Check-in opens, 30 minutes before the start | `check-in-open:{participation}` |
 | `NO_SHOW_RECORDED` | The player | Attendance becomes final with a no-show | Per participation |
+| `PLAYER_LEFT_EARLY` | The host | A checked-in player reports leaving during the game | Per participation |
+| `LEFT_EARLY_RECORDED` | The player | Attendance becomes final with `LEFT_EARLY` | Per participation |
+| `URGENT_CALL` | Players waiting for the game, and players of the sport in its area | The host calls for substitutes during the game ([urgent-call.md](urgent-call.md)) | `urgent-call:{game}:{user}`: once per person and game |
+| `URGENT_CALL_ACCEPTED` | The host | Someone takes a seat from the call | Per call and player |
 | `HOST_TRANSFER_REQUESTED` / `_ACCEPTED` / `_DECLINED` | The player asked / the former host | See [host-transfer.md](host-transfer.md) | Per transfer |
 | `FRIEND_REQUEST` / `FRIEND_ACCEPTED` | The other person | See [social.md](social.md) | Per pair, kind and day |
 | `BLOCKED_USER_JOINED` | A seated player | Someone they blocked is seated | Per game and person |

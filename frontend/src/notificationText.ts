@@ -72,6 +72,20 @@ export function describeNotification(n: AppNotification): { text: string; to: st
     }
     case "NO_SHOW_RECORDED":
       return { text: `${game}はチェックインの記録がなく、無断欠席として記録されました。`, to: gamePage };
+    case "PLAYER_LEFT_EARLY":
+      return {
+        text: `${who}が${game}を途中で離脱しました。理由を確認して、必要なら急募で代わりの人を呼べます。`,
+        to: n.game_id ? `/games/${n.game_id}/check-in` : null,
+      };
+    case "LEFT_EARLY_RECORDED":
+      return { text: `${game}は途中離脱として記録されました。`, to: gamePage };
+    case "URGENT_CALL": {
+      const until = typeof n.data.ends_at === "string" ? `${formatTime(n.data.ends_at)}まで・` : "";
+      const seats = typeof n.data.seats === "number" ? `あと${n.data.seats}人・` : "";
+      return { text: `【急募】${game}が開催中で、欠員が出ました。${until}${seats}先着順で今すぐ参加できます。`, to: gamePage };
+    }
+    case "URGENT_CALL_ACCEPTED":
+      return { text: `${who}が急募に応えて${game}に向かっています。`, to: gamePage };
     case "BLOCKED_USER_JOINED":
       return { text: `${game}に、ブロックしたユーザーが参加しました。`, to: gamePage };
     case "HOST_TRANSFER_REQUESTED":

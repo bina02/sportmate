@@ -8,6 +8,7 @@ from app.schemas.attendance import (
     CheckInCode,
     CheckInRead,
     CheckInRequest,
+    EarlyLeaveRecord,
     GuestAttendance,
     LeaveEarlyRequest,
 )
@@ -25,6 +26,7 @@ from app.services.attendance_service import (
     ReviewClosedError,
     SelfTargetError,
     TargetCheckedInError,
+    TargetNotCheckedInError,
     TargetNotFoundError,
 )
 
@@ -55,6 +57,8 @@ def _http_error(exc: AttendanceError | GameNotFoundError) -> HTTPException:
             return HTTPException(409, "Attendance can no longer be changed")
         case TargetCheckedInError():
             return HTTPException(409, "This player has checked in")
+        case TargetNotCheckedInError():
+            return HTTPException(409, "This player has not checked in")
         case CheckInClosedError():
             return HTTPException(422, "Check-in is not open")
         case OutOfRangeError(distance=distance, allowed=allowed):
@@ -117,9 +121,30 @@ async def get_check_in_code(
 async def leave_early(
     game_id: int, body: LeaveEarlyRequest, user: CurrentUserDep, service: AttendanceServiceDep
 ) -> Response:
-    """Note that you had to leave during the game. You still count as attended."""
+    """Say that you have to leave during the game. The host is told.
+
+    Recorded as `LEFT_EARLY` when attendance is made final, unless the host confirms
+    a reason that excuses it (an injury).
+    """
     try:
         await service.leave_early(game_id, user, body.reason)
+    except (AttendanceError, GameNotFoundError) as exc:
+        raise _http_error(exc) from None
+    return Response(status_code=_NO_CONTENT)
+
+
+@router.post("/early-leaves", status_code=_NO_CONTENT)
+async def record_leave(
+    game_id: int, body: EarlyLeaveRecord, user: CurrentUserDep, service: AttendanceServiceDep
+) -> Response:
+    """Host only: say that a checked-in player left during the game, and why.
+
+    The host's reason decides the record: `INJURY` keeps the player as attended,
+    `PERSONAL` is recorded as `LEFT_EARLY`. `reason: null` takes the leave back. From
+    the start of the game until 24 hours after its end.
+    """
+    try:
+        await service.record_leave(game_id, user, body.user_id, body.reason)
     except (AttendanceError, GameNotFoundError) as exc:
         raise _http_error(exc) from None
     return Response(status_code=_NO_CONTENT)

@@ -85,6 +85,24 @@ async def result(game: dict, player: dict) -> Participation:
         )
 
 
+async def record_leave(client, game: dict, host: dict, target: dict, reason: str | None):
+    return await client.post(
+        f"{API}/games/{game['id']}/early-leaves",
+        headers=bearer(host["access_token"]),
+        json={"user_id": uid(target), "reason": reason},
+    )
+
+
+async def inbox(player: dict, kind: NotificationKind, game: dict) -> list[NotificationOutbox]:
+    async with SessionLocal() as session:
+        stmt = select(NotificationOutbox).where(
+            NotificationOutbox.user_id == uid(player),
+            NotificationOutbox.kind == kind,
+            NotificationOutbox.game_id == game["id"],
+        )
+        return list((await session.scalars(stmt)).all())
+
+
 async def record(client, viewer: dict, player: dict) -> dict:
     response = await client.get(
         f"{API}/users/{uid(player)}", headers=bearer(viewer["access_token"])
@@ -287,6 +305,7 @@ async def test_two_unrelated_vouches_count_as_attended(client, signup, host):
         "attended": 1,
         "no_show": 0,
         "late_cancel": 0,
+        "left_early": 0,
         "attendance_rate": 1.0,
     }
     assert (await record(client, a, host))["no_show"] == 1
@@ -384,26 +403,81 @@ async def test_game_with_fewer_than_two_check_ins_is_void(client, signup, host):
         "attended": 0,
         "no_show": 0,
         "late_cancel": 0,
+        "left_early": 0,
         "attendance_rate": None,
     }
 
 
-async def test_leaving_early_still_counts_as_attended(client, signup, host):
-    game, (a, b) = await started_game(client, signup, host, 2)
+async def test_leaving_early_is_recorded_unless_the_host_excuses_it(client, signup, host):
+    game, (a, b, c) = await started_game(client, signup, host, 3)
     url = f"{API}/games/{game['id']}/check-in/leave"
 
     early = await client.post(url, headers=bearer(a["access_token"]), json={"reason": "INJURY"})
     assert early.status_code == 403  # not checked in
-    await check_in(client, game, a)
-    await check_in(client, game, b)
-    left = await client.post(url, headers=bearer(a["access_token"]), json={"reason": "INJURY"})
-    assert left.status_code == 204
-    assert (await sheet(client, game, b))["players"][1]["left_early"] is True
+    for player in (host, a, b, c):
+        await check_in(client, game, player)
+    for player in (a, b):
+        left = await client.post(
+            url, headers=bearer(player["access_token"]), json={"reason": "INJURY"}
+        )
+        assert left.status_code == 204
+    seen = {p["user"]["id"]: p for p in (await sheet(client, game, host))["players"]}
+    assert seen[uid(a)]["left_early"] is True
+    assert (seen[uid(a)]["leave_reason"], seen[uid(a)]["leave_confirmed"]) == ("INJURY", False)
+    assert seen[uid(a)]["can_record_leave"] is True
+    assert seen[uid(host)]["can_record_leave"] is False
+    # The host is told, once per player.
+    assert uid(a) in [
+        n.data["user_id"] for n in await inbox(host, NotificationKind.PLAYER_LEFT_EARLY, game)
+    ]
+
+    # The host confirms a's injury; b's leave stays as the player reported it.
+    assert (await record_leave(client, game, host, a, "INJURY")).status_code == 204
+    # The host saw c walk off without a word.
+    assert (await record_leave(client, game, host, c, "PERSONAL")).status_code == 204
+    # A player's own word does not replace what the host confirmed.
+    await client.post(url, headers=bearer(c["access_token"]), json={"reason": "INJURY"})
 
     await end_review(game)
     await finalize()
+    assert (await result(game, a)).attendance == Attendance.ATTENDED
+    assert (await result(game, b)).attendance == Attendance.LEFT_EARLY
+    row = await result(game, c)
+    assert (row.attendance, row.leave_reason) == (Attendance.LEFT_EARLY, "PERSONAL")
+    assert await inbox(b, NotificationKind.LEFT_EARLY_RECORDED, game)
+    assert not await inbox(a, NotificationKind.LEFT_EARLY_RECORDED, game)
+    # It lowers the rate like a late cancellation, and is counted on its own.
+    assert await record(client, host, b) == {
+        "attended": 0,
+        "no_show": 0,
+        "late_cancel": 0,
+        "left_early": 1,
+        "attendance_rate": 0.0,
+    }
+
+
+async def test_only_the_host_records_a_leave_and_can_take_it_back(client, signup, host):
+    game, (a, b) = await started_game(client, signup, host, 2)
+    await check_in(client, game, host)
+    await check_in(client, game, a)
+
+    assert (await record_leave(client, game, a, host, "PERSONAL")).status_code == 403
+    assert (await record_leave(client, game, host, host, "INJURY")).status_code == 422
+    assert (await record_leave(client, game, host, b, "PERSONAL")).status_code == 409  # no check-in
+    stranger = await signup(nickname="部外者")
+    assert (await record_leave(client, game, host, stranger, "PERSONAL")).status_code == 404
+
+    assert (await record_leave(client, game, host, a, "PERSONAL")).status_code == 204
+    assert (await result(game, a)).left_early_at is not None
+    # A mistake: they were only getting water.
+    assert (await record_leave(client, game, host, a, None)).status_code == 204
     row = await result(game, a)
-    assert (row.attendance, row.leave_reason) == (Attendance.ATTENDED, "INJURY")
+    assert (row.left_early_at, row.leave_reason, row.leave_confirmed_by_host) == (None, None, False)
+
+    await end_review(game)
+    await finalize()
+    assert (await result(game, a)).attendance == Attendance.ATTENDED
+    assert (await record_leave(client, game, host, a, "PERSONAL")).status_code == 422  # finished
 
 
 # --- Late cancellations --------------------------------------------------------------
