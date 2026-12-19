@@ -17,6 +17,7 @@ MAX_LEAD_TIME = timedelta(days=90)
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 Players = Annotated[int, Field(ge=2, le=100)]
+Tagline = Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)]
 CourtNo = Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)]
 SportName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 
@@ -38,6 +39,10 @@ class PinnedLocation(BaseModel):
 
 class GameCreate(BaseModel):
     title: Title
+    tagline: Tagline | None = Field(
+        None,
+        description="ひとこと: one line that sets the mood, e.g. 初心者歓迎！ゆるくやりましょう",
+    )
     sport: str = Field(description="Sport code, e.g. futsal")
     sport_name: SportName | None = Field(
         None, description='The sport\'s name, required when sport is "other" and only then'
@@ -129,6 +134,7 @@ class GameSummary(BaseModel):
 
     id: int
     title: str
+    tagline: str | None = Field(description="ひとこと: the host's one line about the game")
     sport: SportSummary
     area: str | None
     place_name: str = Field(description="Venue name, or the host's note for a pinned spot")
@@ -219,6 +225,7 @@ def _summary_fields(game: Game) -> dict[str, object]:
     return {
         "id": game.id,
         "title": game.title,
+        "tagline": game.tagline,
         "sport": SportSummary(code=game.sport.code, name=game.sport_name or game.sport.name),
         "area": game.area,
         "place_name": game.venue.name if game.venue else (game.location_note or ""),

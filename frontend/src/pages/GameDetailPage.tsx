@@ -110,6 +110,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
         <div className="hero-text">
           <GameTags game={game} />
           <h2 className="hero-title">{game.title}</h2>
+          {game.tagline && <p className="hero-tagline">{game.tagline}</p>}
           <div className="hero-meta">
             {formatGameTime(game.starts_at, game.ends_at)}・{game.place_name}
           </div>

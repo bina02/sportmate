@@ -64,6 +64,9 @@ class Game(TimestampMixin, Base):
     # The host's own name for the sport when sport is "other" (その他), e.g. ピックルボール.
     sport_name: Mapped[str | None] = mapped_column(String(30))
     title: Mapped[str] = mapped_column(String(60))
+    # ひとこと: one line from the host that sets the mood, shown on lists under the
+    # title. What players must follow (gear, rules) goes in `notes`.
+    tagline: Mapped[str | None] = mapped_column(String(30))
     venue_id: Mapped[int | None] = mapped_column(ForeignKey("venues.id"), index=True)
     # Municipality used by the area filter. Copied from the venue, or chosen by the host
     # for a pinned location, so filtering never needs to join venues.

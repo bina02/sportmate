@@ -53,6 +53,7 @@ class GameService:
             sport_id=sport.id,
             sport_name=data.sport_name,
             title=data.title,
+            tagline=data.tagline or None,
             starts_at=data.starts_at,
             ends_at=data.ends_at,
             capacity=data.capacity,

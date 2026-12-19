@@ -74,13 +74,19 @@ async def test_create_game_at_venue(client, host, venue):
     response = await client.post(
         GAMES,
         headers=bearer(host["access_token"]),
-        json=game_body(venue_id=venue.id, court_no="A", fee_note="1人1,000円(現地払い)"),
+        json=game_body(
+            venue_id=venue.id,
+            court_no="A",
+            fee_note="1人1,000円(現地払い)",
+            tagline="  初心者歓迎！終わったらご飯行きましょう ",
+        ),
     )
     assert response.status_code == 201, response.text
     game = response.json()
     assert response.headers["Location"] == f"/games/{game['id']}"
 
     assert game["title"] == "週末フットサルしませんか"
+    assert game["tagline"] == "初心者歓迎！終わったらご飯行きましょう"
     assert game["sport"] == {"code": "futsal", "name": "フットサル"}
     assert game["host"] == {"id": host["user"]["id"], "nickname": "ホスト"}
     assert game["venue"]["id"] == venue.id
@@ -170,6 +176,7 @@ async def test_create_game_requires_sign_in(client, venue):
         ),
         pytest.param({"location": {"lat": 26.2, "lng": 127.7, "note": "x"}}, id="pin without area"),
         pytest.param({"title": "   "}, id="blank title"),
+        pytest.param({"tagline": "あ" * 31}, id="tagline too long"),
         pytest.param({"capacity": 1}, id="capacity too small"),
         pytest.param({"min_players": 11}, id="min above capacity"),
         pytest.param({"starts_at": "2030-01-01T10:00:00"}, id="naive datetime"),

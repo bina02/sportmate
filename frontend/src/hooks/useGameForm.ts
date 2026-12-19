@@ -16,8 +16,13 @@ export type PlaceMode = "venue" | "pin";
 /** A cover photo chosen on the form, uploaded once the game is posted. */
 export type CoverChoice = { blob: Blob; name: string; preview: string };
 
+/** Longest ひとこと the server takes. */
+export const TAGLINE_MAX = 30;
+
 export type GameDraft = {
   title: string;
+  /** ひとこと: one line about the mood, shown under the title on lists. */
+  tagline: string;
   sport: string;
   /** The sport's name when sport is その他. */
   sportName: string;
@@ -42,6 +47,7 @@ export type GameDraft = {
 
 const EMPTY: GameDraft = {
   title: "",
+  tagline: "",
   sport: "",
   sportName: "",
   placeMode: "venue",
@@ -66,6 +72,7 @@ function toRequest(d: GameDraft): GameCreate {
   const optional = (value: string) => value.trim() || undefined;
   return {
     title: d.title,
+    tagline: optional(d.tagline),
     sport: d.sport,
     sport_name: d.sport === OTHER_SPORT ? d.sportName.trim() : undefined,
     ...(d.placeMode === "venue"

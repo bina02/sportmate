@@ -26,6 +26,7 @@ export function ownGame(game: PracticeGame, nickname: string): PracticeGameInfo 
   return {
     id: 0,
     title: game.title,
+    tagline: null,
     sport: game.sport,
     area: game.area,
     place_name: game.place,
@@ -66,6 +67,7 @@ export function coachGame(sport: { code: string; name: string }, own: PracticeGa
   return {
     id: 0,
     title: `${sport.name}しませんか・初心者歓迎`,
+    tagline: "はじめての方も気軽にどうぞ！",
     sport,
     area: "那覇市",
     place_name: "練習用コート",
@@ -110,6 +112,7 @@ export function PracticeGameView({ game, top }: { game: PracticeGameInfo; top?: 
         <div className="hero-text">
           <GameTags game={game} extra={<span className="tag practice-badge">練習</span>} />
           <h2 className="hero-title">{game.title}</h2>
+          {game.tagline && <p className="hero-tagline">{game.tagline}</p>}
           <div className="hero-meta">
             {formatGameTime(game.starts_at, game.ends_at)}・{game.place_name}
           </div>

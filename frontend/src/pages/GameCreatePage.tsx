@@ -7,7 +7,7 @@ import { GOOGLE_MAPS_API_KEY } from "../components/place/okinawa";
 import { SportPicker } from "../components/game/SportPicker";
 import { PlacePicker } from "../components/place/PlacePicker";
 import { basicsProblem, rosterProblem, showField, timeFieldsProblem, type FormProblem } from "../gameFormCheck";
-import { useGameForm, type GameDraft } from "../hooks/useGameForm";
+import { TAGLINE_MAX, useGameForm, type GameDraft } from "../hooks/useGameForm";
 import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
 import { BOOKING_STATUS_LABELS, GAME_LEVEL_LABELS, JOIN_POLICY_LABELS } from "../labels";
 import { usePhoneGate } from "../phone/PhoneVerification";
@@ -156,6 +156,21 @@ export function GameCreatePage() {
             value={draft.title}
             onChange={(e) => update({ title: e.target.value })}
           />
+        </label>
+
+        <label className="field">
+          <span className="field-head">
+            ひとこと<small>任意・{draft.tagline.length} / {TAGLINE_MAX}</small>
+          </span>
+          <input
+            className="input"
+            maxLength={TAGLINE_MAX}
+            autoComplete="off"
+            placeholder="例: 初心者歓迎！終わったらご飯行きましょう"
+            value={draft.tagline}
+            onChange={(e) => update({ tagline: e.target.value })}
+          />
+          <span className="hint">一覧でタイトルの下に表示されます。持ち物やルールはあとの画面で書けます。</span>
         </label>
 
           {coverSport && (
@@ -461,6 +476,7 @@ export function GameCreatePage() {
             <dl className="facts review-facts">
               <Fact label="種目">{coverSport?.name}</Fact>
               <Fact label="タイトル">{draft.title.trim()}</Fact>
+              {draft.tagline.trim() && <Fact label="ひとこと">{draft.tagline.trim()}</Fact>}
               <Fact label="日時">{startsAt && formatGameTime(...gameTimes(draft))}</Fact>
               <Fact label="場所">
                 {draft.placeMode === "venue" ? venue?.name : draft.pin.note}
