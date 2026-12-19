@@ -33,7 +33,8 @@ export function GameDetailPage() {
   const code = new URLSearchParams(useLocation().search).get("code");
   if (code) return <Navigate to={`/games/${id}/check-in?code=${encodeURIComponent(code)}`} replace />;
 
-  if (isError) {
+  // An address that is not a game number (/games/abc) is never fetched.
+  if (isError || !Number.isInteger(id)) {
     return (
       <Screen title="試合詳細" back>
         <p className="empty">試合が見つかりませんでした。</p>
@@ -79,7 +80,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
   } else if (user && !me && open && roster) {
     footer = (
       <button className="btn" onClick={() => requireVerifiedPhone(() => setJoining(true))}>
-        {game.remaining === 0 ? "キャンセル待ちに登録" : `参加申し込み・残り${game.remaining}枠`}
+        {game.remaining === 0 || roster.line_goes_first ? "キャンセル待ちに登録" : `参加申し込み・残り${game.remaining}枠`}
       </button>
     );
   }

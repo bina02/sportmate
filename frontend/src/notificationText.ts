@@ -37,7 +37,9 @@ export function describeNotification(n: AppNotification): { text: string; to: st
         text:
           n.data.reason === "GAME_FULL"
             ? `${game}は定員に達したため、申し込みは見送りになりました。`
-            : `${game}への申し込みは見送りになりました。`,
+            : n.data.reason === "NOT_ENOUGH_SEATS"
+              ? `${game}の残り枠が申し込んだ人数より少なくなったため、申し込みは取り消されました。同行者を減らして申し込み直せます。`
+              : `${game}への申し込みは見送りになりました。`,
         to: gamePage,
       };
     case "ADDED_BY_FRIEND": {

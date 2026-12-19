@@ -79,6 +79,11 @@ class RosterRead(BaseModel):
     my_group: list[ParticipationRead] = Field(
         description="Everyone in the viewer's group, the viewer included"
     )
+    line_goes_first: bool = Field(
+        default=False,
+        description="Free seats are being kept for the first group on the waitlist: "
+        "a new application joins the line even though the game is not full",
+    )
 
     @classmethod
     def build(cls, roster: RosterView) -> Self:
@@ -93,6 +98,7 @@ class RosterRead(BaseModel):
             waitlist=read(roster.waitlist),
             me=ParticipationRead.build(roster.me, roster) if roster.me else None,
             my_group=read(roster.my_group),
+            line_goes_first=roster.line_goes_first,
         )
 
 
@@ -131,6 +137,15 @@ class MyGameRead(BaseModel):
             attendance=row.attendance,
             pending_count=entry.pending_count,
         )
+
+
+class OverlappingGame(BaseModel):
+    """One of the player's own games at an overlapping time."""
+
+    id: int
+    title: str
+    starts_at: datetime
+    ends_at: datetime
 
 
 class MonthRecordRead(BaseModel):

@@ -12,6 +12,8 @@ export type GameQuery = {
   within_hours?: number;
   has_seats?: boolean;
   friends?: boolean;
+  /** Leave out games the viewer hosts or has applied to. */
+  exclude_mine?: boolean;
   /** "near" needs lat and lng. */
   sort?: "soon" | "near";
   lat?: number;
@@ -20,12 +22,13 @@ export type GameQuery = {
   limit?: number;
 };
 
-export const searchGames = ({ has_seats, friends, sort, limit = 100, ...query }: GameQuery) =>
+export const searchGames = ({ has_seats, friends, exclude_mine, sort, limit = 100, ...query }: GameQuery) =>
   apiGet<GameSummary[]>("/games", {
     ...query,
     sort: sort === "near" ? "near" : undefined,
     has_seats: has_seats ? "true" : undefined,
     friends: friends ? "true" : undefined,
+    exclude_mine: exclude_mine ? "true" : undefined,
     limit,
   });
 export const getGame = (id: number) => apiGet<GameDetail>(`/games/${id}`);

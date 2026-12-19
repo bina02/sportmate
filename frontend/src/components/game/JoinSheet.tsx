@@ -18,7 +18,9 @@ export function JoinSheet({ game, p, onClose }: Props) {
   const maxGuests = game.max_group_size - 1;
   const [guests, setGuests] = useState(0);
   const seats = 1 + guests;
-  const fits = game.remaining >= seats;
+  // Free seats that are being kept for a group already in line are not there to take.
+  const lineFirst = p.roster.data?.line_goes_first ?? false;
+  const fits = game.remaining >= seats && !lineFirst;
   const approval = game.join_policy === "APPROVAL" || (guests > 0 && game.guests_need_approval);
   // Requests with guests that the host approves do not wait in line in a FREE game.
   const blocked = !fits && approval && game.join_policy === "FREE";
@@ -65,7 +67,9 @@ export function JoinSheet({ game, p, onClose }: Props) {
         <p className="muted">
           {blocked
             ? `残り${game.remaining}枠のため、この人数では申し込めません。同行者を減らしてください。`
-            : !fits
+            : lineFirst
+              ? "空いている枠は、先にキャンセル待ちをしているグループのために確保されています。その次の順番で登録します。"
+              : !fits
               ? guests === 0
                 ? "満員のため、キャンセル待ちの順番を1つ受け取ります。空きが出ると順番に案内します。"
                 : `残り${game.remaining}枠のため、キャンセル待ちに登録します。${seats}枠そろって空いたときに案内します。`

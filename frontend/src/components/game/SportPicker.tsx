@@ -49,13 +49,13 @@ export function SportPicker({ sports, value, customName, onSelect }: Props) {
         {featured.map((s) => (
           <button type="button" key={s.code} className="sport-tile" aria-pressed={value === s.code} onClick={() => choose(s.code)}>
             <span className="tile-emoji">{sportEmoji(s.code)}</span>
-            {s.name}
+            <span className={tileNameClass(s.name)}>{s.name}</span>
           </button>
         ))}
         {searchedLabel && (
           <button type="button" className="sport-tile" aria-pressed="true" onClick={() => setSearching(true)}>
             <span className="tile-emoji">{sportEmoji(value)}</span>
-            {searchedLabel}
+            <span className={tileNameClass(searchedLabel)}>{searchedLabel}</span>
           </button>
         )}
         <button type="button" className="sport-tile" aria-pressed={searching} aria-expanded={searching} onClick={() => setSearching(!searching)}>
@@ -96,4 +96,13 @@ export function SportPicker({ sports, value, customName, onSelect }: Props) {
       )}
     </div>
   );
+}
+
+/**
+ * A long name (バスケットボール) is set smaller so it stays on one line instead of breaking
+ * in the middle of the word. Names too long even for that wrap.
+ */
+function tileNameClass(name: string): string {
+  if (name.length <= 6) return "tile-name";
+  return name.length <= 9 ? "tile-name long" : "tile-name wrap";
 }

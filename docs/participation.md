@@ -47,6 +47,13 @@ are approved together with the player, and the player answers for them.
   host (`PENDING`), while players applying alone are still seated at once. Such a
   request is refused (409 `Not enough seats left`) when the seats are not there,
   because the FREE waitlist seats people automatically and would skip the host.
+- A request waiting for the host (in any game) is withdrawn when other players are
+  seated and fewer seats are left than it asks for: the host could no longer approve
+  it. The applicant is told (`REQUEST_REJECTED`, reason `NOT_ENOUGH_SEATS`) and, unlike
+  after a rejection, may apply again with fewer guests.
+- Dropping every guest from such a request (`PATCH .../me` with `guests: 0`) in a
+  `FREE` game no longer needs the host: the player is seated at once, or waitlisted
+  when no seat is free. A waiting player who drops guests is seated if they now fit.
 - Seats are counted in `games.current_count` like any other: guests fill the game, and
   a freed group of seats goes to the first waiting entry whose player and guests all fit.
 - Guests cannot check in. The host reports on the check-in screen whether they came;

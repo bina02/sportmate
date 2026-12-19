@@ -10,7 +10,7 @@ from app.domain.capacity import CapacityGuard
 from app.domain.enums import JoinPolicy, NotificationKind, ParticipationStatus, SeatOfferStatus
 from app.domain.notifications import Notification
 from app.domain.schedule import BOOKING_DEADLINE_BEFORE
-from app.domain.waitlist import offer_deadline
+from app.domain.waitlist import keeps_seats_for_first_in_line, offer_deadline
 from app.models import Participation
 from app.models.game import LIVE_GAME_STATUSES
 from app.repositories.game_repository import GameRepository
@@ -45,9 +45,11 @@ class SeatHandover:
     async def pass_on(self, game_id: int, freed: int, now: datetime | None = None) -> None:
         """Give `freed` seats, plus any that were already free, to the waitlist.
 
-        Groups are taken in line order. A group that does not fit keeps its place and
-        the seats go to the next group that does. Seats nobody waiting can use are
-        released and become available to new applications.
+        Groups are taken in line order. Well before the start, seats the first group
+        cannot use yet are kept for it (`keeps_seats_for_first_in_line`): they are
+        released, but nobody behind it and no new applicant takes them. Otherwise a
+        group that does not fit keeps its place, the seats go to the next group that
+        does, and seats nobody waiting can use become available to new applications.
         """
         now = now or datetime.now(UTC)
         game = await self._games.seat_state(game_id)
@@ -78,12 +80,18 @@ class SeatHandover:
         """Seat or make offers to the groups that fit. Returns the freed seats left over."""
         idle = game.capacity - game.current_count
         deadline = offer_deadline(now, game.starts_at)
+        in_order = keeps_seats_for_first_in_line(
+            now, game.starts_at, game.current_count - freed, game.min_players
+        )
         for group in await self._participations.lock_waiting(game_id):
             if freed + idle == 0:
                 break
             # A player's guests take seats too.
             size = sum(row.seats for row in group)
             if size > freed + idle:
+                if in_order:
+                    # The seats wait for this group; nobody behind it is seated first.
+                    break
                 continue
             # Use the seats being handed over first; take the rest from the free ones.
             from_idle = max(0, size - freed)
@@ -95,6 +103,12 @@ class SeatHandover:
                 await self._seat(game_id, group)
             else:
                 await self._offer(game_id, group, deadline)
+        if 0 < idle < game.capacity - game.current_count:
+            # Seats that were free are taken now (nothing handed over is left by then):
+            # a request waiting for the host may ask for more than remain.
+            await withdraw_requests_that_no_longer_fit(
+                self._games, self._participations, self._notifications, game_id
+            )
         if idle == 0 and await self._games.confirm_if_full(game_id):
             await self._notifications.enqueue(
                 game_confirmed(
@@ -174,6 +188,95 @@ async def booking_needed(games: GameRepository, game_id: int) -> list[Notificati
             data={"deadline": (starts_at - BOOKING_DEADLINE_BEFORE).isoformat()},
         )
     ]
+
+
+async def line_goes_first(
+    games: GameRepository, participations: ParticipationRepository, game_id: int
+) -> bool:
+    """Whether a new application joins the waitlist even though a seat is free.
+
+    True while free seats are being kept for the first group in line (see
+    `keeps_seats_for_first_in_line`). The caller holds the game's seat lock, so no
+    seat is changing hands while this is read.
+    """
+    game = await games.seat_state(game_id)
+    if game is None or game.join_policy != JoinPolicy.FREE:
+        return False
+    if not keeps_seats_for_first_in_line(
+        datetime.now(UTC), game.starts_at, game.current_count, game.min_players
+    ):
+        return False
+    return await participations.has_waiting(game_id)
+
+
+async def after_seats_taken(
+    games: GameRepository,
+    participations: ParticipationRepository,
+    notifications: NotificationRepository,
+    game_id: int,
+    seated_user_ids: Sequence[int],
+) -> None:
+    """What follows players being seated. The caller has flushed their rows.
+
+    A game that is now full is confirmed and every request still waiting for the host
+    is turned down. Otherwise the requests that ask for more seats than are left are
+    withdrawn: the host could no longer approve them, and they would wait for ever.
+    """
+    await warn_blockers(participations, notifications, game_id, seated_user_ids)
+    if await games.confirm_if_full(game_id):
+        # No seat left to approve them into.
+        turned_down = await participations.reject_pending(game_id)
+        await notifications.enqueue(
+            Notification(
+                user_id=user_id,
+                kind=NotificationKind.REQUEST_REJECTED,
+                game_id=game_id,
+                dedupe_key=f"request-rejected:{participation_id}:full",
+                data={"reason": "GAME_FULL"},
+            )
+            for participation_id, user_id in turned_down
+        )
+        await notifications.enqueue(
+            game_confirmed(
+                game_id,
+                await participations.user_ids_with_status(game_id, ParticipationStatus.JOINED),
+            )
+        )
+        await notifications.enqueue(await booking_needed(games, game_id))
+        return
+    await withdraw_requests_that_no_longer_fit(games, participations, notifications, game_id)
+
+
+async def withdraw_requests_that_no_longer_fit(
+    games: GameRepository,
+    participations: ParticipationRepository,
+    notifications: NotificationRepository,
+    game_id: int,
+) -> None:
+    """Withdraw requests waiting for the host that ask for more seats than are left.
+
+    The applicant is told (REQUEST_REJECTED, NOT_ENOUGH_SEATS). The row is cancelled,
+    not rejected, so they can apply again with fewer guests.
+    """
+    game = await games.seat_state(game_id)
+    if game is None:
+        return
+    rows = await participations.lock_pending_larger_than(
+        game_id, game.capacity - game.current_count
+    )
+    for row in rows:
+        row.status = ParticipationStatus.CANCELLED
+    await notifications.enqueue(
+        Notification(
+            user_id=row.user_id,
+            kind=NotificationKind.REQUEST_REJECTED,
+            game_id=game_id,
+            # `joined_at` is reset on every application.
+            dedupe_key=f"request-rejected:{row.id}:seats:{int(row.joined_at.timestamp())}",
+            data={"reason": "NOT_ENOUGH_SEATS"},
+        )
+        for row in rows
+    )
 
 
 async def warn_blockers(

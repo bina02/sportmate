@@ -21,6 +21,8 @@ export function ProfilePage() {
   const sportName = (code: string) => sports.find((s) => s.code === code)?.name ?? code;
   const a = record?.attendance;
   const rate = a?.attendance_rate ?? null;
+  // Every game with a result: attended, no-show or cancelled close to the start.
+  const counted = a ? a.attended + a.no_show + a.late_cancel : 0;
 
   return (
     <div className="screen">
@@ -56,7 +58,10 @@ export function ProfilePage() {
           <>
             <div className="stat-row">
               <div>
-                <b>{a.attended}</b>
+                <b>
+                  {a.attended}
+                  {counted > 0 && <span className="stat-of">/{counted}試合</span>}
+                </b>
                 <small>出席</small>
               </div>
               <div className={rate !== null && rate >= 0.9 ? "good" : rate !== null && rate < 0.8 ? "low" : undefined}>
@@ -67,7 +72,7 @@ export function ProfilePage() {
             <p className={rate === null || rate >= 0.9 ? "record-note good" : "record-note"}>
               {rate === null
                 ? "まだ記録がありません。はじめての人は「—」と表示され、不利になりません。"
-                : "出席率はほかの人にも表示されます。承認制の試合では、ホストがこの記録を見て承認を決めます。"}
+                : `出席率は、結果が出た${counted}試合(無断欠席・直前キャンセルを含む)のうち出席した割合です。ほかの人にも表示され、承認制の試合ではホストがこの記録を見て承認を決めます。`}
             </p>
           </>
         ) : (

@@ -179,3 +179,70 @@ def test_a_week_not_yet_played_does_not_break_the_streak():
     assert record.streak_weeks == 2
     assert record.recent_weeks[-3:] == [True, True, False]
     assert week_start(date(2026, 12, 20)) == date(2026, 12, 14)  # a Sunday
+
+
+async def test_recommendations_can_leave_out_the_players_own_games(client, host, signup):
+    # Days 60-62 are used by this test only.
+    window = {
+        "date_from": okinawa_time(60, 0).date().isoformat(),
+        "date_to": okinawa_time(62, 0).date().isoformat(),
+        "limit": 100,
+    }
+    player = await signup(nickname="田中")
+    joined = await create_game(client, host, **on_day(60))
+    pending = await create_game(client, host, join_policy="APPROVAL", **on_day(61))
+    other = await create_game(client, host, **on_day(62))
+    await joined_ok(client, joined, player)
+    await joined_ok(client, pending, player)
+    ours = {joined["id"], pending["id"], other["id"]}
+
+    async def ids(viewer: dict | None, **params: object) -> list[int]:
+        headers = bearer(viewer["access_token"]) if viewer else {}
+        response = await client.get("/api/v1/games", params=window | params, headers=headers)
+        assert response.status_code == 200, response.text
+        return [g["id"] for g in response.json() if g["id"] in ours]
+
+    assert sorted(await ids(player)) == sorted(ours)
+    # Not the ones they are in or have asked to join, and not the ones they host.
+    assert await ids(player, exclude_mine=True) == [other["id"]]
+    assert await ids(host, exclude_mine=True) == []
+    # Signed out there is nobody to leave games out for.
+    assert sorted(await ids(None, exclude_mine=True)) == sorted(ours)
+
+    # Leaving puts the game back among the ones to pick from.
+    await leave(client, joined, player)
+    assert await ids(player, exclude_mine=True) == [joined["id"], other["id"]]
+
+
+async def test_overlapping_games_are_reported_for_a_slot(client, host, signup):
+    """What the form for posting a game asks on the step where the time is entered."""
+    player = await signup(nickname="田中")
+    game = await create_game(client, host, title="夜のフットサル", **on_day(63))
+    await joined_ok(client, game, player)
+    start = okinawa_time(63, 19)
+
+    async def overlapping(viewer: dict, starts: datetime, hours: float):
+        return await client.get(
+            f"{MY_GAMES}/overlapping",
+            params={
+                "starts_at": starts.isoformat(),
+                "ends_at": (starts + timedelta(hours=hours)).isoformat(),
+            },
+            headers=bearer(viewer["access_token"]),
+        )
+
+    response = await overlapping(player, start + timedelta(hours=1), 2)
+    assert response.status_code == 200, response.text
+    assert [(g["id"], g["title"]) for g in response.json()] == [(game["id"], "夜のフットサル")]
+    assert [g["id"] for g in (await overlapping(host, start - timedelta(hours=1), 2)).json()] == [
+        game["id"]
+    ]
+    # Back to back is not an overlap, and other people's games are not the viewer's.
+    assert (await overlapping(player, start + timedelta(hours=2), 2)).json() == []
+    assert (await overlapping(await signup(), start, 2)).json() == []
+    assert (await overlapping(player, start, 0)).status_code == 422
+    assert (await client.get(f"{MY_GAMES}/overlapping")).status_code == 401
+
+    # A game the player has left no longer blocks the slot.
+    await leave(client, game, player)
+    assert (await overlapping(player, start, 2)).json() == []

@@ -20,6 +20,7 @@
 | `date_from`, `date_to` | Calendar days in Okinawa time, both inclusive |
 | `within_hours` | Only games starting in the next N hours (1–72). 「3時間以内」 sends `3` |
 | `has_seats` | `true` hides full games |
+| `exclude_mine` | `true` leaves out games the signed-in viewer hosts, is in, waits for or has asked to join (home's あなたにおすすめ) |
 | `lat`, `lng` | The viewer's position. Every game then carries `distance_m` |
 | `sort` | `soon` (default) or `near`: nearest first. `near` needs `lat`/`lng` |
 | `radius_km` | Only games within this many km (≤ 100). Needs `lat`/`lng` |
@@ -136,7 +137,7 @@ are exposed. Posting needs a signed-in user.
 | --- | --- |
 | `/` | Game list with sport, area, date and "空きあり" filters |
 | `/games/:id` | Game detail |
-| `/games/new` | Create a game in two steps: the game, then friends already coming (signed-in users) |
+| `/games/new` | Create a game (signed-in users): what, when and where, who can join, then a summary to read back before 「この内容で公開する」. Each step checks its own fields and says what is missing in Japanese (the forms are `noValidate`); step 2 also asks the server whether the host already has a game at that time |
 
 Times are shown and entered in Japan time whatever the device's time zone is. An
 end time at or before the start time is read as running past midnight.

@@ -830,6 +830,15 @@ label.btn2 { cursor: pointer; }
 }
 .sport-tile[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-primary-soft); color: #fff; }
 .tile-emoji { font-size: 24px; line-height: 1; }
+.tile-name { max-width: 100%; white-space: nowrap; }
+/* Seven to nine characters: narrower type, so the word is not broken in two. */
+.tile-name.long { font-size: 10px; letter-spacing: -0.06em; font-feature-settings: "palt"; }
+.tile-name.wrap { white-space: normal; }
+/* The last look before a game is posted: label left, what was entered right. */
+.review-facts { gap: 12px; }
+.review-facts dd small { font-size: 12px; color: var(--color-muted); }
+.review-facts dd .pre { text-align: left; }
+.stat-of { font-size: 12px; font-weight: 600; color: var(--color-muted); margin-left: 2px; }
 .cover-preview { height: 150px; }
 .segmented { display: flex; background: var(--color-surface-soft); border-radius: 14px; padding: 4px; }
 .segmented button { flex: 1; border: 0; background: none; color: var(--color-muted); font-size: 13px; font-weight: 700; padding: 10px 0; border-radius: 11px; cursor: pointer; }
@@ -976,9 +985,9 @@ label.btn2 { cursor: pointer; }
 .practice-plan { list-style: none; margin: 0; padding: 0; }
 .practice-plan li { padding: 11px 0; border-bottom: 1px solid var(--color-line); font-size: 14px; font-weight: 700; }
 .practice-plan .practice-step-no { background: var(--color-primary); }
-.practice-tip { position: relative; background: var(--color-elevated); border-radius: 18px; padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 4px; }
-.practice-tip::before { content: ""; position: absolute; right: 54px; top: -8px; width: 16px; height: 16px; background: var(--color-elevated); transform: rotate(45deg); border-radius: 3px; }
-.practice-tip-kicker, .practice-sheet-kicker { font-size: 12px; font-weight: 800; color: var(--color-primary-strong); }
+.practice-note { display: flex; align-items: center; gap: 12px; padding: 0 4px; }
+.practice-note p { line-height: 1.5; }
+.practice-sheet-kicker { font-size: 12px; font-weight: 800; color: var(--color-primary-strong); }
 .self-end { align-self: flex-end; }
 .practice-facts { display: grid; grid-template-columns: 64px 1fr; margin: 0; }
 .practice-facts dt, .practice-facts dd { margin: 0; padding: 11px 0; border-bottom: 1px solid var(--color-line); font-size: 14px; }

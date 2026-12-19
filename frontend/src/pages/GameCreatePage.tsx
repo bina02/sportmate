@@ -1,33 +1,42 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { gameFormErrorMessage, gameValidationError, photoErrorMessage } from "../api/errors";
+import { getOverlappingGames } from "../api/participations";
 import { Screen } from "../components/layout/Screen";
 import { SportCover } from "../components/ui/SportCover";
 import { GOOGLE_MAPS_API_KEY } from "../components/place/okinawa";
 import { SportPicker } from "../components/game/SportPicker";
 import { PlacePicker } from "../components/place/PlacePicker";
-import { useGameForm } from "../hooks/useGameForm";
+import { basicsProblem, rosterProblem, showField, timeFieldsProblem, type FormProblem } from "../gameFormCheck";
+import { useGameForm, type GameDraft } from "../hooks/useGameForm";
 import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
-import { BOOKING_STATUS_LABELS, GAME_LEVEL_LABELS } from "../labels";
+import { BOOKING_STATUS_LABELS, GAME_LEVEL_LABELS, JOIN_POLICY_LABELS } from "../labels";
 import { usePhoneGate } from "../phone/PhoneVerification";
 import { ACCEPTED_IMAGE_TYPES } from "../photoUpload";
-import { BOOKING_DEADLINE_BEFORE_MS, bookingDeadline, endsNextDay, formatDayTime, gameTimeProblem, toGameTimes, todayInOkinawa } from "../time";
+import { BOOKING_DEADLINE_BEFORE_MS, bookingDeadline, endsNextDay, formatDayTime, formatGameTime, gameTimeProblem, toGameTimes, todayInOkinawa } from "../time";
 import type { BookingStatus, GameLevel } from "../types/api";
 
-const STEPS = 3;
+// Three steps to fill in, then one to read it all back before it goes public.
+const STEPS = 4;
+type Step = 1 | 2 | 3 | 4;
 
-/** Post a game in three steps: what, when and where, then who can join. */
+/** Post a game: what, when and where, who can join, then a last look before publishing. */
 export function GameCreatePage() {
   const { sports, areas } = useReferenceData();
   const form = useGameForm(sports);
   const { requireVerifiedPhone } = usePhoneGate();
   const { draft } = form;
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<Step>(1);
   // A problem with the date and time, shown on step 2 next to the times.
   const [timeError, setTimeError] = useState<string | null>(null);
+  // Something missing or out of range on the step shown, said above its button.
+  const [formError, setFormError] = useState<string | null>(null);
+  // Asking the server whether the host already has a game at that time.
+  const [checking, setChecking] = useState(false);
   const errorRef = useRef<HTMLParagraphElement>(null);
 
   const update: typeof form.update = (changes) => {
     setTimeError(null);
+    setFormError(null);
     form.update(changes);
   };
 
@@ -35,7 +44,8 @@ export function GameCreatePage() {
     if (step === 2 && timeError) errorRef.current?.scrollIntoView({ block: "center" });
   }, [step, timeError]);
 
-  const go = (to: 1 | 2 | 3) => {
+  const go = (to: Step) => {
+    setFormError(null);
     setStep(to);
     window.scrollTo(0, 0);
   };
@@ -44,16 +54,32 @@ export function GameCreatePage() {
     go(2);
   };
 
-  const next = (e: FormEvent) => {
+  const next = async (e: FormEvent) => {
     e.preventDefault();
+    if (checking) return;
+    // On step 2 the date and time come first, in the order of the fields on screen.
+    const problem = step === 2 && !timeFieldsProblem(draft) ? gameTimeProblem(draft.date, draft.startTime, draft.endTime) : null;
+    if (problem) {
+      setFormError(null);
+      setTimeError(problem);
+      return;
+    }
+    const missing = stepProblem(step, draft);
+    if (missing) {
+      setFormError(missing.message);
+      showField(missing);
+      return;
+    }
     if (step === 2) {
-      const problem = gameTimeProblem(draft.date, draft.startTime, draft.endTime);
-      if (problem) {
-        setTimeError(problem);
+      // The host's own games: said here, where the time is chosen, instead of only
+      // when the finished form is refused.
+      const clash = await overlappingGame(draft, setChecking);
+      if (clash) {
+        setTimeError(clash);
         return;
       }
     }
-    go(step === 1 ? 2 : 3);
+    go((step + 1) as Step);
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -86,6 +112,9 @@ export function GameCreatePage() {
   const chosen = sports.find((s) => s.code === draft.sport);
   const coverSport = draft.sport ? { code: draft.sport, name: draft.sport === OTHER_SPORT ? draft.sportName || "その他" : chosen?.name ?? "" } : null;
 
+  const venue = form.venues.find((v) => String(v.id) === draft.venueId);
+  const minPlayers = draft.minPlayers || (form.sportMinimum ? String(Math.min(form.sportMinimum, Number(draft.capacity) || form.sportMinimum)) : "");
+
   const header = (
     <div className="steps-bar" aria-label={`${step} / ${STEPS}`}>
       {Array.from({ length: STEPS }, (_, i) => (
@@ -96,32 +125,31 @@ export function GameCreatePage() {
 
   return (
     <Screen title="試合を作る" back={step === 1 ? true : undefined} below={header} actions={step > 1 ? (
-      <button className="text-btn" onClick={() => go((step - 1) as 1 | 2)}>
+      <button className="text-btn" onClick={() => go((step - 1) as Step)}>
         戻る
       </button>
     ) : undefined}>
       {step === 1 && (
-        <form className="stack create-form" onSubmit={next}>
+        <form className="stack create-form" noValidate onSubmit={next}>
           <h2 className="step-question">どんな試合を<br />開きますか？</h2>
-        <fieldset className="field">
+        <fieldset className="field" id="game-sport" tabIndex={-1}>
           <legend>種目</legend>
-          <SportPicker sports={sports} value={draft.sport} customName={draft.sportName} onSelect={form.setSport} />
-          {/* Keeps the browser's required check on the sport (and its name for その他). */}
-          <input
-            className="visually-hidden"
-            tabIndex={-1}
-            aria-hidden="true"
-            required
-            value={draft.sport === OTHER_SPORT ? draft.sportName : draft.sport}
-            onChange={() => {}}
+          <SportPicker
+            sports={sports}
+            value={draft.sport}
+            customName={draft.sportName}
+            onSelect={(code, name) => {
+              setFormError(null);
+              form.setSport(code, name);
+            }}
           />
         </fieldset>
 
         <label className="field">
           タイトル
           <input
+            id="game-title"
             className="input"
-            required
             maxLength={60}
             autoComplete="off"
             placeholder="例: 週末フットサルしませんか"
@@ -167,18 +195,19 @@ export function GameCreatePage() {
               </span>
             </div>
           )}
+          <StepError message={formError} />
           <button className="btn">次へ</button>
         </form>
       )}
 
       {step === 2 && (
-        <form className="stack create-form" onSubmit={next}>
+        <form className="stack create-form" noValidate onSubmit={next}>
           <h2 className="step-question">いつ、どこで？</h2>
         <label className="field">
           日付
           <input
+            id="game-date"
             className="input"
-            required
             type="date"
             min={todayInOkinawa()}
             value={draft.date}
@@ -188,11 +217,11 @@ export function GameCreatePage() {
         <div className="fields-row">
           <label className="field">
             開始
-            <input className="input" required type="time" value={draft.startTime} onChange={(e) => update({ startTime: e.target.value })} />
+            <input id="game-start" className="input" type="time" value={draft.startTime} onChange={(e) => update({ startTime: e.target.value })} />
           </label>
           <label className="field">
             終了
-            <input className="input" required type="time" value={draft.endTime} onChange={(e) => update({ endTime: e.target.value })} />
+            <input id="game-end" className="input" type="time" value={draft.endTime} onChange={(e) => update({ endTime: e.target.value })} />
           </label>
         </div>
         {!timeError && endsNextDay(draft.startTime, draft.endTime) && (
@@ -216,9 +245,9 @@ export function GameCreatePage() {
           </div>
           {draft.placeMode === "venue" ? (
             <select
+              id="game-venue"
               className="select"
               aria-label="会場"
-              required
               value={draft.venueId}
               onChange={(e) => update({ venueId: e.target.value })}
             >
@@ -231,7 +260,7 @@ export function GameCreatePage() {
               ))}
             </select>
           ) : (
-            <div className="stack">
+            <div className="stack" id="game-pin" tabIndex={-1}>
               <PlacePicker
                 value={draft.pin.lat ? { lat: Number(draft.pin.lat), lng: Number(draft.pin.lng) } : null}
                 areas={areas}
@@ -239,21 +268,19 @@ export function GameCreatePage() {
                 onUseCurrentPosition={form.pinCurrentPosition}
                 locating={form.locating}
               />
-              {/* Keeps the browser's required check on the pin. */}
-              <input className="visually-hidden" tabIndex={-1} aria-hidden="true" required value={draft.pin.lat} onChange={() => {}} />
               <input
+                id="game-place-note"
                 className="input"
                 aria-label="場所の説明"
-                required
                 maxLength={200}
                 placeholder="例: 北谷公園 北側のバスケコート"
                 value={draft.pin.note}
                 onChange={(e) => update({ pin: { ...draft.pin, note: e.target.value } })}
               />
               <select
+                id="game-area"
                 className="select"
                 aria-label="エリア"
-                required
                 value={draft.pin.area}
                 onChange={(e) => update({ pin: { ...draft.pin, area: e.target.value } })}
               >
@@ -268,19 +295,22 @@ export function GameCreatePage() {
             </div>
           )}
         </fieldset>
-          <button className="btn">次へ</button>
+          <StepError message={formError} />
+          <button className="btn" disabled={checking}>
+            {checking ? "予定を確認中…" : "次へ"}
+          </button>
         </form>
       )}
 
       {step === 3 && (
-        <form className="stack create-form" onSubmit={submit}>
+        <form className="stack create-form" noValidate onSubmit={next}>
           <h2 className="step-question">募集の条件</h2>
         <div className="fields-row">
           <label className="field">
             定員(自分を含む)
             <input
+              id="game-capacity"
               className="input"
-              required
               type="number"
               inputMode="numeric"
               min={2}
@@ -292,6 +322,7 @@ export function GameCreatePage() {
           <label className="field">
             最少人数
             <input
+              id="game-min-players"
               className="input"
               type="number"
               inputMode="numeric"
@@ -417,13 +448,57 @@ export function GameCreatePage() {
           </p>
         )}
           <p className="muted">試合の24時間前までに最少人数に届かないと、自動でキャンセルされます。</p>
+          <StepError message={formError} />
+          <button className="btn">内容を確認する</button>
+        </form>
+      )}
+
+      {step === 4 && (
+        <form className="stack create-form" noValidate onSubmit={submit}>
+          <h2 className="step-question">この内容で<br />公開しますか？</h2>
+          {coverSport && <SportCover sport={coverSport} photo={form.cover?.preview} variant="card" className="cover-preview" />}
+          <div className="card">
+            <dl className="facts review-facts">
+              <Fact label="種目">{coverSport?.name}</Fact>
+              <Fact label="タイトル">{draft.title.trim()}</Fact>
+              <Fact label="日時">{startsAt && formatGameTime(...gameTimes(draft))}</Fact>
+              <Fact label="場所">
+                {draft.placeMode === "venue" ? venue?.name : draft.pin.note}
+                <small>{draft.placeMode === "venue" ? venue?.area : draft.pin.area}</small>
+              </Fact>
+              <Fact label="定員">
+                {draft.capacity}人(自分を含む)
+                {minPlayers && <small>最少{minPlayers}人・24時間前に判定</small>}
+              </Fact>
+              <Fact label="レベル">{GAME_LEVEL_LABELS[draft.skillLevel]}</Fact>
+              <Fact label="参加費">{draft.feeNote.trim() || "記載なし"}</Fact>
+              <Fact label="参加方式">
+                {JOIN_POLICY_LABELS[draft.joinPolicy]}
+                <small>
+                  {draft.maxGuests > 0 && guestLimit > 0
+                    ? `同行者は1人につき${Math.min(draft.maxGuests, guestLimit)}人まで${draft.joinPolicy === "FREE" && draft.guestsNeedApproval ? "・同行者つきは承認制" : ""}`
+                    : "同行者は受け付けない"}
+                </small>
+              </Fact>
+              <Fact label="会場の予約">
+                {BOOKING_STATUS_LABELS[draft.bookingStatus]}
+                {draft.courtNo.trim() && <small>コート {draft.courtNo.trim()}</small>}
+              </Fact>
+              {draft.notes.trim() && (
+                <Fact label="持ち物・ルール">
+                  <span className="pre">{draft.notes.trim()}</span>
+                </Fact>
+              )}
+            </dl>
+          </div>
+          <p className="muted">公開するとすぐに募集が始まり、だれでも見られるようになります。直すときは右上の「戻る」を押してください。</p>
           {form.saving.isError && (
             <p className="alert error" role="alert">
               {gameFormErrorMessage(form.saving.error)}
             </p>
           )}
           <button className="btn" disabled={form.saving.isPending}>
-            {form.saving.isPending ? "公開中…" : "確認して公開"}
+            {form.saving.isPending ? "公開中…" : "この内容で公開する"}
           </button>
         </form>
       )}
@@ -434,4 +509,59 @@ export function GameCreatePage() {
 /** Guests one player may bring at this capacity: up to 3, and never past half the roster. */
 function guestLimitFor(capacity: number): number {
   return Math.max(0, Math.min(3, Math.floor(capacity / 2) - 1));
+}
+
+const gameTimes = (d: GameDraft): [string, string] => {
+  const { starts_at, ends_at } = toGameTimes(d.date, d.startTime, d.endTime);
+  return [starts_at, ends_at];
+};
+
+/** What is missing or out of range on a step, or null when the host can go on. */
+function stepProblem(step: Step, d: GameDraft): FormProblem | null {
+  if (step === 1) return basicsProblem(d);
+  if (step === 2) {
+    const time = timeFieldsProblem(d);
+    if (time) return time;
+    if (d.placeMode === "venue") return d.venueId ? null : { field: "game-venue", message: "会場を選んでください。" };
+    if (!d.pin.lat) return { field: "game-pin", message: "地図で場所を選ぶか、「現在地を使う」を押してください。" };
+    if (!d.pin.note.trim()) return { field: "game-place-note", message: "場所の説明を入力してください。" };
+    return d.pin.area ? null : { field: "game-area", message: "エリアを選んでください。" };
+  }
+  return step === 3 ? rosterProblem(d) : null;
+}
+
+/**
+ * A message when the host already has a game at the chosen time, else null. When the
+ * question cannot be asked (offline), the host goes on: the server checks again when
+ * the game is posted.
+ */
+async function overlappingGame(d: GameDraft, setChecking: (checking: boolean) => void): Promise<string | null> {
+  setChecking(true);
+  try {
+    const [mine] = await getOverlappingGames(...gameTimes(d));
+    if (!mine) return null;
+    return `この時間帯には、すでに「${mine.title}」(${formatGameTime(mine.starts_at, mine.ends_at)})の予定があります。日時を変えてください。`;
+  } catch {
+    return null;
+  } finally {
+    setChecking(false);
+  }
+}
+
+function StepError({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <p className="alert error" role="alert">
+      {message}
+    </p>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
 }

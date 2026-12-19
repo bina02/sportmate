@@ -5,6 +5,7 @@ import { Screen } from "../components/layout/Screen";
 import { CoachNote } from "../components/practice/PracticeGameView";
 import { SportCover } from "../components/ui/SportCover";
 import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
+import { basicsProblem, rosterProblem, showField, timeFieldsProblem, type FormProblem } from "../gameFormCheck";
 import { GAME_LEVEL_LABELS } from "../labels";
 import { endsNextDay, gameTimeProblem, okinawaDate, todayInOkinawa } from "../time";
 import { savePracticeGame, type PracticeGame } from "../tutorial";
@@ -38,29 +39,51 @@ export function PracticeCreatePage() {
   const [skillLevel, setSkillLevel] = useState<GameLevel>("ANY");
   const [joinPolicy, setJoinPolicy] = useState<JoinPolicy>("FREE");
   const [timeError, setTimeError] = useState<string | null>(null);
+  // Something missing on the step shown, said above its button (the forms check
+  // themselves, like the real one, so no browser bubble appears).
+  const [formError, setFormError] = useState<string | null>(null);
 
   const chosen = sports.find((s) => s.code === sport);
   const name = sport === OTHER_SPORT ? sportName || "その他" : chosen?.name ?? "";
 
   const go = (to: 1 | 2 | 3) => {
+    setFormError(null);
     setStep(to);
     window.scrollTo(0, 0);
   };
 
+  const stepProblem = (): FormProblem | null => {
+    if (step === 1) return basicsProblem({ sport, sportName, title });
+    if (step === 3) return rosterProblem({ capacity });
+    const time = timeFieldsProblem({ date, startTime, endTime });
+    if (time) return time;
+    if (!place.trim()) return { field: "game-place-note", message: "場所を入力してください。" };
+    return areas.length > 0 && !area ? { field: "game-area", message: "エリアを選んでください。" } : null;
+  };
+  /** True when the step is complete; otherwise says what is missing. */
+  const complete = () => {
+    const missing = stepProblem();
+    setFormError(missing?.message ?? null);
+    if (missing) showField(missing);
+    return !missing;
+  };
+
   const next = (e: FormEvent) => {
     e.preventDefault();
-    if (step === 2) {
-      const problem = gameTimeProblem(date, startTime, endTime);
-      if (problem) {
-        setTimeError(problem);
-        return;
-      }
+    // On step 2 the date and time come first, in the order of the fields on screen.
+    const problem = step === 2 && !timeFieldsProblem({ date, startTime, endTime }) ? gameTimeProblem(date, startTime, endTime) : null;
+    if (problem) {
+      setFormError(null);
+      setTimeError(problem);
+      return;
     }
+    if (!complete()) return;
     go(step === 1 ? 2 : 3);
   };
 
   const publish = (e: FormEvent) => {
     e.preventDefault();
+    if (!complete()) return;
     const problem = gameTimeProblem(date, startTime, endTime);
     if (problem) {
       setTimeError(problem);
@@ -111,13 +134,13 @@ export function PracticeCreatePage() {
       <CoachNote>{COACH[step]}</CoachNote>
 
       {step === 1 && (
-        <form className="stack create-form" onSubmit={next}>
+        <form className="stack create-form" noValidate onSubmit={next}>
           <h2 className="step-question">
             どんな試合を
             <br />
             開きますか？
           </h2>
-          <fieldset className="field">
+          <fieldset className="field" id="game-sport" tabIndex={-1}>
             <legend>種目</legend>
             <SportPicker
               sports={sports}
@@ -130,20 +153,12 @@ export function PracticeCreatePage() {
                 if (picked) setCapacity(String(picked.default_capacity));
               }}
             />
-            <input
-              className="visually-hidden"
-              tabIndex={-1}
-              aria-hidden="true"
-              required
-              value={sport === OTHER_SPORT ? sportName : sport}
-              onChange={() => {}}
-            />
           </fieldset>
           <label className="field">
             タイトル
             <input
+              id="game-title"
               className="input"
-              required
               maxLength={60}
               autoComplete="off"
               placeholder={name ? `例: 週末${name}しませんか` : "例: 週末フットサルしませんか"}
@@ -158,18 +173,23 @@ export function PracticeCreatePage() {
               <span className="hint">本番では自分の写真もアップロードできます。</span>
             </div>
           )}
+          {formError && (
+            <p className="alert error" role="alert">
+              {formError}
+            </p>
+          )}
           <button className="btn">次へ</button>
         </form>
       )}
 
       {step === 2 && (
-        <form className="stack create-form" onSubmit={next}>
+        <form className="stack create-form" noValidate onSubmit={next}>
           <h2 className="step-question">いつ、どこで？</h2>
           <label className="field">
             日付
             <input
+              id="game-date"
               className="input"
-              required
               type="date"
               min={todayInOkinawa()}
               value={date}
@@ -183,8 +203,8 @@ export function PracticeCreatePage() {
             <label className="field">
               開始
               <input
+                id="game-start"
                 className="input"
-                required
                 type="time"
                 value={startTime}
                 onChange={(e) => {
@@ -196,8 +216,8 @@ export function PracticeCreatePage() {
             <label className="field">
               終了
               <input
+                id="game-end"
                 className="input"
-                required
                 type="time"
                 value={endTime}
                 onChange={(e) => {
@@ -216,8 +236,8 @@ export function PracticeCreatePage() {
           <label className="field">
             場所
             <input
+              id="game-place-note"
               className="input"
-              required
               maxLength={200}
               placeholder="例: 北谷公園 北側のバスケコート"
               value={place}
@@ -227,7 +247,7 @@ export function PracticeCreatePage() {
           {areas.length > 0 && (
             <label className="field">
               エリア
-              <select className="select" required value={area} onChange={(e) => setArea(e.target.value)}>
+              <select id="game-area" className="select" value={area} onChange={(e) => setArea(e.target.value)}>
                 <option value="">エリアを選択</option>
                 {areas.map((a) => (
                   <option key={a}>{a}</option>
@@ -235,18 +255,23 @@ export function PracticeCreatePage() {
               </select>
             </label>
           )}
+          {formError && (
+            <p className="alert error" role="alert">
+              {formError}
+            </p>
+          )}
           <button className="btn">次へ</button>
         </form>
       )}
 
       {step === 3 && (
-        <form className="stack create-form" onSubmit={publish}>
+        <form className="stack create-form" noValidate onSubmit={publish}>
           <h2 className="step-question">募集の条件</h2>
           <label className="field">
             定員(自分を含む)
             <input
+              id="game-capacity"
               className="input"
-              required
               type="number"
               inputMode="numeric"
               min={2}
@@ -277,7 +302,12 @@ export function PracticeCreatePage() {
             </label>
           </fieldset>
           <p className="muted">本番では参加費や持ち物、会場の予約状況も書けます。</p>
-          <button className="btn">確認して公開(練習)</button>
+          {formError && (
+            <p className="alert error" role="alert">
+              {formError}
+            </p>
+          )}
+          <button className="btn">公開する(練習)</button>
         </form>
       )}
     </Screen>

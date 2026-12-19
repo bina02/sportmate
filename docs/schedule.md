@@ -17,6 +17,11 @@ that ends at 19:00 and one that starts at 19:00 do not overlap; travel time is t
 player's call. Cancelled and finished games, and participations that were cancelled or
 rejected, do not hold the time.
 
+`GET /users/me/games/overlapping?starts_at=&ends_at=` lists the signed-in player's own
+games that overlap a slot. The form for posting a game asks it on the step where the
+time is entered, so the host hears about a clash there and not after filling in the
+rest; `POST /games` still checks under the lock described below.
+
 In the web app, when only friends are busy the join panel names them and offers to
 apply again without them (`〇〇さんを外して申し込む`).
 

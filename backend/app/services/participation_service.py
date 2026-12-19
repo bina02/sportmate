@@ -40,7 +40,7 @@ from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.schedule_repository import ScheduleRepository
 from app.repositories.seat_offer_repository import SeatOfferRepository
 from app.services.participation_queries import Roster, waitlist_positions
-from app.services.waitlist_service import booking_needed, game_confirmed, warn_blockers
+from app.services.waitlist_service import after_seats_taken, line_goes_first, warn_blockers
 
 __all__ = ["MAX_COMPANIONS", "ParticipationService"]
 
@@ -83,7 +83,8 @@ class ParticipationService:
         and the player answers for them (`guests_no_show`).
 
         Free games: the player and their guests are seated at once if they all fit,
-        otherwise they take one place on the waitlist together. Approval games, and
+        otherwise they take one place on the waitlist together. They also wait when
+        the free seats are being kept for a group that is already in line. Approval games, and
         applications with guests to a game whose host wants to approve those: the
         request waits for the host and takes no seat until it is approved. The player
         may not have another live game at an overlapping time.
@@ -138,7 +139,13 @@ class ParticipationService:
 
         if needs_approval and game.remaining >= seats:
             self._set_status(rows, ParticipationStatus.PENDING)
-        elif not needs_approval and await self._guard.try_reserve(game_id, seats):
+        elif (
+            not needs_approval
+            # Free seats that are being kept for the first group in line are not
+            # taken by someone who arrived later: they join the line behind it.
+            and not await line_goes_first(self._games, self._participations, game_id)
+            and await self._guard.try_reserve(game_id, seats)
+        ):
             self._set_status(rows, ParticipationStatus.JOINED)
             await self._after_seats_taken(game_id, member_ids)
         else:
@@ -304,29 +311,9 @@ class ParticipationService:
 
     async def _after_seats_taken(self, game_id: int, seated_user_ids: Sequence[int]) -> None:
         await self._session.flush()
-        await warn_blockers(self._participations, self._notifications, game_id, seated_user_ids)
-        if await self._games.confirm_if_full(game_id):
-            # No seat left to approve them into.
-            turned_down = await self._participations.reject_pending(game_id)
-            await self._notifications.enqueue(
-                Notification(
-                    user_id=user_id,
-                    kind=NotificationKind.REQUEST_REJECTED,
-                    game_id=game_id,
-                    dedupe_key=f"request-rejected:{participation_id}:full",
-                    data={"reason": "GAME_FULL"},
-                )
-                for participation_id, user_id in turned_down
-            )
-            await self._notifications.enqueue(
-                game_confirmed(
-                    game_id,
-                    await self._participations.user_ids_with_status(
-                        game_id, ParticipationStatus.JOINED
-                    ),
-                )
-            )
-            await self._notifications.enqueue(await booking_needed(self._games, game_id))
+        await after_seats_taken(
+            self._games, self._participations, self._notifications, game_id, seated_user_ids
+        )
 
     def _fresh_row(
         self, row: Participation | None, game_id: int, user_id: int, group_id: UUID | None

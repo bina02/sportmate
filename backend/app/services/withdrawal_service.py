@@ -39,7 +39,7 @@ from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.seat_offer_repository import SeatOfferRepository
 from app.repositories.user_repository import UserRepository
 from app.services.participation_service import ensure_not_closed, open_game
-from app.services.waitlist_service import SeatHandover
+from app.services.waitlist_service import SeatHandover, after_seats_taken, line_goes_first
 
 
 class WithdrawalService:
@@ -69,6 +69,7 @@ class WithdrawalService:
         self._attendance = attendance
         self._transfers = transfers
         self._users = users
+        self._guard = guard
         self._handover = SeatHandover(games, participations, offers, notifications, guard)
 
     async def cancel(self, game_id: int, user: User) -> None:
@@ -112,6 +113,11 @@ class WithdrawalService:
 
         Only fewer: more guests is a new application, so it cannot jump the line.
         Nothing is recorded against the player; leaving the game altogether is `cancel`.
+
+        A request that waited for the host only because of its guests (a FREE game
+        whose host approves those) no longer needs the answer once the guests are
+        gone: the player is seated at once, or waitlisted when no seat is free. A
+        waiting player who now needs fewer seats is seated if they fit.
         """
         game = await self._games.get(game_id)
         if game is None:
@@ -130,11 +136,30 @@ class WithdrawalService:
         ):
             # Seated, or a seat is being held for them: those seats are counted taken.
             freed = row.guest_count - guests
+        was_waiting = row.status == ParticipationStatus.WAITLISTED and not freed
         row.guest_count = guests
-        if freed:
-            await self._session.flush()
+        if row.status == ParticipationStatus.PENDING and not game.needs_approval(guests):
+            await self._apply_without_approval(game_id, row)
+        await self._session.flush()
+        if freed or was_waiting:
+            # Also with nothing freed: the smaller group may fit the seats that are free.
             await self._handover.pass_on(game_id, freed)
         await self._session.commit()
+
+    async def _apply_without_approval(self, game_id: int, row: Participation) -> None:
+        """Seat a request that no longer waits for the host, or put it on the waitlist."""
+        if not await line_goes_first(
+            self._games, self._participations, game_id
+        ) and await self._guard.try_reserve(game_id, row.seats):
+            row.status = ParticipationStatus.JOINED
+            row.attendance = None  # seated again: a late cancellation from before is lifted
+            await self._session.flush()
+            await after_seats_taken(
+                self._games, self._participations, self._notifications, game_id, [row.user_id]
+            )
+        else:
+            row.status = ParticipationStatus.WAITLISTED
+            row.waitlist_no = await self._participations.next_waitlist_no()
 
     async def remove(self, game_id: int, participation_id: int, host: User) -> None:
         """Host only: take a seated or waiting player out of the game.

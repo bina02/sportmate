@@ -34,13 +34,34 @@ const SIGN_IN_PATHS = ["/login", "/signup", "/auth/callback"];
 /** The screen of its own that asks for the number right after sign-in. */
 export const VERIFY_PHONE_PATH = "/verify-phone";
 
+// Who pressed 「あとで確認する」, kept on this device: the screen of its own is not shown
+// to them again on a reload, a new visit or a shared link. The sheet before the first
+// game they join or host still asks.
+const LATER_KEY = "sportmate.phone.later";
+
+const putOff = (userId: number): boolean => {
+  try {
+    return localStorage.getItem(LATER_KEY) === String(userId);
+  } catch {
+    return false;
+  }
+};
+const rememberPutOff = (userId: number) => {
+  try {
+    localStorage.setItem(LATER_KEY, String(userId));
+  } catch {
+    // Without storage it is asked once per page load, as before.
+  }
+};
+
 /** Where the phone screen goes once the number is checked or put off. */
 type VerifyPhoneState = { returnTo?: string } | null;
 
 /**
  * Asks for a phone number right after sign-in, on a screen of its own, and again before
  * the first game the user joins or hosts if they put it off: that second ask is a sheet
- * over the game screen, so the game being made or joined is not lost.
+ * over the game screen, so the game being made or joined is not lost. Once put off, the
+ * screen of its own stays away on this device (`LATER_KEY`).
  * See docs/phone-verification.md.
  */
 export function PhoneVerificationProvider({ children }: { children: ReactNode }) {
@@ -57,7 +78,7 @@ export function PhoneVerificationProvider({ children }: { children: ReactNode })
   useEffect(() => {
     if (required && user && !signingIn && askedFor.current !== user.id) {
       askedFor.current = user.id;
-      if (!onPhoneScreen) {
+      if (!onPhoneScreen && !putOff(user.id)) {
         const state: VerifyPhoneState = { returnTo: pathname + search };
         navigate(VERIFY_PHONE_PATH, { replace: true, state });
       }
@@ -99,6 +120,10 @@ export function PhoneVerifyPage() {
   const location = useLocation();
   const returnTo = (location.state as VerifyPhoneState)?.returnTo ?? "/";
   const leave = () => navigate(returnTo, { replace: true });
+  const later = () => {
+    if (user) rememberPutOff(user.id);
+    leave();
+  };
 
   // Already checked (or opened from an old link): nothing to do here.
   if (user && !user.phone_verification_required) return <Navigate to={returnTo} replace />;
@@ -116,11 +141,11 @@ export function PhoneVerifyPage() {
           onVerified={leave}
           // The account switched to is an older one, already set up: go home.
           onSwitched={() => navigate("/", { replace: true })}
-          onCancel={leave}
+          onCancel={later}
         />
       </div>
       <div className="footer">
-        <button type="button" className="text-btn muted center-self" onClick={leave}>
+        <button type="button" className="text-btn muted center-self" onClick={later}>
           あとで確認する
         </button>
       </div>
