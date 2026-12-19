@@ -34,34 +34,14 @@ const SIGN_IN_PATHS = ["/login", "/signup", "/auth/callback"];
 /** The screen of its own that asks for the number right after sign-in. */
 export const VERIFY_PHONE_PATH = "/verify-phone";
 
-// Who pressed 「あとで確認する」, kept on this device: the screen of its own is not shown
-// to them again on a reload, a new visit or a shared link. The sheet before the first
-// game they join or host still asks.
-const LATER_KEY = "sportmate.phone.later";
-
-const putOff = (userId: number): boolean => {
-  try {
-    return localStorage.getItem(LATER_KEY) === String(userId);
-  } catch {
-    return false;
-  }
-};
-const rememberPutOff = (userId: number) => {
-  try {
-    localStorage.setItem(LATER_KEY, String(userId));
-  } catch {
-    // Without storage it is asked once per page load, as before.
-  }
-};
-
-/** Where the phone screen goes once the number is checked or put off. */
+/** Where the phone screen goes once the number is checked. */
 type VerifyPhoneState = { returnTo?: string } | null;
 
 /**
- * Asks for a phone number right after sign-in, on a screen of its own, and again before
- * the first game the user joins or hosts if they put it off: that second ask is a sheet
- * over the game screen, so the game being made or joined is not lost. Once put off, the
- * screen of its own stays away on this device (`LATER_KEY`).
+ * Asks for a phone number right after sign-in, on a screen of its own with no way to
+ * put it off. Someone who leaves that screen anyway is asked again before the first game
+ * they join or host: that ask is a sheet over the game screen, so the game being made or
+ * joined is not lost.
  * See docs/phone-verification.md.
  */
 export function PhoneVerificationProvider({ children }: { children: ReactNode }) {
@@ -78,7 +58,7 @@ export function PhoneVerificationProvider({ children }: { children: ReactNode })
   useEffect(() => {
     if (required && user && !signingIn && askedFor.current !== user.id) {
       askedFor.current = user.id;
-      if (!onPhoneScreen && !putOff(user.id)) {
+      if (!onPhoneScreen) {
         const state: VerifyPhoneState = { returnTo: pathname + search };
         navigate(VERIFY_PHONE_PATH, { replace: true, state });
       }
@@ -110,20 +90,13 @@ export function PhoneVerificationProvider({ children }: { children: ReactNode })
   );
 }
 
-/**
- * The phone screen right after sign-in. 「あとで確認する」 puts it off until the first game
- * the user joins or hosts.
- */
+/** The phone screen right after sign-in. */
 export function PhoneVerifyPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = (location.state as VerifyPhoneState)?.returnTo ?? "/";
   const leave = () => navigate(returnTo, { replace: true });
-  const later = () => {
-    if (user) rememberPutOff(user.id);
-    leave();
-  };
 
   // Already checked (or opened from an old link): nothing to do here.
   if (user && !user.phone_verification_required) return <Navigate to={returnTo} replace />;
@@ -136,13 +109,7 @@ export function PhoneVerifyPage() {
           onVerified={leave}
           // The account switched to is an older one, already set up: go home.
           onSwitched={() => navigate("/", { replace: true })}
-          onCancel={later}
         />
-      </div>
-      <div className="footer">
-        <button type="button" className="text-btn muted center-self" onClick={later}>
-          あとで確認する
-        </button>
       </div>
     </div>
   );
@@ -152,7 +119,8 @@ type FormProps = {
   onVerified: () => void;
   /** The user moved their login to the older account that already has the number. */
   onSwitched: () => void;
-  onCancel: () => void;
+  /** 「やめる」 on the offer to switch accounts. Without it the form goes back to the number. */
+  onCancel?: () => void;
 };
 
 /** The SMS check itself, shown on the phone screen and in the sheet before a game. */
@@ -266,7 +234,20 @@ function PhoneVerificationForm({ onVerified, onSwitched, onCancel }: FormProps) 
           <button className="btn" type="button" disabled={busy} onClick={moveToExisting}>
             {busy ? "切り替えています…" : "このアカウントでログインする"}
           </button>
-          <button className="btn2" type="button" disabled={busy} onClick={onCancel}>
+          <button
+            className="btn2"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              forgetFirebaseUser().catch(() => undefined);
+              setExisting(null);
+              setConfirmCode(null);
+              setSentAt(null);
+              setCode("");
+              setError(null);
+              onCancel?.();
+            }}
+          >
             やめる
           </button>
         </div>
