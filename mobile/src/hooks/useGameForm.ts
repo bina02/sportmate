@@ -1,0 +1,191 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { router } from "expo-router";
+import { createGame, uploadCover } from "../api/games";
+import { searchVenues } from "../api/venues";
+import type { UploadFile } from "../api/client";
+import type { PlacePick } from "../components/place/PlacePicker";
+import { currentCoords } from "../lib/location";
+import { pickImage } from "../lib/photoUpload";
+import { toGameTimes } from "../lib/time";
+import type { BookingStatus, GameCreate, GameLevel, JoinPolicy, Sport } from "../types/api";
+import { gameKey } from "./useGameDetail";
+import { OTHER_SPORT } from "./useReferenceData";
+import { myGamesKey } from "./useMyGames";
+
+export type PlaceMode = "venue" | "pin";
+
+/** A cover photo chosen on the form, uploaded once the game is posted. */
+export type CoverChoice = { file: UploadFile; preview: string };
+
+/** Longest ひとこと the server takes. */
+export const TAGLINE_MAX = 30;
+
+export type GameDraft = {
+  title: string;
+  /** ひとこと: one line about the mood, shown under the title on lists. */
+  tagline: string;
+  sport: string;
+  /** The sport's name when sport is その他. */
+  sportName: string;
+  placeMode: PlaceMode;
+  venueId: string;
+  pin: { lat: string; lng: string; note: string; area: string };
+  date: string;
+  startTime: string;
+  endTime: string;
+  capacity: string;
+  minPlayers: string;
+  joinPolicy: JoinPolicy;
+  /** Guests (friends without an account) per player; 0 = not allowed. */
+  maxGuests: number;
+  guestsNeedApproval: boolean;
+  skillLevel: GameLevel;
+  bookingStatus: BookingStatus;
+  courtNo: string;
+  feeNote: string;
+  notes: string;
+};
+
+const EMPTY: GameDraft = {
+  title: "",
+  tagline: "",
+  sport: "",
+  sportName: "",
+  placeMode: "venue",
+  venueId: "",
+  pin: { lat: "", lng: "", note: "", area: "" },
+  date: "",
+  startTime: "19:00",
+  endTime: "21:00",
+  capacity: "",
+  minPlayers: "",
+  joinPolicy: "FREE",
+  maxGuests: 0,
+  guestsNeedApproval: false,
+  skillLevel: "ANY",
+  bookingStatus: "BOOKED",
+  courtNo: "",
+  feeNote: "",
+  notes: "",
+};
+
+function toRequest(d: GameDraft): GameCreate {
+  const optional = (value: string) => value.trim() || undefined;
+  return {
+    title: d.title,
+    tagline: optional(d.tagline),
+    sport: d.sport,
+    sport_name: d.sport === OTHER_SPORT ? d.sportName.trim() : undefined,
+    ...(d.placeMode === "venue"
+      ? { venue_id: Number(d.venueId) }
+      : { location: { lat: Number(d.pin.lat), lng: Number(d.pin.lng), note: d.pin.note, area: d.pin.area } }),
+    ...toGameTimes(d.date, d.startTime, d.endTime),
+    capacity: Number(d.capacity),
+    min_players: d.minPlayers ? Number(d.minPlayers) : undefined,
+    join_policy: d.joinPolicy,
+    // The server also caps it at what the capacity allows.
+    max_guests: d.maxGuests,
+    // Only matters where players are otherwise seated at once.
+    guests_need_approval: d.joinPolicy === "FREE" && d.guestsNeedApproval,
+    skill_level: d.skillLevel,
+    booking_status: d.bookingStatus,
+    court_no: optional(d.courtNo),
+    fee_note: optional(d.feeNote),
+    notes: optional(d.notes),
+  };
+}
+
+export function useGameForm(sports: Sport[]) {
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState<GameDraft>(EMPTY);
+
+  // Venues that list the chosen sport; any venue for a sport outside the list.
+  const venues = useQuery({
+    queryKey: ["venues", draft.sport],
+    queryFn: () => searchVenues(draft.sport === OTHER_SPORT ? {} : { sport: draft.sport }),
+    enabled: draft.sport !== "",
+  });
+
+  // No photo chosen: the game shows its sport's preset picture.
+  const [cover, setCover] = useState<CoverChoice | null>(null);
+  const coverPicking = useMutation({
+    // Opens the photo library; checks the type and size, like the profile pictures.
+    mutationFn: () => pickImage(),
+    onSuccess: (file) => file && setCover({ file, preview: file.uri }),
+  });
+
+  const save = useMutation({
+    mutationFn: async (d: GameDraft) => {
+      const game = await createGame(toRequest(d));
+      if (!cover) return { game, coverFailed: false };
+      // The game is posted either way: a failed photo only leaves the preset picture,
+      // which the host can change from the game page.
+      return uploadCover(game.id, cover.file).then(
+        (withCover) => ({ game: withCover, coverFailed: false }),
+        () => ({ game, coverFailed: true }),
+      );
+    },
+    onSuccess: ({ game, coverFailed }) => {
+      queryClient.setQueryData(gameKey(game.id), game);
+      queryClient.invalidateQueries({ queryKey: ["games"] });
+      queryClient.invalidateQueries({ queryKey: myGamesKey });
+      router.replace({ pathname: "/games/[id]", params: { id: String(game.id), created: "1", ...(coverFailed ? { coverFailed: "1" } : {}) } });
+    },
+  });
+
+  const update = (changes: Partial<GameDraft>) => {
+    save.reset();
+    setDraft((d) => ({ ...d, ...changes }));
+  };
+
+  // A new sport fills in its usual roster size and clears a venue that may not offer it.
+  const setSport = (code: string, sportName = "") => {
+    const sport = sports.find((s) => s.code === code);
+    update({ sport: code, sportName, venueId: "", capacity: sport ? String(sport.default_capacity) : "", minPlayers: "" });
+  };
+
+  const sportMinimum = sports.find((s) => s.code === draft.sport)?.min_players;
+
+  // The place name the map last filled in, replaced by the next pick unless the host edited it.
+  const pickedName = useRef("");
+  const pickPlace = ({ lat, lng, name, area }: PlacePick) => {
+    save.reset();
+    setDraft((d) => {
+      const noteIsOurs = d.pin.note === "" || d.pin.note === pickedName.current;
+      const note = name && noteIsOurs ? name : d.pin.note;
+      if (name && noteIsOurs) pickedName.current = name;
+      return { ...d, pin: { lat: lat.toFixed(6), lng: lng.toFixed(6), note, area: area ?? d.pin.area } };
+    });
+  };
+
+  // Pin the spot where the host is standing.
+  const [locating, setLocating] = useState(false);
+  const pinCurrentPosition = () => {
+    setLocating(true);
+    currentCoords({ precise: true })
+      .then((coords) => pickPlace({ lat: coords.latitude, lng: coords.longitude }))
+      .catch(() => undefined)
+      .finally(() => setLocating(false));
+  };
+
+  return {
+    draft,
+    update,
+    setSport,
+    venues: venues.data ?? [],
+    sportMinimum,
+    pickPlace,
+    pinCurrentPosition,
+    locating,
+    cover,
+    chooseCover: () => coverPicking.mutate(),
+    clearCover: () => {
+      coverPicking.reset();
+      setCover(null);
+    },
+    coverPicking,
+    submit: (onError?: (error: Error) => void) => save.mutate(draft, { onError }),
+    saving: save,
+  };
+}

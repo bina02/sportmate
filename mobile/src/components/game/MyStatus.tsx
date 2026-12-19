@@ -1,0 +1,119 @@
+import { useState } from "react";
+import { PARTICIPATION_STATUS_LABELS } from "../../lib/labels";
+import { formatTime } from "../../lib/time";
+import type { Participation } from "../../types/api";
+import { Btn2, Button, Card, Row, T, TextBtn } from "../../ui/kit";
+
+type Props = {
+  me: Participation;
+  group: Participation[];
+  open: boolean;
+  busy: boolean;
+  onLeave: () => void;
+  onAccept: () => void;
+  onConfirm: () => void;
+  /** Bring fewer guests than applied for. */
+  onReduceGuests: (guests: number) => void;
+};
+
+/** The viewer's own entry: an invitation to answer, a held seat to accept, and leaving. */
+export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, onReduceGuests }: Props) {
+  const [confirming, setConfirming] = useState(false);
+  const [reducing, setReducing] = useState(false);
+  const others = group.filter((m) => m.id !== me.id);
+  const invited = !!me.confirm_by;
+  const tone = invited || me.offer_expires_at ? "warn" : me.status === "JOINED" ? "accent" : "soft";
+
+  if (invited) {
+    // Brought along by a friend (or listed by the host): nothing is final until they say yes.
+    const by = others.length > 0 ? `${others.map((m) => m.user.nickname).join("、")}さん` : "ホスト";
+    return (
+      <Card tone={tone} title={`参加の確認・${formatTime(me.confirm_by!)}までに回答`}>
+        <T muted>{by}があなたを一緒に申し込みました。参加するなら確認してください。回答がないと枠は自動で解放されます。断っても記録は残りません。</T>
+        {me.status !== "JOINED" && (
+          <T muted>
+            今の状態: {PARTICIPATION_STATUS_LABELS[me.status]}
+            {me.status === "WAITLISTED" && me.waitlist_position ? `・${me.waitlist_position}番目` : ""}
+          </T>
+        )}
+        {open && (
+          <Row>
+            <Btn2 primary grow title="参加する" disabled={busy} onPress={onConfirm} />
+            <Btn2 grow title="断る" disabled={busy} onPress={onLeave} />
+          </Row>
+        )}
+      </Card>
+    );
+  }
+
+  return (
+    <Card tone={tone}>
+      {me.offer_expires_at ? (
+        <>
+          <T strong style={{ color: "#ffb020" }}>
+            空きが出ました・{formatTime(me.offer_expires_at)}までに承諾
+          </T>
+          <T muted>時間を過ぎると次の方に案内されます。見送っても記録は残りません。</T>
+          <Button variant="warn" title="承諾して参加確定" disabled={busy} onPress={onAccept} />
+        </>
+      ) : (
+        <>
+          <T strong style={tone === "accent" ? { color: "#8fb0ff" } : undefined}>
+            {me.status === "JOINED" ? "参加が確定しています" : PARTICIPATION_STATUS_LABELS[me.status]}
+            {me.status === "WAITLISTED" && me.waitlist_position ? `・${me.waitlist_position}番目` : ""}
+          </T>
+          {me.status === "PENDING" && (
+            <T muted>
+              まだ参加は確定していません。ホストが承認すると確定し、通知でお知らせします。
+              {me.guest_count > 0 && "残り枠が申し込んだ人数より少なくなると、申し込みは自動で取り消されます。"}
+            </T>
+          )}
+          {me.status === "WAITLISTED" && <T muted>空きが出ると順番に通知でお知らせします。</T>}
+        </>
+      )}
+      {me.guest_count > 0 && (
+        <Row wrap>
+          <T muted style={{ flex: 1, minWidth: 180 }}>
+            同行者 +{me.guest_count}人(来られなかった場合はあなたの無断欠席になります)
+          </T>
+          {open &&
+            (reducing ? (
+              <Row wrap>
+                {Array.from({ length: me.guest_count }, (_, n) => (
+                  <Btn2
+                    key={n}
+                    small
+                    title={n === 0 ? "なし" : `+${n}人`}
+                    disabled={busy}
+                    onPress={() => {
+                      onReduceGuests(n);
+                      setReducing(false);
+                    }}
+                  />
+                ))}
+                <Btn2 small title="やめる" onPress={() => setReducing(false)} />
+              </Row>
+            ) : (
+              <TextBtn small title="人数を減らす" onPress={() => setReducing(true)} />
+            ))}
+        </Row>
+      )}
+      {others.length > 0 && <T muted>一緒に申し込み: {others.map((m) => m.user.nickname).join("、")}(キャンセルしても友達の参加はそのままです)</T>}
+      {open &&
+        (confirming ? (
+          <Row wrap>
+            <T style={{ flex: 1 }}>{me.status === "JOINED" ? "参加をキャンセルしますか?" : "申し込みを取り消しますか?"}</T>
+            <Btn2 small danger title="はい" disabled={busy} onPress={onLeave} />
+            <Btn2 small title="やめる" onPress={() => setConfirming(false)} />
+          </Row>
+        ) : (
+          <TextBtn
+            muted
+            style={{ alignSelf: "flex-start" }}
+            title={me.status === "JOINED" ? "参加をキャンセル" : me.offer_expires_at ? "今回は見送る" : "申し込みを取り消す"}
+            onPress={() => setConfirming(true)}
+          />
+        ))}
+    </Card>
+  );
+}

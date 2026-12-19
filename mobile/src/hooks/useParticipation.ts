@@ -1,0 +1,82 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  acceptSeatOffer,
+  approveRequest,
+  confirmInvitation,
+  getRoster,
+  joinGame,
+  leaveGame,
+  reduceGuests,
+  rejectRequest,
+  removePlayer,
+} from "../api/participations";
+import { gameKey } from "./useGameDetail";
+import { useAuth } from "./useAuth";
+import { myGamesKey } from "./useMyGames";
+
+// Under the game's key, so refreshing the game refreshes its roster too. The viewer is
+// part of the key because the response depends on who is asking.
+export const rosterKey = (gameId: number, viewerId: number | undefined) =>
+  [...gameKey(gameId), "roster", viewerId ?? null] as const;
+
+export function useParticipation(gameId: number) {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+
+  const roster = useQuery({
+    queryKey: rosterKey(gameId, user?.id),
+    queryFn: () => getRoster(gameId),
+    enabled: Number.isInteger(gameId),
+    // A seat held for a waiting player has a deadline of a few minutes, and the roster
+    // changes without the viewer doing anything, so keep it fresh while it is on screen.
+    refetchInterval: 30_000,
+  });
+
+  // Seat counts change on the detail page and in the list.
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: gameKey(gameId) });
+    queryClient.invalidateQueries({ queryKey: ["games"] });
+    queryClient.invalidateQueries({ queryKey: myGamesKey });
+  };
+
+  const join = useMutation({
+    mutationFn: (guests: number) => joinGame(gameId, guests),
+    onSuccess: refresh,
+  });
+  const fewerGuests = useMutation({
+    mutationFn: (guests: number) => reduceGuests(gameId, guests),
+    onSuccess: refresh,
+  });
+  const leave = useMutation({ mutationFn: () => leaveGame(gameId), onSuccess: refresh });
+  // On failure too: the offer has run out and the roster no longer shows it.
+  const accept = useMutation({ mutationFn: () => acceptSeatOffer(gameId), onSettled: refresh });
+  const confirm = useMutation({ mutationFn: () => confirmInvitation(gameId), onSettled: refresh });
+  const remove = useMutation({
+    mutationFn: (participationId: number) => removePlayer(gameId, participationId),
+    onSuccess: refresh,
+  });
+  const answer = useMutation({
+    mutationFn: ({ participationId, approve }: { participationId: number; approve: boolean }) =>
+      approve ? approveRequest(gameId, participationId) : rejectRequest(gameId, participationId),
+    onSuccess: refresh,
+  });
+
+  return {
+    roster,
+    /** Apply for a seat, plus one per guest; `onDone` runs once the application is in. */
+    join: (guests: number, onDone?: () => void) => join.mutate(guests, { onSuccess: onDone }),
+    /** Bring fewer guests than applied for. */
+    reduceGuests: (guests: number, onDone?: () => void) => fewerGuests.mutate(guests, { onSuccess: onDone }),
+    resetJoin: () => join.reset(),
+    leave: (onDone?: () => void) => leave.mutate(undefined, { onSuccess: onDone }),
+    acceptOffer: () => accept.mutate(),
+    /** Say yes to a friend who applied with the viewer. */
+    confirm: () => confirm.mutate(),
+    /** Host only: take a player out of the game. */
+    remove: (participationId: number, onDone?: () => void) => remove.mutate(participationId, { onSuccess: onDone }),
+    approve: (participationId: number) => answer.mutate({ participationId, approve: true }),
+    reject: (participationId: number) => answer.mutate({ participationId, approve: false }),
+    busy: join.isPending || fewerGuests.isPending || leave.isPending || answer.isPending || accept.isPending || confirm.isPending || remove.isPending,
+    error: join.error ?? fewerGuests.error ?? leave.error ?? answer.error ?? accept.error ?? confirm.error ?? remove.error,
+  };
+}

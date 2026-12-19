@@ -8,6 +8,9 @@ import { Loading, Screen } from "../components/layout/Screen";
 import { useAuth } from "../hooks/useAuth";
 import type { AuthProviderName } from "../types/api";
 
+/** Marks the state of a sign-in the mobile app started (backend OAuthService.start). */
+const APP_STATE_PREFIX = "app.";
+
 /** Where LINE/Google send the browser back with `?code=…&state=…`. */
 export function OAuthCallbackPage() {
   const { provider } = useParams() as { provider: AuthProviderName };
@@ -28,6 +31,12 @@ export function OAuthCallbackPage() {
     handled.current = true;
     const code = params.get("code");
     const state = params.get("state");
+    if (state?.startsWith(APP_STATE_PREFIX)) {
+      // The mobile app started this sign-in in the system browser: give the code back
+      // to it. The app checks the state and finishes the sign-in itself.
+      window.location.replace(`sportmate://auth/callback/${provider}${window.location.search}`);
+      return;
+    }
     const flow = takePendingFlow(state);
     if (flow?.purpose === "link") setBackTo("/profile/edit");
 
