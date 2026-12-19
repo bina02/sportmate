@@ -1071,3 +1071,44 @@ label.btn2 { cursor: pointer; }
 .bio-empty:hover { border-color: var(--color-input); }
 .bio-empty .muted { line-height: 1.6; }
 .bio-empty .text-btn { align-self: flex-start; margin-top: 2px; }
+
+/* ---------- SMS code ---------- */
+
+.code-step { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 32px; text-align: center; }
+.code-title { font-size: 25px; font-weight: 900; }
+.code-cells { position: relative; display: flex; justify-content: center; gap: 7px; margin: 28px 0 14px; }
+.code-cell {
+  width: 46px; height: 68px; border-radius: 16px;
+  background: linear-gradient(var(--color-elevated), var(--color-surface-soft)); border: 1px solid var(--color-line);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 32px; font-weight: 900; font-variant-numeric: tabular-nums;
+}
+.code-cells:focus-within .code-cell.current { border-color: var(--color-primary); }
+/* The real field, see-through over the cells. 16px keeps iOS from zooming in. */
+.code-input {
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1;
+  border: 0; padding: 0; background: transparent; color: transparent; caret-color: transparent;
+  font-size: 16px; outline: none; -webkit-appearance: none; appearance: none;
+}
+.code-input:disabled ~ .code-cell, .code-input:read-only ~ .code-cell { opacity: 0.5; }
+.code-meta { font-size: 14px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.code-meta.expired { color: var(--color-danger); }
+.code-step .alert { align-self: stretch; }
+.phone-card {
+  align-self: stretch; display: flex; align-items: center; height: 68px; margin: 28px 0 14px; padding: 0 6px 0 4px;
+  border-radius: 16px; background: linear-gradient(var(--color-elevated), var(--color-surface-soft)); border: 1px solid var(--color-line);
+}
+.phone-card:focus-within { border-color: var(--color-primary); }
+.phone-country {
+  flex: none; height: 32px; padding: 0 10px 0 12px; border: 0; border-right: 1px solid var(--color-input); border-radius: 0;
+  background: transparent; font-size: 16px; font-weight: 700; color: var(--color-text-2);
+}
+.phone-number {
+  flex: 1; min-width: 0; height: 100%; padding: 0 12px; border: 0; background: transparent; outline: none;
+  font-size: 24px; font-weight: 900; letter-spacing: 0.02em; font-variant-numeric: tabular-nums;
+}
+.phone-number::placeholder { color: var(--color-input); }
+.phone-send { align-self: stretch; }
+/* On the screen of its own the step sits in the middle, a little above it so the keyboard leaves it in view. */
+.phone-verify-body { padding-bottom: 16dvh; }
+.phone-verify-body .code-step { padding-top: 0; }

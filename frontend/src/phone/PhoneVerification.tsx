@@ -34,34 +34,14 @@ const SIGN_IN_PATHS = ["/login", "/signup", "/auth/callback"];
 /** The screen of its own that asks for the number right after sign-in. */
 export const VERIFY_PHONE_PATH = "/verify-phone";
 
-// Who pressed 「あとで確認する」, kept on this device: the screen of its own is not shown
-// to them again on a reload, a new visit or a shared link. The sheet before the first
-// game they join or host still asks.
-const LATER_KEY = "sportmate.phone.later";
-
-const putOff = (userId: number): boolean => {
-  try {
-    return localStorage.getItem(LATER_KEY) === String(userId);
-  } catch {
-    return false;
-  }
-};
-const rememberPutOff = (userId: number) => {
-  try {
-    localStorage.setItem(LATER_KEY, String(userId));
-  } catch {
-    // Without storage it is asked once per page load, as before.
-  }
-};
-
-/** Where the phone screen goes once the number is checked or put off. */
+/** Where the phone screen goes once the number is checked. */
 type VerifyPhoneState = { returnTo?: string } | null;
 
 /**
- * Asks for a phone number right after sign-in, on a screen of its own, and again before
- * the first game the user joins or hosts if they put it off: that second ask is a sheet
- * over the game screen, so the game being made or joined is not lost. Once put off, the
- * screen of its own stays away on this device (`LATER_KEY`).
+ * Asks for a phone number right after sign-in, on a screen of its own with no way to
+ * put it off. Someone who leaves that screen anyway is asked again before the first game
+ * they join or host: that ask is a sheet over the game screen, so the game being made or
+ * joined is not lost.
  * See docs/phone-verification.md.
  */
 export function PhoneVerificationProvider({ children }: { children: ReactNode }) {
@@ -78,7 +58,7 @@ export function PhoneVerificationProvider({ children }: { children: ReactNode })
   useEffect(() => {
     if (required && user && !signingIn && askedFor.current !== user.id) {
       askedFor.current = user.id;
-      if (!onPhoneScreen && !putOff(user.id)) {
+      if (!onPhoneScreen) {
         const state: VerifyPhoneState = { returnTo: pathname + search };
         navigate(VERIFY_PHONE_PATH, { replace: true, state });
       }
@@ -110,20 +90,13 @@ export function PhoneVerificationProvider({ children }: { children: ReactNode })
   );
 }
 
-/**
- * The phone screen right after sign-in. 「あとで確認する」 puts it off until the first game
- * the user joins or hosts.
- */
+/** The phone screen right after sign-in. */
 export function PhoneVerifyPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = (location.state as VerifyPhoneState)?.returnTo ?? "/";
   const leave = () => navigate(returnTo, { replace: true });
-  const later = () => {
-    if (user) rememberPutOff(user.id);
-    leave();
-  };
 
   // Already checked (or opened from an old link): nothing to do here.
   if (user && !user.phone_verification_required) return <Navigate to={returnTo} replace />;
@@ -131,23 +104,12 @@ export function PhoneVerifyPage() {
   return (
     <div className="screen welcome">
       <div className="welcome-bar" />
-      <div className="body welcome-body">
-        <h1 className="welcome-title">
-          電話番号を
-          <br />
-          確認してください
-        </h1>
+      <div className="body welcome-body centered phone-verify-body">
         <PhoneVerificationForm
           onVerified={leave}
           // The account switched to is an older one, already set up: go home.
           onSwitched={() => navigate("/", { replace: true })}
-          onCancel={later}
         />
-      </div>
-      <div className="footer">
-        <button type="button" className="text-btn muted center-self" onClick={later}>
-          あとで確認する
-        </button>
       </div>
     </div>
   );
@@ -157,7 +119,8 @@ type FormProps = {
   onVerified: () => void;
   /** The user moved their login to the older account that already has the number. */
   onSwitched: () => void;
-  onCancel: () => void;
+  /** 「やめる」 on the offer to switch accounts. Without it the form goes back to the number. */
+  onCancel?: () => void;
 };
 
 /** The SMS check itself, shown on the phone screen and in the sheet before a game. */
@@ -206,16 +169,17 @@ function PhoneVerificationForm({ onVerified, onSwitched, onCancel }: FormProps) 
     }
   };
 
-  const check = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!confirmCode || expired) return;
+  // Runs as soon as the sixth digit is in: typed, pasted or filled in from the SMS.
+  const check = async (entered: string) => {
+    if (!confirmCode || expired || busy) return;
     setBusy(true);
     setError(null);
     let token: string;
     try {
-      token = await confirmCode(code.trim());
+      token = await confirmCode(entered);
     } catch (err) {
       setError(firebaseErrorMessage(err));
+      setCode(""); // a wrong code: start over in the first cell
       setBusy(false);
       return;
     }
@@ -270,104 +234,153 @@ function PhoneVerificationForm({ onVerified, onSwitched, onCancel }: FormProps) 
           <button className="btn" type="button" disabled={busy} onClick={moveToExisting}>
             {busy ? "切り替えています…" : "このアカウントでログインする"}
           </button>
-          <button className="btn2" type="button" disabled={busy} onClick={onCancel}>
+          <button
+            className="btn2"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              forgetFirebaseUser().catch(() => undefined);
+              setExisting(null);
+              setConfirmCode(null);
+              setSentAt(null);
+              setCode("");
+              setError(null);
+              onCancel?.();
+            }}
+          >
             やめる
           </button>
         </div>
       ) : !firebaseConfigured ? (
         <p className="alert error">現在、電話番号の確認を利用できません。時間をおいてお試しください。</p>
       ) : !confirmCode ? (
-        <form className="stack" onSubmit={send}>
+        <form className="code-step" onSubmit={send}>
+          <h2 className="code-title">電話番号</h2>
           <p className="muted">
-            はじめに一度だけ、SMSで電話番号を確認します。確認が済むと試合に参加・作成できます。ドタキャンや無断欠席の記録を守り、安心して遊べる場にするためです。
+            SMSで確認コードを送ります{country === "US" && " / We text you a code"}
           </p>
-          {country === "US" && (
-            <p className="muted">We text you a code once, to keep no-show records honest. You need it to join or host games. Your number is never shown to others.</p>
-          )}
-          <ul className="notes">
-            <li>電話番号はほかの人には表示されません。SportMateには番号そのものではなく、復元できない形(ハッシュ)だけを保存します。</li>
-            <li>1つの番号は1つのアカウントでのみ使えます。</li>
-          </ul>
-          <label className="field">
-            国・地域 / Country
-            <select className="select" value={country} onChange={(e) => setCountry(e.target.value as Country)}>
-              <option value="JP">日本 (+81)</option>
-              <option value="US">アメリカ / United States (+1)</option>
+          <div className="phone-card">
+            <select
+              className="phone-country"
+              aria-label="国・地域 / Country"
+              value={country}
+              onChange={(e) => setCountry(e.target.value as Country)}
+            >
+              <option value="JP">🇯🇵 +81</option>
+              <option value="US">🇺🇸 +1</option>
             </select>
-          </label>
-          <label className="field">
-            {country === "JP" ? "携帯電話番号" : "電話番号 / Phone number"}
             <input
-              className="input"
+              className="phone-number"
+              aria-label={country === "JP" ? "携帯電話番号" : "電話番号 / Phone number"}
               type="tel"
               inputMode="tel"
               autoComplete="tel-national"
-              placeholder={country === "JP" ? "090-1234-5678" : "(202) 555-0123"}
+              autoFocus
+              placeholder={country === "JP" ? "090 1234 5678" : "202 555 0123"}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
             />
-          </label>
+          </div>
           {error && (
             <p className="alert error" role="alert">
               {error}
             </p>
           )}
-          <button className="btn" type="submit" disabled={busy || phone.trim() === ""}>
-            {busy ? "送信しています…" : "確認コードを送信"}
+          <button className="btn phone-send" type="submit" disabled={busy || phone.trim() === ""}>
+            {busy ? "送信しています…" : "コードを送信"}
           </button>
+          <p className="muted small">番号はほかの人に表示されません。1つの番号は1つのアカウントでのみ使えます。</p>
         </form>
       ) : (
-        <form className="stack" onSubmit={check}>
-          <p className="muted">{phone} にSMSで届いた6桁の確認コードを入力してください。{country === "US" && " Enter the 6-digit code we texted you."}</p>
-          <label className="field">
-            確認コード
-            <input
-              className="input"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{6}"
-              maxLength={6}
-              disabled={expired}
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-            />
-          </label>
-          <p className={expired ? "alert error" : "muted"} role="timer" aria-live="polite">
-            {expired
-              ? "確認コードの有効期限が切れました。もう一度送信してください。"
-              : `有効期限 残り ${formatSeconds(remaining)}`}
+        <form
+          className="code-step"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (code.length === CODE_LENGTH) check(code);
+          }}
+        >
+          <h2 className="code-title">確認コード</h2>
+          <p className="muted">{phone}</p>
+          <CodeCells
+            value={code}
+            disabled={expired}
+            checking={busy}
+            onChange={(next) => {
+              setCode(next);
+              if (next.length === CODE_LENGTH) check(next);
+            }}
+          />
+          <p className={expired ? "code-meta expired" : "code-meta"} role="timer" aria-live="polite">
+            {busy ? "確認しています…" : expired ? "有効期限が切れました" : `残り ${formatSeconds(remaining)}`}
           </p>
           {error && (
             <p className="alert error" role="alert">
               {error}
             </p>
           )}
-          <button className="btn" type="submit" disabled={busy || expired || code.length !== 6}>
-            {busy ? "確認しています…" : "確認する"}
+          <button className="text-btn small" type="button" disabled={busy || !canResend} onClick={() => send()}>
+            {canResend ? "コードを再送信" : `再送信まで ${RESEND_AFTER_SECONDS - elapsed}秒`}
           </button>
-          <div className="row">
-            <button className="text-btn" type="button" disabled={busy || !canResend} onClick={() => send()}>
-              {canResend ? "コードを再送信" : `再送信まで ${RESEND_AFTER_SECONDS - elapsed}秒`}
-            </button>
-            <button
-              className="text-btn"
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                setConfirmCode(null);
-                setSentAt(null);
-                setCode("");
-                setError(null);
-              }}
-            >
-              電話番号を入力し直す
-            </button>
-          </div>
+          <button
+            className="text-btn muted small"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setConfirmCode(null);
+              setSentAt(null);
+              setCode("");
+              setError(null);
+            }}
+          >
+            電話番号を入力し直す
+          </button>
         </form>
       )}
       {/* Firebase's invisible reCAPTCHA lives here. */}
       <div ref={recaptcha} />
     </>
+  );
+}
+
+const CODE_LENGTH = 6;
+
+/**
+ * The code as six cells. One real input lies over them, so the keyboard, paste and the
+ * SMS code iOS offers above the keyboard all work as in a plain field.
+ */
+function CodeCells({
+  value,
+  disabled,
+  checking,
+  onChange,
+}: {
+  value: string;
+  disabled: boolean;
+  /** The code is being checked: no typing, but the field keeps the focus for a retry. */
+  checking: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="code-cells">
+      <input
+        className="code-input"
+        aria-label="確認コード"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9]*"
+        maxLength={CODE_LENGTH}
+        autoFocus
+        disabled={disabled}
+        readOnly={checking}
+        value={value}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH))}
+      />
+      {Array.from({ length: CODE_LENGTH }, (_, i) => (
+        <span key={i} className={i === value.length ? "code-cell current" : "code-cell"} aria-hidden="true">
+          {value[i] ?? ""}
+        </span>
+      ))}
+    </div>
   );
 }
 
