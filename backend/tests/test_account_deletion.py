@@ -16,7 +16,12 @@ from app.services.account_service import DELETED_NICKNAME
 from app.services.oauth.providers import ExternalAccount
 from tests.conftest import bearer
 from tests.test_chat import conversations, messages, open_dm, send
-from tests.test_oauth import callback, fakes, social_signup  # noqa: F401 (fixture)
+from tests.test_oauth import (  # noqa: F401 (fixture)
+    callback,
+    fakes,
+    new_handle,
+    social_signup,
+)
 from tests.test_participations import (
     create_game,
     game_state,
@@ -76,6 +81,7 @@ async def test_deleted_account_cannot_sign_in_and_email_is_free_again(client, si
         assert row is not None and row.deleted_at is not None
         assert (row.email, row.password_hash, row.birth_date, row.bio) == (None, None, None, None)
         assert row.nickname == DELETED_NICKNAME
+        assert row.handle is None  # free for someone else
 
     # Signing up again with the same email makes a new, separate account.
     again = await signup(email=email)
@@ -218,7 +224,7 @@ async def line_again(client, line, subject: str) -> dict:
     r = await client.post(
         "/api/v1/auth/oauth/signup",
         json={"signup_token": r.json()["signup_token"], "nickname": "新しい人"}
-        | {"birth_date": "2000-04-01"},
+        | {"birth_date": "2000-04-01", "handle": new_handle()},
     )
     assert r.status_code == 201, r.text
     return r.json()

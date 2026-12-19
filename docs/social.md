@@ -16,8 +16,31 @@ All require a bearer token.
 | PUT | `/api/v1/blocks/{user_id}` | Block. Idempotent, `204` |
 | DELETE | `/api/v1/blocks/{user_id}` | Unblock. `204` |
 | GET | `/api/v1/users?nickname=` | Find players by part of their nickname |
+| GET | `/api/v1/users?handle=` | Find the one player with exactly this ID (`@` optional) |
 | GET | `/api/v1/users/{id}` | Profile, with `friendship`: `NONE`, `REQUEST_SENT`, `REQUEST_RECEIVED` or `FRIENDS` |
 | GET | `/api/v1/games?friends=true` | Upcoming games a friend hosts or has joined |
+
+## Finding someone: IDs and QR codes
+
+Nicknames are free text and not unique, so a nickname search cannot single out the
+person standing next to you. Every account therefore has a **handle** (`users.handle`,
+shown as `@kenta_okinawa`): 3–20 characters of `a-z`, `0-9` and `_`, unique, stored
+lowercase without the `@` (`app/domain/handles.py`).
+
+- **Picked at sign-up, changeable later.** The sign-up form asks for it
+  (`POST /auth/oauth/signup`), and `PATCH /users/me` changes it. Both answer
+  `409 handle_taken` when someone else has it; the unique constraint decides when two
+  people ask at once. `GET /auth/handles/{handle}` tells the forms whether an ID is free
+  while it is typed. Accounts older than this feature got `user<id>`.
+- **Search is by the whole ID.** `GET /users?handle=` finds at most one player and
+  nothing for part of an ID, so accounts cannot be listed by trying prefixes. Blocks
+  hide the account as in the nickname search. Results of both searches carry the
+  handle, which tells apart people with the same nickname.
+- **A deleted account has no handle**, so the ID is free again.
+- **QR code.** `/friends` shows the player's own code: a link to `/users/{id}`, so any
+  phone camera can read it (the same idea as check-in), and the profile it opens has
+  the request button. The link uses the account id, not the handle, so a printed or
+  saved code keeps working after an ID change.
 
 ## Friend requests
 
@@ -81,11 +104,11 @@ and verifying the old number brings the blocks back.
 
 ## Web app
 
-- `/friends`: search by nickname, answer incoming requests (承認 / 拒否), open a DM with
+- `/friends`: the player's own ID and QR code, search by nickname or by `@ID`, answer incoming requests (承認 / 拒否), open a DM with
   a friend, see sent requests and undo blocks. A link leads to the home list filtered
   to games friends host or play in (`/?friends=1`).
 - `/users/:id`: another player's attendance record and, depending on the friendship,
   a button to send a request, answer one or open a DM. Blocking asks for confirmation
   in a sheet first.
 - `/profile` shows the player's own record as others see it; `/profile/edit` changes
-  nickname, bio, age group, area and sport levels.
+  nickname, ID, bio, age group, area and sport levels.

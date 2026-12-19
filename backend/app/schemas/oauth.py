@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.domain.enums import AuthProvider
 from app.schemas.auth import TokenResponse
-from app.schemas.user import HomeArea, Nickname
+from app.schemas.user import Handle, HomeArea, Nickname
 
 
 class OAuthProviders(BaseModel):
@@ -44,6 +44,7 @@ class OAuthSignupRequired(BaseModel):
 class OAuthSignupRequest(BaseModel):
     signup_token: str = Field(min_length=1, max_length=4096)
     nickname: Nickname
+    handle: Handle
     birth_date: date
     home_area: HomeArea = None
 

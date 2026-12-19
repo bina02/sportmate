@@ -173,6 +173,28 @@ async def test_search_users_by_nickname(client, signup):
     assert (await client.get(f"{API}/users?nickname=x")).status_code == 401
 
 
+async def test_search_users_by_handle_needs_the_whole_handle(client, signup):
+    me, hidden = await signup(), await signup()
+    tag = me["user"]["email"][7:19]
+    found = await signup(nickname="けんじ", handle=f"kenji_{tag}")
+    await block(client, hidden, me)
+
+    result = (await get(client, me, f"/users?handle=@KENJI_{tag}")).json()
+    assert result == [
+        {"id": uid(found), "nickname": "けんじ", "avatar_url": None, "handle": f"kenji_{tag}"}
+    ]
+    for miss in (f"kenji_{tag[:-1]}", "kenji", "%25", "not a handle", me["user"]["handle"]):
+        assert (await get(client, me, f"/users?handle={miss}")).json() == []
+    # A block hides the account in both directions, as in the nickname search.
+    assert (await get(client, me, f"/users?handle={hidden['user']['handle']}")).json() == []
+    assert (await get(client, hidden, f"/users?handle={me['user']['handle']}")).json() == []
+
+    assert (await get(client, me, "/users")).status_code == 422
+    assert (await get(client, me, "/users?handle=a&nickname=a")).status_code == 422
+    # The profile shows it too.
+    assert (await get(client, me, f"/users/{uid(found)}")).json()["handle"] == f"kenji_{tag}"
+
+
 # --- Blocks -------------------------------------------------------------------------
 
 

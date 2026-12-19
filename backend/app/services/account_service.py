@@ -87,6 +87,7 @@ class AccountService:
         user.email = None
         user.password_hash = None
         user.nickname = DELETED_NICKNAME
+        user.handle = None
         user.bio = None
         user.home_area = None
         user.birth_date = None

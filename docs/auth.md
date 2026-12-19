@@ -8,12 +8,13 @@
 | GET | `/api/v1/auth/oauth/providers` | – | LINE/Google providers configured on this server |
 | POST | `/api/v1/auth/oauth/{provider}/start` | – | Authorize URL + signed flow token (`purpose`: `login` or `link`) |
 | POST | `/api/v1/auth/oauth/{provider}/callback` | – | Code from the provider → signed in, or a sign-up token for a new account |
-| POST | `/api/v1/auth/oauth/signup` | – | Sign-up token + nickname, birth date, area → new account, signed in |
+| POST | `/api/v1/auth/oauth/signup` | – | Sign-up token + nickname, ID, birth date, area → new account, signed in |
+| GET | `/api/v1/auth/handles/{handle}` | – | Is this ID free? ([social.md](social.md#finding-someone-ids-and-qr-codes)) |
 | GET | `/api/v1/auth/identities` | Bearer | Password set? Which LINE/Google accounts are linked |
 | POST | `/api/v1/auth/oauth/{provider}/link` | Bearer | Link a LINE/Google account to the signed-in user |
 | DELETE | `/api/v1/auth/identities/{provider}` | Bearer | Unlink (refused if it is the only way to log in) |
 | GET | `/api/v1/users/me` | Bearer | Own profile, including email and birth date |
-| PATCH | `/api/v1/users/me` | Bearer | Partial update of nickname, bio, home area |
+| PATCH | `/api/v1/users/me` | Bearer | Partial update of nickname, ID, bio, home area |
 | DELETE | `/api/v1/users/me` | Bearer | Delete the account (退会); body `{"password"}`, null for LINE/Google-only accounts |
 | POST | `/api/v1/users/me/phone` | Bearer | Firebase ID token from an SMS sign-in → phone verified ([phone-verification.md](phone-verification.md)) |
 | POST / DELETE | `/api/v1/users/me/avatar` | Bearer | Upload or remove the profile picture ([media.md](media.md)) |

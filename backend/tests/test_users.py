@@ -153,3 +153,29 @@ async def test_reference_lists(client, sports):
     assert flags == sorted(flags, reverse=True) and True in flags and False in flags
     areas = (await client.get("/api/v1/areas")).json()
     assert len(areas) == 41 and "那覇市" in areas
+
+
+async def test_change_handle(client, signup):
+    a, b = await signup(), await signup()
+    headers = bearer(a["access_token"])
+    # Every account has one from the start.
+    assert a["user"]["handle"] and a["user"]["handle"] != b["user"]["handle"]
+    wanted = f"new_{a['user']['handle'][-10:]}"
+
+    r = await client.patch("/api/v1/users/me", headers=headers, json={"handle": f"@{wanted}"})
+    assert r.status_code == 200, r.text
+    assert r.json()["handle"] == wanted
+    # null and one's own current handle change nothing.
+    for same in (None, wanted):
+        r = await client.patch("/api/v1/users/me", headers=headers, json={"handle": same})
+        assert (r.status_code, r.json()["handle"]) == (200, wanted)
+
+    r = await client.patch(
+        "/api/v1/users/me", headers=headers, json={"handle": b["user"]["handle"], "bio": "x"}
+    )
+    assert (r.status_code, r.json()["detail"]) == (409, "handle_taken")
+    me = (await client.get("/api/v1/users/me", headers=headers)).json()
+    assert (me["handle"], me["bio"]) == (wanted, None)  # nothing of the request was saved
+
+    r = await client.patch("/api/v1/users/me", headers=headers, json={"handle": "No Good!"})
+    assert r.status_code == 422

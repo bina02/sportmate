@@ -17,7 +17,7 @@ from app.domain.account_keys import UnsupportedPhoneError
 from app.domain.images import InvalidImageError
 from app.repositories.user_repository import UserRepository
 from app.schemas.auth import TokenResponse
-from app.schemas.participation import Member
+from app.schemas.participation import FoundUser, Member
 from app.schemas.user import (
     AccountDeletion,
     MyProfile,
@@ -39,20 +39,40 @@ from app.services.profile_photo_service import (
     PhotoNotFoundError,
     TooManyPhotosError,
 )
-from app.services.user_service import UnknownSportError, UserNotFoundError
+from app.services.user_service import HandleTakenError, UnknownSportError, UserNotFoundError
 
 router = APIRouter(prefix="/users", tags=["users"])
 
 
-@router.get("", response_model=list[Member])
+# Fixed `detail` the web app matches on to show its own message.
+HANDLE_TAKEN = "handle_taken"
+
+
+@router.get("", response_model=list[FoundUser])
 async def search_users(
     user: CurrentUserDep,
     service: UserServiceDep,
-    nickname: Annotated[str, Query(min_length=1, max_length=50, description="Part of a nickname")],
+    nickname: Annotated[
+        str | None, Query(min_length=1, max_length=50, description="Part of a nickname")
+    ] = None,
+    handle: Annotated[
+        str | None,
+        Query(min_length=1, max_length=40, description="A whole ID, with or without @"),
+    ] = None,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
-) -> list[Member]:
-    """Find players by nickname, for example to send a friend request."""
-    return [Member.from_user(found) for found in await service.search(user, nickname, limit)]
+) -> list[FoundUser]:
+    """Find players to send a friend request: by part of a nickname, or by their exact ID.
+
+    Send one of `nickname` and `handle` (422 for neither or both). An ID finds at most
+    one player and nothing for part of an ID.
+    """
+    if (nickname is None) == (handle is None):
+        raise HTTPException(422, "Send either nickname or handle")
+    if handle is not None:
+        found = await service.find_by_handle(user, handle)
+    else:
+        found = await service.search(user, nickname, limit)
+    return [FoundUser.from_user(player) for player in found]
 
 
 @router.get("/me", response_model=MyProfile)
@@ -64,7 +84,11 @@ async def read_me(user: CurrentProfileUserDep) -> MyProfile:
 async def update_me(
     body: ProfileUpdate, user: CurrentProfileUserDep, service: UserServiceDep
 ) -> MyProfile:
-    return MyProfile.from_user(await service.update_profile(user, body))
+    """Change profile fields. 409 `handle_taken` when another account has the new ID."""
+    try:
+        return MyProfile.from_user(await service.update_profile(user, body))
+    except HandleTakenError:
+        raise HTTPException(status.HTTP_409_CONFLICT, HANDLE_TAKEN) from None
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)

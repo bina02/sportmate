@@ -28,6 +28,7 @@ from app.repositories.identity_repository import IdentityRepository
 from app.repositories.user_repository import UserRepository
 from app.services.auth_service import MIN_AGE, AgeRequirementError, age_on, normalize_email
 from app.services.oauth.providers import ExternalAccount, OAuthProvider
+from app.services.user_service import HandleTakenError
 
 FLOW_TOKEN = "oauth_flow"
 SIGNUP_TOKEN = "oauth_signup"
@@ -76,6 +77,7 @@ class SignupRequired:
 @dataclass(frozen=True)
 class SocialProfile:
     nickname: str
+    handle: str
     birth_date: date
     home_area: str | None
 
@@ -195,6 +197,7 @@ class OAuthService:
             email=claims.get("email"),
             password_hash=None,
             nickname=profile.nickname.strip(),
+            handle=profile.handle,
             birth_date=profile.birth_date,
             home_area=profile.home_area,
             avatar_url=picture,
@@ -211,8 +214,8 @@ class OAuthService:
             )
         )
         try:
-            # Both unique constraints decide races: the same external account finishing
-            # sign-up twice, or an email registered meanwhile.
+            # The unique constraints decide races: the same external account finishing
+            # sign-up twice, an email registered meanwhile, or a handle just taken.
             await self._session.flush()
             if claims["provider"] == AuthProvider.LINE.value:
                 # A LINE account that belonged to a deleted account brings its record.
@@ -222,6 +225,8 @@ class OAuthService:
             await self._session.rollback()
             if await self._identities.find(AuthProvider(claims["provider"]), claims["sub"]):
                 raise IdentityTakenError from exc
+            if await self._users.get_by_handle(profile.handle):
+                raise HandleTakenError from exc
             raise EmailBelongsToAnotherAccountError from exc
         return user
 

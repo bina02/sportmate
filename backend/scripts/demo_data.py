@@ -156,6 +156,7 @@ class Demo:
                         email=p.email,
                         password=PASSWORD,
                         nickname=p.nickname,
+                        handle=p.key,
                         birth_date=date(1996 + i % 6, 1 + i % 9, 15),
                         home_area=p.home_area,
                     )

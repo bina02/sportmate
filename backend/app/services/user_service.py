@@ -1,9 +1,11 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.enums import Attendance, FriendshipState
+from app.domain.handles import RESERVED_HANDLES, is_valid_handle, normalize_handle
 from app.models import Sport, User, UserSport
 from app.repositories.attendance_repository import AttendanceRepository
 from app.repositories.block_repository import BlockRepository
@@ -15,6 +17,10 @@ from app.schemas.user import ProfileUpdate, UserSportItem
 
 class UserNotFoundError(Exception):
     pass
+
+
+class HandleTakenError(Exception):
+    """Another account has this handle."""
 
 
 class UnknownSportError(Exception):
@@ -66,6 +72,24 @@ class UserService:
     async def search(self, viewer: User, nickname: str, limit: int) -> Sequence[User]:
         return await self._users.search_by_nickname(nickname, viewer.id, limit)
 
+    async def find_by_handle(self, viewer: User, handle: str) -> Sequence[User]:
+        """The one player with this handle, as a list like the nickname search.
+
+        The whole handle has to be typed: nobody can list accounts by trying prefixes.
+        """
+        handle = normalize_handle(handle)
+        if not is_valid_handle(handle):
+            return []
+        found = await self._users.find_by_handle(handle, viewer.id)
+        return [found] if found else []
+
+    async def handle_available(self, handle: str, *, viewer: User | None = None) -> bool:
+        """Whether a sign-up or a profile change could take this handle right now."""
+        if not is_valid_handle(handle) or handle in RESERVED_HANDLES:
+            return False
+        holder = await self._users.get_by_handle(handle)
+        return holder is None or (viewer is not None and holder.id == viewer.id)
+
     async def list_friends(self, user: User) -> Sequence[User]:
         return await self._friendships.list_friends(user.id)
 
@@ -79,9 +103,17 @@ class UserService:
             fields.pop("nickname", None)
         if "nickname" in fields:
             fields["nickname"] = fields["nickname"].strip()
+        # handle is set for every live account; null for it means "leave as is" too.
+        if fields.get("handle") is None:
+            fields.pop("handle", None)
         for name, value in fields.items():
             setattr(user, name, value)
-        await self._session.commit()
+        try:
+            # The unique constraint decides when two people ask for one handle at once.
+            await self._session.commit()
+        except IntegrityError:
+            await self._session.rollback()
+            raise HandleTakenError from None
         return user
 
     async def replace_sports(self, user: User, items: list[UserSportItem]) -> User:

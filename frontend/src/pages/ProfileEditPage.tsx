@@ -1,8 +1,9 @@
 import type { FormEvent } from "react";
-import { errorMessage } from "../api/errors";
+import { errorMessage, isHandleTaken } from "../api/errors";
 import { Screen, useLeave } from "../components/layout/Screen";
 import { LoginMethods } from "../components/LoginMethods";
 import { AvatarEditor } from "../components/profile/AvatarEditor";
+import { HandleField } from "../components/profile/HandleField";
 import { SportLevelsEditor } from "../components/profile/SportLevelsEditor";
 import { useAuth } from "../hooks/useAuth";
 import { useProfileEditor } from "../hooks/useProfileEditor";
@@ -45,6 +46,12 @@ function ProfileForm({ user }: { user: MyProfile }) {
             onChange={(e) => update({ nickname: e.target.value })}
           />
         </label>
+        <HandleField
+          value={draft.handle}
+          onChange={(handle) => update({ handle })}
+          current={user.handle}
+          taken={isHandleTaken(saving.error)}
+        />
         <label className="field">
           自己紹介
           <textarea
@@ -82,7 +89,7 @@ function ProfileForm({ user }: { user: MyProfile }) {
 
         <LoginMethods />
 
-        {saving.isError && (
+        {saving.isError && !isHandleTaken(saving.error) && (
           <p className="alert error" role="alert">
             {errorMessage(saving.error)}
           </p>

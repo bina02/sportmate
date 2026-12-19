@@ -48,6 +48,7 @@ export function ProfilePage() {
             {user.nickname}
             {isMinorStudent(user.age_group) && <span className="tag gray">{AGE_GROUP_LABELS[user.age_group]}</span>}
           </h1>
+          <p className="muted">@{user.handle}</p>
           <p className="muted">📍 {user.home_area ?? "エリア未設定"}</p>
           <Link to="/profile/edit" className="btn2 small">
             プロフィールを編集
