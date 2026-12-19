@@ -19,6 +19,9 @@ class User(TimestampMixin, Base):
     email: Mapped[str | None] = mapped_column(String(255), unique=True)
     password_hash: Mapped[str | None] = mapped_column(String(255))
     nickname: Mapped[str] = mapped_column(String(50))
+    # The ID friends search for (domain/handles.py). None only for a deleted account,
+    # which frees the handle for someone else.
+    handle: Mapped[str | None] = mapped_column(String(20), unique=True)
     avatar_url: Mapped[str | None] = mapped_column(String(500))
     bio: Mapped[str | None] = mapped_column(Text)
     home_area: Mapped[str | None] = mapped_column(String(50))

@@ -70,7 +70,18 @@ async def callback(client, provider: str, code: str, **kwargs):
     return await client.post(f"/api/v1/auth/oauth/{provider}/callback", json=body)
 
 
-PROFILE = {"nickname": "たろう", "birth_date": "2000-04-01", "home_area": "那覇市"}
+def new_handle() -> str:
+    return f"p_{uuid4().hex[:12]}"
+
+
+def profile() -> dict:
+    # Handles are unique and tests share one database, so each sign-up gets its own.
+    return {
+        "nickname": "たろう",
+        "handle": new_handle(),
+        "birth_date": "2000-04-01",
+        "home_area": "那覇市",
+    }
 
 
 async def social_signup(client, provider: FakeProvider, **issue) -> tuple[dict, str]:
@@ -79,7 +90,7 @@ async def social_signup(client, provider: FakeProvider, **issue) -> tuple[dict, 
     assert r.status_code == 200, r.text
     assert r.json()["result"] == "signup_required"
     token = r.json()["signup_token"]
-    r = await client.post("/api/v1/auth/oauth/signup", json={"signup_token": token} | PROFILE)
+    r = await client.post("/api/v1/auth/oauth/signup", json={"signup_token": token} | profile())
     assert r.status_code == 201, r.text
     return r.json(), subject
 
@@ -106,7 +117,7 @@ async def test_google_signup_then_login(client, fakes):
     assert r.json()["nickname"] == "Taro Yamada"
 
     r = await client.post(
-        "/api/v1/auth/oauth/signup", json={"signup_token": r.json()["signup_token"]} | PROFILE
+        "/api/v1/auth/oauth/signup", json={"signup_token": r.json()["signup_token"]} | profile()
     )
     assert r.status_code == 201
     user = r.json()["user"]
@@ -184,11 +195,11 @@ async def test_signup_token_checks_age_and_expiry(client, fakes):
     token = (await callback(client, "google", code)).json()["signup_token"]
     r = await client.post(
         "/api/v1/auth/oauth/signup",
-        json={"signup_token": token} | PROFILE | {"birth_date": "2020-01-01"},
+        json={"signup_token": token} | profile() | {"birth_date": "2020-01-01"},
     )
     assert r.status_code == 422
 
-    r = await client.post("/api/v1/auth/oauth/signup", json={"signup_token": "garbage"} | PROFILE)
+    r = await client.post("/api/v1/auth/oauth/signup", json={"signup_token": "garbage"} | profile())
     assert r.status_code == 400
 
 
@@ -196,7 +207,7 @@ async def test_same_signup_token_twice_makes_one_account(client, fakes):
     google, _ = fakes
     code, _ = google.issue(email=unique_email())
     token = (await callback(client, "google", code)).json()["signup_token"]
-    body = {"signup_token": token} | PROFILE
+    body = {"signup_token": token} | profile()
     assert (await client.post("/api/v1/auth/oauth/signup", json=body)).status_code == 201
     r = await client.post("/api/v1/auth/oauth/signup", json=body)
     assert r.status_code == 409
@@ -345,3 +356,41 @@ async def test_google_provider_reads_verified_email():
     account = await provider.exchange(code="c", code_verifier="v" * 43, nonce="n1")
     assert account.email_verified is True
     assert account.provider == AuthProvider.GOOGLE
+
+
+async def test_signup_sets_the_handle_and_refuses_one_that_is_taken(client, fakes):
+    google, _ = fakes
+    handle = new_handle()
+    r = await client.get(f"/api/v1/auth/handles/@{handle.upper()}")
+    assert r.json() == {"handle": handle, "available": True}
+
+    code, _ = google.issue(email=unique_email())
+    token = (await callback(client, "google", code)).json()["signup_token"]
+    # Typed with an @ and capitals; stored without.
+    body = {"signup_token": token} | profile() | {"handle": f"@{handle.upper()}"}
+    r = await client.post("/api/v1/auth/oauth/signup", json=body)
+    assert r.status_code == 201, r.text
+    assert r.json()["user"]["handle"] == handle
+    assert (await client.get(f"/api/v1/auth/handles/{handle}")).json()["available"] is False
+
+    # The next person gets 409 and can try another ID with the same sign-up token.
+    code, _ = google.issue(email=unique_email())
+    token = (await callback(client, "google", code)).json()["signup_token"]
+    body = {"signup_token": token} | profile() | {"handle": handle}
+    r = await client.post("/api/v1/auth/oauth/signup", json=body)
+    assert (r.status_code, r.json()["detail"]) == (409, "handle_taken")
+    r = await client.post("/api/v1/auth/oauth/signup", json=body | {"handle": new_handle()})
+    assert r.status_code == 201, r.text
+
+
+@pytest.mark.parametrize("handle", ["ab", "a" * 21, "ken ta", "けんた", "ken-ta", "admin", None])
+async def test_signup_needs_a_well_formed_handle(client, fakes, handle):
+    google, _ = fakes
+    code, _ = google.issue(email=unique_email())
+    token = (await callback(client, "google", code)).json()["signup_token"]
+    body = {"signup_token": token} | profile() | {"handle": handle}
+    r = await client.post("/api/v1/auth/oauth/signup", json=body)
+    assert r.status_code == 422
+    if handle:
+        r = await client.get(f"/api/v1/auth/handles/{handle}")
+        assert r.json()["available"] is False

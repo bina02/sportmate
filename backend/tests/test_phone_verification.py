@@ -25,7 +25,12 @@ from app.services.phone_verification import (
 from tests.conftest import bearer
 from tests.test_account_deletion import deleted_ok
 from tests.test_min_players import move_start
-from tests.test_oauth import callback, fakes, social_signup  # noqa: F401 (fixture)
+from tests.test_oauth import (  # noqa: F401 (fixture)
+    callback,
+    fakes,
+    new_handle,
+    social_signup,
+)
 from tests.test_participations import create_game, join, joined_ok
 from tests.test_social import make_friends, uid
 
@@ -251,6 +256,7 @@ async def test_no_shows_come_back_with_the_same_line_account(
         json={
             "signup_token": r.json()["signup_token"],
             "nickname": "たろう",
+            "handle": new_handle(),
             "birth_date": "2000-04-01",
         },
     )

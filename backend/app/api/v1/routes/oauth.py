@@ -1,9 +1,12 @@
 """Sign up / log in with LINE or Google, and link them to an existing account."""
 
-from fastapi import APIRouter, HTTPException, Response, status
+from typing import Annotated
 
-from app.api.deps import CurrentUserDep, OAuthServiceDep
+from fastapi import APIRouter, HTTPException, Path, Response, status
+
+from app.api.deps import CurrentUserDep, OAuthServiceDep, UserServiceDep
 from app.domain.enums import AuthProvider
+from app.domain.handles import normalize_handle
 from app.schemas.auth import TokenResponse
 from app.schemas.oauth import (
     LinkedIdentity,
@@ -16,7 +19,7 @@ from app.schemas.oauth import (
     OAuthStartRequest,
     OAuthStartResponse,
 )
-from app.schemas.user import MyProfile
+from app.schemas.user import HandleAvailability, MyProfile
 from app.services.auth_service import MIN_AGE, AgeRequirementError, AuthService
 from app.services.oauth.providers import OAuthError
 from app.services.oauth.service import (
@@ -30,12 +33,14 @@ from app.services.oauth.service import (
     SocialProfile,
     UnknownProviderError,
 )
+from app.services.user_service import HandleTakenError
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 # Fixed `detail` strings the web app matches on to show its own message.
 EMAIL_IN_USE = "email_in_use"
 IDENTITY_TAKEN = "identity_taken"
+HANDLE_TAKEN = "handle_taken"
 
 
 def _session(user) -> TokenResponse:
@@ -54,6 +59,8 @@ def _flow_errors(exc: Exception) -> HTTPException:
             return HTTPException(status.HTTP_409_CONFLICT, EMAIL_IN_USE)
         case IdentityTakenError():
             return HTTPException(status.HTTP_409_CONFLICT, IDENTITY_TAKEN)
+        case HandleTakenError():
+            return HTTPException(status.HTTP_409_CONFLICT, HANDLE_TAKEN)
     raise exc
 
 
@@ -95,11 +102,28 @@ async def callback(
     )
 
 
+@router.get("/handles/{handle}", response_model=HandleAvailability)
+async def handle_availability(
+    handle: Annotated[str, Path(max_length=40)], service: UserServiceDep
+) -> HandleAvailability:
+    """Whether a new account could take this ID, for the sign-up form to say so early.
+
+    Also false for an ID that is malformed or reserved. No sign-in needed: the form is
+    filled in before the account exists, and a handle is public anyway.
+    """
+    handle = normalize_handle(handle)
+    return HandleAvailability(handle=handle, available=await service.handle_available(handle))
+
+
 @router.post("/oauth/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 async def signup(body: OAuthSignupRequest, service: OAuthServiceDep) -> TokenResponse:
-    """Create the account for a new LINE/Google user with the profile fields they entered."""
+    """Create the account for a new LINE/Google user with the profile fields they entered.
+
+    409 `handle_taken`: someone has this ID; the same sign-up token works with another.
+    """
     profile = SocialProfile(
         nickname=body.nickname,
+        handle=body.handle,
         birth_date=body.birth_date,
         home_area=body.home_area,
     )

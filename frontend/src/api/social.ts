@@ -1,4 +1,4 @@
-import type { FriendRequests, FriendshipState, Member, UserProfile } from "../types/api";
+import type { FoundUser, FriendRequests, FriendshipState, Member, UserProfile } from "../types/api";
 import { apiDelete, apiGet, apiPost, apiPut } from "./client";
 
 export const listFriends = () => apiGet<Member[]>("/friends");
@@ -13,5 +13,7 @@ export const listBlocks = () => apiGet<Member[]>("/blocks");
 export const blockUser = (userId: number) => apiPut<void>(`/blocks/${userId}`, undefined);
 export const unblockUser = (userId: number) => apiDelete(`/blocks/${userId}`);
 
-export const searchUsers = (nickname: string) => apiGet<Member[]>("/users", { nickname });
+/** `@kenta_okinawa` looks up that exact ID; anything else searches nicknames. */
+export const searchUsers = (term: string) =>
+  apiGet<FoundUser[]>("/users", term.startsWith("@") ? { handle: term } : { nickname: term });
 export const getUserProfile = (id: number) => apiGet<UserProfile>(`/users/${id}`);

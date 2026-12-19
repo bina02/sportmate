@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, EmailStr, Field
 
-from app.schemas.user import HomeArea, MyProfile, Nickname
+from app.schemas.user import Handle, HomeArea, MyProfile, Nickname
 
 # Length over composition rules (NIST SP 800-63B). The upper bound only stops
 # someone from posting megabytes to the hashing function.
@@ -17,6 +17,8 @@ class PasswordAccountData(BaseModel):
     email: EmailStr
     password: Password
     nickname: Nickname
+    # Left out, the account gets a random one (`user_3f9a1c20be`).
+    handle: Handle | None = None
     birth_date: date
     home_area: HomeArea = None
 

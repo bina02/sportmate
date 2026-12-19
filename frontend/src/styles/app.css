@@ -308,6 +308,12 @@ span.chip { cursor: default; }
 /* Forms */
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--color-muted); }
 .field > .hint { font-size: 12px; }
+.hint.success { color: var(--color-success); }
+.hint.danger { color: var(--color-danger); }
+.handle-input { position: relative; display: flex; align-items: center; }
+.handle-input > span { position: absolute; left: 14px; color: var(--color-muted); font-size: 16px; pointer-events: none; }
+.handle-input > .input { flex: 1; padding-left: 32px; }
+.row-sub { display: block; color: var(--color-muted); font-size: 12px; }
 .input, .select, .textarea {
   min-height: 44px;
   width: 100%;

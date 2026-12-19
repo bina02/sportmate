@@ -4,6 +4,9 @@ import { apiDelete, apiGet, apiPatch, apiPost, apiPut, apiUpload } from "./clien
 export const getMe = () => apiGet<MyProfile>("/users/me");
 export const updateMe = (changes: ProfileUpdate) => apiPatch<MyProfile>("/users/me", changes);
 export const replaceMySports = (sports: UserSport[]) => apiPut<MyProfile>("/users/me/sports", { sports });
+/** Whether a new account, or a change of ID, could take this handle. */
+export const checkHandle = (handle: string) =>
+  apiGet<{ handle: string; available: boolean }>(`/auth/handles/${encodeURIComponent(handle)}`);
 export const getUser = (id: number) => apiGet<PublicProfile>(`/users/${id}`);
 export const listMyFriends = () => apiGet<Member[]>("/users/me/friends");
 

@@ -22,6 +22,18 @@ class Member(BaseModel):
         return cls(id=user.id, nickname=user.nickname, avatar_url=user.avatar_url)
 
 
+class FoundUser(Member):
+    """A search result. The handle tells apart people with the same nickname."""
+
+    handle: str
+
+    @classmethod
+    def from_user(cls, user: User) -> Self:
+        return cls(
+            id=user.id, nickname=user.nickname, avatar_url=user.avatar_url, handle=user.handle
+        )
+
+
 class JoinRequest(BaseModel):
     guests: int = Field(
         0, ge=0, le=MAX_GUESTS, description="Friends without an account coming with you"
