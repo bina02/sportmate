@@ -194,6 +194,55 @@ class ParticipationRepository:
             groups.setdefault(row.waitlist_no, []).append(row)
         return list(groups.values())
 
+    async def live_games_overlapping(
+        self, user_id: int, starts_at: datetime, ends_at: datetime
+    ) -> Sequence[Game]:
+        """The user's live games (joined, waiting or pending) that overlap the slot.
+
+        The same rule as `ScheduleRepository.busy_user_ids`: back-to-back games do not
+        overlap.
+        """
+        stmt = (
+            select(Game)
+            .join(Participation, Participation.game_id == Game.id)
+            .where(
+                Participation.user_id == user_id,
+                Participation.status.in_(ACTIVE_STATUSES),
+                Game.status.in_(LIVE_GAME_STATUSES),
+                Game.starts_at < ends_at,
+                Game.ends_at > starts_at,
+            )
+            .order_by(Game.starts_at, Game.id)
+        )
+        return (await self._session.scalars(stmt)).all()
+
+    async def has_waiting(self, game_id: int) -> bool:
+        """Whether anyone is on the game's waitlist."""
+        stmt = select(
+            select(Participation.id)
+            .where(
+                Participation.game_id == game_id,
+                Participation.status == ParticipationStatus.WAITLISTED,
+            )
+            .exists()
+        )
+        return bool(await self._session.scalar(stmt))
+
+    async def lock_pending_larger_than(self, game_id: int, seats: int) -> Sequence[Participation]:
+        """Requests waiting for the host that ask for more than `seats` seats, locked."""
+        stmt = (
+            select(Participation)
+            .where(
+                Participation.game_id == game_id,
+                Participation.status == ParticipationStatus.PENDING,
+                Participation.guest_count + 1 > seats,
+            )
+            .order_by(Participation.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        return (await self._session.scalars(stmt)).all()
+
     async def game_ids_with_due_confirmations(self, now: datetime) -> list[int]:
         """Games with a brought-along player whose time to say yes is up."""
         stmt = (

@@ -8,8 +8,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from app.domain.enums import ParticipationStatus
+from app.domain.enums import JoinPolicy, ParticipationStatus
 from app.domain.errors import GameNotFoundError
+from app.domain.waitlist import keeps_seats_for_first_in_line
 from app.models import Game, Participation, User
 from app.repositories.game_repository import GameRepository
 from app.repositories.participation_repository import ParticipationRepository
@@ -52,6 +53,9 @@ class RosterView:
     my_group: list[Participation]
     offers: dict[int, datetime]
     waitlist_positions: dict[int, int]
+    # The free seats are being kept for the first group in line: a new application
+    # joins the waitlist even though the game is not full.
+    line_goes_first: bool = False
 
 
 @dataclass(frozen=True)
@@ -119,11 +123,19 @@ class ParticipationQueryService:
                 me = await self._participations.active_of_user(game_id, viewer.id)
             if me is not None and me.group_id is not None:
                 my_group = list(await self._participations.active_in_group(game_id, me.group_id))
+        waitlist_count = counts.get(ParticipationStatus.WAITLISTED, 0)
         return RosterView(
             game=game,
             joined=joined,
             pending_count=counts.get(ParticipationStatus.PENDING, 0),
-            waitlist_count=counts.get(ParticipationStatus.WAITLISTED, 0),
+            waitlist_count=waitlist_count,
+            line_goes_first=(
+                waitlist_count > 0
+                and game.join_policy == JoinPolicy.FREE
+                and keeps_seats_for_first_in_line(
+                    datetime.now(UTC), game.starts_at, game.current_count, game.min_players
+                )
+            ),
             pending=pending,
             waitlist=waitlist,
             me=me,
@@ -133,6 +145,10 @@ class ParticipationQueryService:
                 self._participations, [*(waitlist or []), *([me] if me else []), *my_group]
             ),
         )
+
+    async def overlapping(self, user: User, starts_at: datetime, ends_at: datetime) -> list[Game]:
+        """The player's live games that overlap a slot, soonest first."""
+        return list(await self._participations.live_games_overlapping(user.id, starts_at, ends_at))
 
     async def games_of(
         self, user: User, *, upcoming: bool, limit: int, offset: int

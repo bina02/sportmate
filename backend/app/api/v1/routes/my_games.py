@@ -1,9 +1,10 @@
+from datetime import datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 
 from app.api.deps import AttendanceServiceDep, CurrentUserDep, ParticipationQueryServiceDep
-from app.schemas.participation import MonthRecordRead, MyGameRead
+from app.schemas.participation import MonthRecordRead, MyGameRead, OverlappingGame
 
 router = APIRouter(prefix="/users/me/games", tags=["participations"])
 
@@ -36,3 +37,27 @@ async def my_month_record(user: CurrentUserDep, service: AttendanceServiceDep) -
     through every past game for three numbers.
     """
     return MonthRecordRead.build(await service.month_record(user))
+
+
+@router.get("/overlapping", response_model=list[OverlappingGame])
+async def my_overlapping_games(
+    user: CurrentUserDep,
+    service: ParticipationQueryServiceDep,
+    starts_at: Annotated[datetime, Query(description="Start of the slot, with a UTC offset")],
+    ends_at: Annotated[datetime, Query(description="End of the slot, with a UTC offset")],
+) -> list[OverlappingGame]:
+    """The player's own live games (joined, waiting or pending) that overlap a slot.
+
+    Lets the form for posting a game say so on the step where the time is entered,
+    instead of only when the game is refused with 409 at the end. Back-to-back games
+    do not overlap.
+    """
+    if starts_at.tzinfo is None or ends_at.tzinfo is None:
+        raise HTTPException(422, "starts_at and ends_at need a UTC offset")
+    if ends_at <= starts_at:
+        raise HTTPException(422, "ends_at must be after starts_at")
+    games = await service.overlapping(user, starts_at, ends_at)
+    return [
+        OverlappingGame(id=g.id, title=g.title, starts_at=g.starts_at, ends_at=g.ends_at)
+        for g in games
+    ]

@@ -44,6 +44,10 @@ async def search_games(
     friends: Annotated[
         bool, Query(description="Only games a friend hosts or has joined (signed-in)")
     ] = False,
+    exclude_mine: Annotated[
+        bool,
+        Query(description="Leave out games the viewer hosts or has applied to (signed-in)"),
+    ] = False,
     within_hours: Annotated[
         int | None, Query(ge=1, le=72, description="Only games starting in the next N hours")
     ] = None,
@@ -84,6 +88,7 @@ async def search_games(
         only_with_seats=has_seats,
         viewer=viewer,
         only_with_friends=friends,
+        exclude_own=exclude_mine,
         within_hours=within_hours,
         near=near,
         radius_km=radius_km,

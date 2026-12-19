@@ -7,6 +7,7 @@ from app.domain.enums import Attendance
 from tests.conftest import bearer
 from tests.test_attendance import check_in, end_review, finalize, result
 from tests.test_min_players import move_start
+from tests.test_notifications import inbox
 from tests.test_participations import (
     answer,
     create_game,
@@ -184,3 +185,93 @@ async def test_guests_who_do_not_come_count_against_the_player(client, host, sig
     assert (await result(game, sato)).attendance == Attendance.ATTENDED
     assert (await result(game, other)).attendance == Attendance.ATTENDED
     assert (await report_guests(client, game, host, sato, False)).status_code == 422  # closed
+
+
+async def test_a_free_seat_waits_for_the_group_first_in_line(client, host, signup):
+    """A group that needs two seats is not passed over by someone who arrives later."""
+    game = await create_game(client, host, capacity=8, max_guests=3, min_players=2)
+    seated = [await signup(nickname=f"p{i}") for i in range(5)]
+    for player in seated:
+        await joined_ok(client, game, player)
+    tanaka, alone = await signup(nickname="田中"), await signup(nickname="ひとり")
+
+    (entry,) = (await join_with(client, game, tanaka, 2)).json()
+    assert entry["status"] == "WAITLISTED"  # 3 needed, 2 left
+    assert (await roster(client, game))["line_goes_first"] is True
+    # One seat would fit, but the two free seats are waiting for 田中's group.
+    (entry,) = await joined_ok(client, game, alone)
+    assert (entry["status"], entry["waitlist_position"]) == ("WAITLISTED", 2)
+    assert await game_state(client, game) == (6, "OPEN")
+
+    # One more seat frees up: three in all, and the group goes in first.
+    await leave(client, game, seated[0])
+    me = (await roster(client, game, tanaka))["me"]
+    assert (me["status"], me["guest_count"]) == ("JOINED", 2)
+    assert (await roster(client, game, alone))["me"]["status"] == "WAITLISTED"
+    assert await game_state(client, game) == (8, "CONFIRMED")
+
+
+async def test_close_to_the_start_a_free_seat_goes_to_whoever_fits(client, host, signup):
+    game = await create_game(client, host, capacity=8, max_guests=3, min_players=2)
+    for i in range(5):
+        await joined_ok(client, game, await signup(nickname=f"p{i}"))
+    tanaka, alone = await signup(nickname="田中"), await signup(nickname="ひとり")
+    assert (await join_with(client, game, tanaka, 2)).json()[0]["status"] == "WAITLISTED"
+
+    # Inside three hours an empty seat can no longer wait: filling the game comes first.
+    await move_start(game, hours_ahead=2.5)
+    assert (await roster(client, game))["line_goes_first"] is False
+    assert (await joined_ok(client, game, alone))[0]["status"] == "JOINED"
+    assert await game_state(client, game) == (7, "OPEN")
+
+
+async def test_a_request_with_guests_is_withdrawn_when_the_seats_run_short(client, host, signup):
+    """It could no longer be approved, and would wait for the host for ever."""
+    game = await create_game(client, host, capacity=6, max_guests=2, guests_need_approval=True)
+    tanaka = await signup(nickname="田中")
+    (entry,) = (await join_with(client, game, tanaka, 2)).json()
+    assert entry["status"] == "PENDING"  # 3 seats asked, 5 left
+
+    await joined_ok(client, game, await signup())
+    await joined_ok(client, game, await signup())
+    assert (await roster(client, game, tanaka))["me"]["status"] == "PENDING"  # 3 left: still fits
+    await joined_ok(client, game, await signup())
+    assert (await roster(client, game, tanaka))["me"] is None  # 2 left: withdrawn
+    assert (await roster(client, game, host))["pending"] == []
+    rejected = [n for n in await inbox(client, tanaka) if n["kind"] == "REQUEST_REJECTED"]
+    assert [n["data"]["reason"] for n in rejected] == ["NOT_ENOUGH_SEATS"]
+
+    # Withdrawn, not rejected: they may come back with fewer guests.
+    (entry,) = (await join_with(client, game, tanaka, 1)).json()
+    assert entry["status"] == "PENDING"
+    assert (await answer(client, game, host, entry["id"], "approve")).status_code == 204
+    assert await game_state(client, game) == (6, "CONFIRMED")
+
+
+async def test_dropping_the_guests_no_longer_needs_the_hosts_answer(client, host, signup):
+    game = await create_game(client, host, capacity=6, max_guests=2, guests_need_approval=True)
+    tanaka = await signup(nickname="田中")
+    assert (await join_with(client, game, tanaka, 2)).json()[0]["status"] == "PENDING"
+
+    # Fewer guests is still an application with guests.
+    assert (await set_guests(client, game, tanaka, 1)).status_code == 204
+    assert (await roster(client, game, tanaka))["me"]["status"] == "PENDING"
+    # Alone, the player would have been seated at once.
+    assert (await set_guests(client, game, tanaka, 0)).status_code == 204
+    me = (await roster(client, game, tanaka))["me"]
+    assert (me["status"], me["guest_count"]) == ("JOINED", 0)
+    assert await game_state(client, game) == (2, "OPEN")
+    assert (await roster(client, game, host))["pending"] == []
+
+
+async def test_a_waiting_player_who_drops_guests_is_seated_if_they_now_fit(client, host, signup):
+    game = await create_game(client, host, capacity=6, max_guests=2)
+    for _ in range(3):
+        await joined_ok(client, game, await signup())
+    tanaka = await signup(nickname="田中")
+    assert (await join_with(client, game, tanaka, 2)).json()[0]["status"] == "WAITLISTED"
+
+    assert (await set_guests(client, game, tanaka, 1)).status_code == 204
+    me = (await roster(client, game, tanaka))["me"]
+    assert (me["status"], me["guest_count"]) == ("JOINED", 1)
+    assert await game_state(client, game) == (6, "CONFIRMED")

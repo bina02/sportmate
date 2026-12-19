@@ -77,7 +77,13 @@ export function gameTimeProblem(date: string, start: string, end: string, now = 
   const startsAt = new Date(starts_at).getTime();
   if (startsAt <= now.getTime()) return "開始時刻がすでに過ぎています。これから始まる日時を選んでください。";
   if (startsAt > now.getTime() + MAX_LEAD_TIME_MS) return "試合は90日先までしか作成できません。";
-  if (new Date(ends_at).getTime() - startsAt > MAX_DURATION_MS) return "試合時間は最長12時間です。";
+  if (new Date(ends_at).getTime() - startsAt > MAX_DURATION_MS) {
+    // An end at or before the start was read as the next day: say so, since the host
+    // most likely mistyped the end and never meant a game of 20 hours.
+    return endsNextDay(start, end)
+      ? `終了時刻(${end})が開始時刻(${start})より前になっています。終了時刻を開始より後にしてください。日をまたぐ試合は最長12時間までです。`
+      : "試合時間は最長12時間です。終了時刻を確認してください。";
+  }
   return null;
 }
 

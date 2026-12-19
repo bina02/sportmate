@@ -16,6 +16,7 @@ from app.domain.enums import (
 from app.models import Game, Participation, Sport, Venue
 from app.models._types import Geography
 from app.models.game import LIVE_GAME_STATUSES
+from app.models.participation import ACTIVE_STATUSES
 from app.repositories.block_repository import blocked_ids
 from app.repositories.friendship_repository import friend_ids
 
@@ -43,6 +44,8 @@ class GameFilters:
     viewer_id: int | None = None
     # Only games a friend of the viewer hosts or has joined.
     only_with_friends: bool = False
+    # Leave out the games the viewer hosts, is in, waits for or has asked to join.
+    exclude_viewers_own: bool = False
     # Measure each game's distance from here (metres).
     near: GeoPoint | None = None
     # Only games within this many metres of `near`.
@@ -119,6 +122,7 @@ class GameRepository:
             Game.starts_at,
             Game.join_policy,
             Game.host_id,
+            Game.min_players,
         ).where(Game.id == game_id)
         return (await self._session.execute(stmt)).one_or_none()
 
@@ -217,6 +221,17 @@ class GameRepository:
                 )
                 # The host holds a JOINED row too, so this covers games friends host.
                 stmt = stmt.where(friend_joined)
+            if filters.exclude_viewers_own:
+                mine = (
+                    select(Participation.id)
+                    .where(
+                        Participation.game_id == Game.id,
+                        Participation.user_id == filters.viewer_id,
+                        Participation.status.in_(ACTIVE_STATUSES),
+                    )
+                    .exists()
+                )
+                stmt = stmt.where(Game.host_id != filters.viewer_id, ~mine)
         if filters.near is not None and filters.within_m is not None:
             here = _point(literal(filters.near.lng), literal(filters.near.lat))
             stmt = stmt.where(func.ST_DWithin(_game_point(), here, filters.within_m))

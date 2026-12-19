@@ -294,7 +294,12 @@ export type Roster = {
   waitlist: Participation[] | null;
   me: Participation | null;
   my_group: Participation[];
+  /** Free seats are kept for the first group on the waitlist: a new application joins the line. */
+  line_goes_first: boolean;
 };
+
+/** One of the player's own games at an overlapping time. */
+export type OverlappingGame = { id: number; title: string; starts_at: string; ends_at: string };
 
 /** The player's month in numbers, from the games they attended (Okinawa calendar). */
 export type MonthRecord = {

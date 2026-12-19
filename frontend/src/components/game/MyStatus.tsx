@@ -68,7 +68,12 @@ export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, 
             {me.status === "JOINED" ? "参加が確定しています" : PARTICIPATION_STATUS_LABELS[me.status]}
             {me.status === "WAITLISTED" && me.waitlist_position && `・${me.waitlist_position}番目`}
           </div>
-          {me.status === "PENDING" && <p className="muted">ホストの承認をお待ちください。</p>}
+          {me.status === "PENDING" && (
+            <p className="muted">
+              まだ参加は確定していません。ホストが承認すると確定し、通知でお知らせします。
+              {me.guest_count > 0 && "残り枠が申し込んだ人数より少なくなると、申し込みは自動で取り消されます。"}
+            </p>
+          )}
           {me.status === "WAITLISTED" && <p className="muted">空きが出ると順番に通知でお知らせします。</p>}
         </>
       )}

@@ -8,7 +8,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { useReferenceData } from "../../hooks/useReferenceData";
 import { GAME_LEVEL_LABELS, JOIN_POLICY_LABELS } from "../../labels";
 import { formatGameTime, okinawaDate, toGameTimes } from "../../time";
-import type { PracticeGame } from "../../tutorial";
+import { practiceGame, type PracticeGame } from "../../tutorial";
 import type { GameSummary } from "../../types/api";
 
 /** What the practice screens show of a game: the same fields as a real game page. */
@@ -47,15 +47,29 @@ export function ownGame(game: PracticeGame, nickname: string): PracticeGameInfo 
   };
 }
 
-/** The coach's game the player joins in step 2: tomorrow evening, three seats left. */
-export function coachGame(sport: { code: string; name: string }): PracticeGameInfo {
+/**
+ * When the coach's game is: tomorrow evening, or the evening after when the player's own
+ * practice game is at that time. In a real game the two would clash and the second
+ * application would be refused, so the practice does not show that.
+ */
+function coachGameTimes(own: PracticeGame | null): { starts_at: string; ends_at: string } {
+  const slot = (days: number) => toGameTimes(okinawaDate(days), "19:00", "21:00");
+  const tomorrow = slot(1);
+  if (!own) return tomorrow;
+  const mine = toGameTimes(own.date, own.startTime, own.endTime);
+  const overlaps = mine.starts_at < tomorrow.ends_at && mine.ends_at > tomorrow.starts_at;
+  return overlaps ? slot(2) : tomorrow;
+}
+
+/** The coach's game the player joins in step 2: an evening soon, three seats left. */
+export function coachGame(sport: { code: string; name: string }, own: PracticeGame | null = null): PracticeGameInfo {
   return {
     id: 0,
     title: `${sport.name}しませんか・初心者歓迎`,
     sport,
     area: "那覇市",
     place_name: "練習用コート",
-    ...toGameTimes(okinawaDate(1), "19:00", "21:00"),
+    ...coachGameTimes(own),
     capacity: 10,
     current_count: 7,
     remaining: 3,
@@ -81,7 +95,7 @@ export function useCoachGame(): PracticeGameInfo {
   const { sports } = useReferenceData();
   const code = user?.sports[0]?.sport;
   const sport = sports.find((s) => s.code === code);
-  return coachGame(sport ? { code: sport.code, name: sport.name } : FALLBACK_SPORT);
+  return coachGame(sport ? { code: sport.code, name: sport.name } : FALLBACK_SPORT, practiceGame());
 }
 
 /**

@@ -133,6 +133,7 @@ class GameService:
         near: GeoPoint | None = None,
         radius_km: float | None = None,
         nearest_first: bool = False,
+        exclude_own: bool = False,
     ) -> list[tuple[Game, float | None]]:
         """Upcoming games that are still on, soonest (or nearest) first.
 
@@ -157,5 +158,6 @@ class GameService:
             near=near,
             within_m=radius_km * 1000 if radius_km is not None else None,
             order_by_distance=nearest_first,
+            exclude_viewers_own=exclude_own,
         )
         return await self._games.search(filters, limit=limit, offset=offset)

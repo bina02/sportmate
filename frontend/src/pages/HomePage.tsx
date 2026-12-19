@@ -30,16 +30,17 @@ export function HomePage() {
   const practice = !!user && !skipped && practicePending();
 
   // Your sports first; if none of them has a game, the soonest open games. The server
-  // picks them (has_seats, sports, limit), so only the five shown are fetched.
+  // picks them (has_seats, sports, limit), so only the five shown are fetched. Games you
+  // host or have already applied to are left out: those are under 次の試合 and マイ試合.
   const picked = useQuery({
     queryKey: ["games", "home", sports, user?.id ?? null],
-    queryFn: () => searchGames({ sports, has_seats: true, limit: FEATURED }),
+    queryFn: () => searchGames({ sports, has_seats: true, exclude_mine: !!user, limit: FEATURED }),
     enabled: sports !== "",
   });
   const usePicked = sports !== "" && !(picked.isSuccess && picked.data.length === 0);
   const soonest = useQuery({
     queryKey: ["games", "home", "", user?.id ?? null],
-    queryFn: () => searchGames({ has_seats: true, limit: FEATURED }),
+    queryFn: () => searchGames({ has_seats: true, exclude_mine: !!user, limit: FEATURED }),
     enabled: !usePicked,
   });
   const games = usePicked ? picked : soonest;

@@ -18,10 +18,20 @@ unasked would make them a no-show, so they are asked first.
 - **Order.** Each application draws a number from a database sequence when it reaches
   the server, before it waits for anything. The waitlist is ordered by that number.
   People who apply together share one number.
-- **Groups.** A group moves up only when there is room for all of it. If fewer seats
-  are free, the group keeps its place and the seat goes to the next in line who fits.
-  Seats that nobody waiting can use become free, and a new applicant who fits may take
-  them.
+- **Groups.** A group (a player and their guests) moves up only when there is room for
+  all of it.
+  - *More than 3 hours before the start, and the game has its minimum:* seats the
+    first group in line cannot use yet are kept for it. They show as free, but nobody
+    behind the group is seated first, and a new applicant who would fit joins the line
+    instead (`line_goes_first` on the roster tells the app to say so). Otherwise a
+    group of three could be passed over every time a single seat frees up.
+  - *Within 3 hours, or while the game is below `min_players`:* filling the game comes
+    first. The group keeps its place, the seat goes to the next in line who fits, and
+    seats nobody waiting can use are open to new applicants.
+
+  The rule is `keeps_seats_for_first_in_line` in `app/domain/waitlist.py`. When the
+  three-hour mark passes, the worker's "fill free seats" job offers the kept seats to
+  whoever fits.
 - **A held seat is taken.** While a seat is held for someone it counts towards
   `current_count`, so the game stays full and new applications are waitlisted.
   `current_count` = joined players + held seats.

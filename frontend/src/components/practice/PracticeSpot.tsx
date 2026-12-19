@@ -8,8 +8,8 @@ import { Sheet } from "../ui/Sheet";
 const STEPS = ["試合を作ってみる", "コーチの試合に参加する", "チャットであいさつ"];
 
 /**
- * The practice at the top of home for a new player, with a coach's note under it:
- * post a game, then join the coach's game and say hello in its chat.
+ * The practice at the top of home for a new player: post a game, then join the coach's
+ * game and say hello in its chat. A line under the card says nobody sees it and skips it.
  * Right after signing up, its explanation opens by itself the first time home shows.
  */
 export function PracticeSpot({ onSkip }: { onSkip: () => void }) {
@@ -53,12 +53,13 @@ export function PracticeSpot({ onSkip }: { onSkip: () => void }) {
           </div>
         </div>
       </div>
-      <div className="practice-tip" role="note">
-        <div className="practice-tip-kicker">チュートリアル</div>
-        <div className="strong">{created ? "次はコーチの試合に参加しよう" : "まずは練習してみよう"}</div>
-        <p className="muted small">本番と同じ画面で、試合を作って参加するまでを体験できます。誰にも公開・通知されません。</p>
+      {/* One card only: what was a second チュートリアル card is a line under it. */}
+      <div className="practice-note">
+        <p className="muted small grow">
+          {created ? "次はコーチの試合に参加しよう。" : "本番と同じ画面で練習できます。"}誰にも公開・通知されません。
+        </p>
         <button
-          className="text-btn muted small self-end"
+          className="text-btn muted small"
           onClick={() => {
             finishPractice();
             onSkip();
