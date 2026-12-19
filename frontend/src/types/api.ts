@@ -105,6 +105,8 @@ export type CancelReason = "NOT_ENOUGH_PLAYERS" | "HOST_WITHDREW" | "HOST_CANCEL
 export type GameSummary = {
   id: number;
   title: string;
+  /** ひとこと: the host's one line about the game. */
+  tagline: string | null;
   sport: { code: string; name: string };
   area: string | null;
   place_name: string;
@@ -151,6 +153,8 @@ export type PinnedLocation = { lat: number; lng: number; note: string; area: str
 export type GameCreate = {
   title: string;
   sport: string;
+  /** ひとこと: one line that sets the mood, at most 30 characters. */
+  tagline?: string;
   /** Required with sport "other" (その他), the host's own name for it. */
   sport_name?: string;
   venue_id?: number;

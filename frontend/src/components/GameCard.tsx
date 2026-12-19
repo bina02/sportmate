@@ -76,6 +76,7 @@ export function GameCard({ game, tags, children }: { game: GameSummary; tags?: R
       <div className="grow stack tight game-text">
         <span className="when">{formatGameTime(game.starts_at, game.ends_at)}</span>
         <div className="title">{game.title}</div>
+        {game.tagline && <div className="tagline ellipsis">{game.tagline}</div>}
         <div className="meta-line">
           {game.distance_m != null && <span className="nowrap distance">{formatDistance(game.distance_m)}</span>}
           <span className="ellipsis">{game.place_name}</span>
@@ -118,6 +119,7 @@ export function FeaturedGameCard({ game }: { game: GameSummary }) {
             <span className="tag on-photo">{GAME_LEVEL_LABELS[game.skill_level]}</span>
           </div>
           <div className="featured-title">{game.title}</div>
+          {game.tagline && <div className="featured-tagline ellipsis">{game.tagline}</div>}
           <div className="featured-meta">
             {formatGameTime(game.starts_at, game.ends_at)}・{game.place_name}
           </div>
