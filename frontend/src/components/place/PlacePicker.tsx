@@ -110,6 +110,32 @@ function MapPicker({ value, areas, onPick, onUseCurrentPosition, locating }: Pro
   );
 }
 
+/**
+ * Where a registered venue is, on the same map the pin picker uses. Read-only:
+ * the venue's position is fixed, so the map only shows it.
+ */
+export function VenueMap({ at, name }: { at: LatLng; name: string }) {
+  if (!GOOGLE_MAPS_API_KEY) return null;
+  return (
+    <APIProvider apiKey={GOOGLE_MAPS_API_KEY} language="ja" region="JP">
+      <div className="place-map" role="group" aria-label={`${name}の地図`}>
+        <Map defaultCenter={at} defaultZoom={16} mapId={GOOGLE_MAPS_MAP_ID} disableDefaultUI zoomControl clickableIcons={false}>
+          <VenueMarker at={at} name={name} />
+        </Map>
+      </div>
+    </APIProvider>
+  );
+}
+
+function VenueMarker({ at, name }: { at: LatLng; name: string }) {
+  const map = useMap();
+  // Follow the select: choosing another venue moves the map to it.
+  useEffect(() => {
+    map?.panTo(at);
+  }, [map, at.lat, at.lng]);
+  return <AdvancedMarker position={at} title={name} />;
+}
+
 /** Google's place search box, limited to Okinawa. */
 function PlaceSearch({ areas, onPick }: { areas: string[]; onPick: (p: PlacePick) => void }) {
   const places = useMapsLibrary("places");

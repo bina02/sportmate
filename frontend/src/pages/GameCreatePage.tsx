@@ -5,7 +5,7 @@ import { Screen } from "../components/layout/Screen";
 import { SportCover } from "../components/ui/SportCover";
 import { GOOGLE_MAPS_API_KEY } from "../components/place/okinawa";
 import { SportPicker } from "../components/game/SportPicker";
-import { PlacePicker } from "../components/place/PlacePicker";
+import { PlacePicker, VenueMap } from "../components/place/PlacePicker";
 import { basicsProblem, rosterProblem, showField, timeFieldsProblem, type FormProblem } from "../gameFormCheck";
 import { useGameForm, type GameDraft } from "../hooks/useGameForm";
 import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
@@ -244,21 +244,24 @@ export function GameCreatePage() {
             </button>
           </div>
           {draft.placeMode === "venue" ? (
-            <select
-              id="game-venue"
-              className="select"
-              aria-label="会場"
-              value={draft.venueId}
-              onChange={(e) => update({ venueId: e.target.value })}
-            >
-              <option value="">{draft.sport ? "会場を選択" : "先に種目を選んでください"}</option>
-              {form.venues.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                  {v.area ? `(${v.area})` : ""}
-                </option>
+            <div className="stack">
+              <select
+                id="game-venue"
+                className="select"
+                aria-label="会場"
+                value={draft.venueId}
+                onChange={(e) => update({ venueId: e.target.value })}
+              >
+                <option value="">{draft.sport ? "会場を選択" : "先に種目を選んでください"}</option>
+                {form.venues.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                    {v.area ? `(${v.area})` : ""}
+                  </option>
               ))}
-            </select>
+              </select>
+              {venue?.lat && venue.lng && <VenueMap at={{ lat: Number(venue.lat), lng: Number(venue.lng) }} name={venue.name} />}
+            </div>
           ) : (
             <div className="stack" id="game-pin" tabIndex={-1}>
               <PlacePicker
