@@ -111,8 +111,8 @@ function MapPicker({ value, areas, onPick, onUseCurrentPosition, locating }: Pro
 }
 
 /**
- * Where a registered venue is, on the same map the pin picker uses. Read-only:
- * the venue's position is fixed, so the map only shows it.
+ * Where a game is played (a registered venue, or the host's pin), on the same
+ * map the pin picker uses. Read-only: the map only shows the spot.
  */
 export function VenueMap({ at, name }: { at: LatLng; name: string }) {
   if (!GOOGLE_MAPS_API_KEY) return null;
