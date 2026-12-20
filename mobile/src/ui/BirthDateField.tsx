@@ -1,6 +1,8 @@
-import { useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import { useMemo, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { todayInOkinawa } from "../lib/time";
+import { Icon } from "./Icon";
+import { s as kit } from "./kit";
 import { C } from "./theme";
 import { WheelBand, WheelColumn } from "./WheelPicker";
 
@@ -36,12 +38,14 @@ function clamp(date: Ymd, max: Ymd): Ymd {
 }
 
 /**
- * Birth date field for the sign-up form: year, month and day wheels right in the form,
- * so picking a date that is decades back takes a few flicks and no sheet. The value stays
- * empty, and the middle row muted, until the person turns a wheel or taps a row.
+ * Birth date field for the sign-up form. It looks like the other inputs until it is
+ * tapped; then year, month and day wheels open right below it in the form, so picking a
+ * date decades back takes a few flicks and no sheet. Tapping the field again folds them.
+ * The value stays empty, and the middle row muted, until a wheel is turned or a row tapped.
  */
 export function BirthDateField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const max = useMemo(() => parse(latestAllowedBirthDate())!, []);
+  const [open, setOpen] = useState(false);
   const picked = parse(value);
   const current = picked ?? clamp(START, max);
 
@@ -55,37 +59,53 @@ export function BirthDateField({ value, onChange }: { value: string; onChange: (
   };
 
   return (
-    <View style={s.box}>
-      <View style={s.columns}>
-        <WheelBand rows={ROWS} />
-        <WheelColumn
-          accessibilityLabel="年"
-          width="38%"
-          rows={ROWS}
-          muted={!picked}
-          items={years.map((y) => `${y}年`)}
-          index={current.y - FIRST_YEAR}
-          onIndex={(i) => update({ y: years[i] })}
-        />
-        <WheelColumn
-          accessibilityLabel="月"
-          width="28%"
-          rows={ROWS}
-          muted={!picked}
-          items={months.map((m) => `${m}月`)}
-          index={current.m - 1}
-          onIndex={(i) => update({ m: i + 1 })}
-        />
-        <WheelColumn
-          accessibilityLabel="日"
-          width="28%"
-          rows={ROWS}
-          muted={!picked}
-          items={days.map((d) => `${d}日`)}
-          index={current.d - 1}
-          onIndex={(i) => update({ d: i + 1 })}
-        />
-      </View>
+    <View style={{ gap: 8 }}>
+      <Pressable
+        onPress={() => setOpen((o) => !o)}
+        style={[kit.input, kit.select, open && { borderColor: C.primary }]}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+      >
+        <Icon name="calendar" size={16} color={open ? C.primaryStrong : C.muted} />
+        <Text style={[kit.inputText, !picked && { color: C.muted }]}>{picked ? `${picked.y}年 ${picked.m}月 ${picked.d}日` : "年 / 月 / 日を選択"}</Text>
+        <View style={open && { transform: [{ rotate: "180deg" }] }}>
+          <Icon name="down" size={14} color={C.muted} />
+        </View>
+      </Pressable>
+      {open && (
+        <View style={s.box}>
+          <View style={s.columns}>
+            <WheelBand rows={ROWS} />
+            <WheelColumn
+              accessibilityLabel="年"
+              width="38%"
+              rows={ROWS}
+              muted={!picked}
+              items={years.map((y) => `${y}年`)}
+              index={current.y - FIRST_YEAR}
+              onIndex={(i) => update({ y: years[i] })}
+            />
+            <WheelColumn
+              accessibilityLabel="月"
+              width="28%"
+              rows={ROWS}
+              muted={!picked}
+              items={months.map((m) => `${m}月`)}
+              index={current.m - 1}
+              onIndex={(i) => update({ m: i + 1 })}
+            />
+            <WheelColumn
+              accessibilityLabel="日"
+              width="28%"
+              rows={ROWS}
+              muted={!picked}
+              items={days.map((d) => `${d}日`)}
+              index={current.d - 1}
+              onIndex={(i) => update({ d: i + 1 })}
+            />
+          </View>
+        </View>
+      )}
     </View>
   );
 }
