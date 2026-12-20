@@ -45,8 +45,10 @@ Never commit `.env`, `google-services.json` or `GoogleService-Info.plist`.
   (`expo-web-browser`). The app asks the server for a flow with `client: "app"`; the
   server marks its `state` with `app.`, and the web callback page
   (`frontend/src/pages/OAuthCallbackPage.tsx`) sends such a sign-in back to the app at
-  `sportmate://auth/callback/{provider}`. No new redirect URI has to be registered with
-  LINE or Google.
+  the app's link, which the app sends as `app_return` and the server carries in the
+  `state` (`sportmate://auth/callback/{provider}`, or an `exp://` link in Expo Go). No
+  new redirect URI has to be registered with LINE or Google. When LINE's own app does
+  the sign-in it comes back to Safari, and the link opens the app from there.
 - **Phone verification** uses React Native Firebase (native SMS, no reCAPTCHA). Add the
   app (`jp.sportmate.app`) to the same Firebase project as the web app and download its
   config files.

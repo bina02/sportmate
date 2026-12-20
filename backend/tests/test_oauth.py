@@ -1,5 +1,6 @@
 """Sign up / log in with LINE and Google, against fake providers (no network)."""
 
+import base64
 import time
 from urllib.parse import parse_qs, urlparse
 from uuid import uuid4
@@ -181,6 +182,27 @@ async def test_app_sign_in_marks_its_state_for_the_callback_page(client, fakes):
     r = await client.post("/api/v1/auth/oauth/google/callback", json=body)
     assert r.status_code == 200, r.text
     assert r.json()["result"] == "signup_required"
+
+
+async def test_app_sign_in_carries_the_apps_link_in_its_state(client, fakes):
+    link = "exp://abc-anonymous-8081.exp.direct/--/auth/callback"
+    r = await client.post(
+        "/api/v1/auth/oauth/line/start",
+        json={"purpose": "login", "client": "app", "app_return": link},
+    )
+    assert r.status_code == 200, r.text
+    state = parse_qs(urlparse(r.json()["authorize_url"]).query)["state"][0]
+    prefix, encoded, _ = state.split(".")
+    assert prefix == "app"
+    assert base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode() == link
+    assert len(state) <= 256
+    # Only the app's own links: the page must not send a code to a web site.
+    for bad in ["https://evil.example/x", "javascript:alert(1)", "sportmate://x?y=1"]:
+        r = await client.post(
+            "/api/v1/auth/oauth/line/start",
+            json={"purpose": "login", "client": "app", "app_return": bad},
+        )
+        assert r.status_code == 422, bad
 
 
 async def test_flow_token_is_bound_to_provider_and_purpose(client, fakes):

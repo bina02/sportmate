@@ -19,6 +19,14 @@ class OAuthStartRequest(BaseModel):
         description='"app": the mobile app started the sign-in; the web callback page '
         "hands the code to the app (sportmate://) instead of finishing it in the browser",
     )
+    app_return: str | None = Field(
+        None,
+        max_length=100,
+        pattern=r"^(sportmate|exps?)://[^\s?#]+$",
+        description='With client "app": the app\'s link the callback page hands the code to '
+        "(the provider name and query are added), such as sportmate://auth/callback, or "
+        "an exp:// link while the app runs in Expo Go. Default sportmate://auth/callback.",
+    )
 
 
 class OAuthStartResponse(BaseModel):

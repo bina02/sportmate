@@ -4,6 +4,8 @@
 // mobile/README.md); without them the native module has no app and verification is
 // reported as unavailable.
 
+import { TurboModuleRegistry } from "react-native";
+
 type FirebaseAuthModule = typeof import("@react-native-firebase/auth");
 type FirebaseAppModule = typeof import("@react-native-firebase/app");
 
@@ -12,6 +14,13 @@ let loaded: FirebaseAuthModule | null | undefined;
 /** The auth module, or null when this build has no Firebase (Expo Go, no config files). */
 function firebase(): FirebaseAuthModule | null {
   if (loaded !== undefined) return loaded;
+  // Ask first whether the native part is in this build: requiring the package without it
+  // (Expo Go) throws while the module loads, which the app's error handler reports as a
+  // crash even though the require is in a try.
+  if (!TurboModuleRegistry.get("NativeRNFBTurboApp")) {
+    loaded = null;
+    return loaded;
+  }
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const app = require("@react-native-firebase/app") as FirebaseAppModule;

@@ -9,7 +9,12 @@ declare const self: ServiceWorkerGlobalScope;
 // The app shell, served offline and updated in the background.
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
-registerRoute(new NavigationRoute(createHandlerBoundToURL("index.html"), { denylist: [/^\/api\//, /^\/media\//] }));
+// The sign-in callback always loads the current page from the network: an app sign-in
+// is handed back to the app there (OAuthCallbackPage), and an older cached version of
+// the page would not know how, ending the sign-in in the browser.
+registerRoute(
+  new NavigationRoute(createHandlerBoundToURL("index.html"), { denylist: [/^\/api\//, /^\/media\//, /^\/auth\/callback\//] }),
+);
 
 // A new version takes over as soon as it is installed.
 self.addEventListener("install", () => self.skipWaiting());

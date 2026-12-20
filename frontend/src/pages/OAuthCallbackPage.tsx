@@ -10,6 +10,26 @@ import type { AuthProviderName } from "../types/api";
 
 /** Marks the state of a sign-in the mobile app started (backend OAuthService.start). */
 const APP_STATE_PREFIX = "app.";
+const APP_RETURN_DEFAULT = "sportmate://auth/callback";
+const APP_RETURN_PATTERN = /^(sportmate|exps?):\/\/[^\s?#]+$/;
+
+/**
+ * The app's link for a sign-in it started: "app.<base64url link>.<random>" carries the
+ * link (an exp:// one in Expo Go); an older "app.<random>" means the installed app.
+ */
+function appReturnLink(state: string, provider: string, search: string): string {
+  const parts = state.slice(APP_STATE_PREFIX.length).split(".");
+  let base = APP_RETURN_DEFAULT;
+  if (parts.length === 2) {
+    try {
+      const decoded = atob(parts[0].replace(/-/g, "+").replace(/_/g, "/"));
+      if (APP_RETURN_PATTERN.test(decoded)) base = decoded;
+    } catch {
+      // not base64: keep the default
+    }
+  }
+  return `${base}/${provider}${search}`;
+}
 
 /** Where LINE/Google send the browser back with `?code=…&state=…`. */
 export function OAuthCallbackPage() {
@@ -23,6 +43,8 @@ export function OAuthCallbackPage() {
   // The sign-in came back to a browser that did not start it: offer to start it here.
   const [canRetry, setCanRetry] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  // A sign-in the app started: the link that takes the code back to the app.
+  const [appLink, setAppLink] = useState<string | null>(null);
   // The code works once; React's development double effect must not send it twice.
   const handled = useRef(false);
 
@@ -32,9 +54,12 @@ export function OAuthCallbackPage() {
     const code = params.get("code");
     const state = params.get("state");
     if (state?.startsWith(APP_STATE_PREFIX)) {
-      // The mobile app started this sign-in in the system browser: give the code back
-      // to it. The app checks the state and finishes the sign-in itself.
-      window.location.replace(`sportmate://auth/callback/${provider}${window.location.search}`);
+      // The mobile app started this sign-in: give the code back to it. The app checks
+      // the state and finishes the sign-in itself. This also runs in Safari when LINE's
+      // app came back there instead of to the app's sign-in browser.
+      const link = appReturnLink(state, provider, window.location.search);
+      setAppLink(link);
+      window.location.replace(link);
       return;
     }
     const flow = takePendingFlow(state);
@@ -78,6 +103,18 @@ export function OAuthCallbackPage() {
       .catch((err) => setError(loginErrorMessage(err, provider)));
   }, [provider, params, acceptSession, navigate, queryClient]);
 
+  if (appLink) {
+    return (
+      <Screen title={`${PROVIDER_LABELS[provider] ?? ""}ログイン`}>
+        <div className="stack">
+          <p className="muted">アプリに戻っています。開かないときは、下のボタンを押してください。</p>
+          <a className="btn" href={appLink}>
+            アプリに戻る
+          </a>
+        </div>
+      </Screen>
+    );
+  }
   if (!error) return <Loading />;
   return (
     <Screen title={`${PROVIDER_LABELS[provider] ?? ""}ログイン`} back={backTo}>

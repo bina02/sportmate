@@ -48,7 +48,15 @@ export default function LoginScreen() {
         locations={[0, 0.22, 0.42, 0.66, 1]}
         style={StyleSheet.absoluteFill}
       />
-      <ScrollView contentContainerStyle={[s.bottom, { paddingBottom: insets.bottom + 44 }]} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[s.bottom, { paddingBottom: insets.bottom + 44 }]}
+        keyboardShouldPersistTaps="handled"
+        // Fixed like the web's login screen; only the email form (no providers) may need to scroll.
+        scrollEnabled={noProviders}
+        bounces={false}
+        overScrollMode="never"
+        showsVerticalScrollIndicator={false}
+      >
         <View style={s.logo}>
           <AppLogo size={42} />
           <Text style={s.logoText}>SportMate</Text>

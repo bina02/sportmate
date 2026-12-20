@@ -13,6 +13,7 @@ Flow (docs/auth.md):
    the age check, nickname); `complete_signup` then creates the user.
 """
 
+import base64
 import secrets
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -108,15 +109,23 @@ class OAuthService:
             raise UnknownProviderError(name)
         return provider
 
-    def start(self, provider_name: str, purpose: str, client: str = "web") -> tuple[str, str]:
+    def start(
+        self, provider_name: str, purpose: str, client: str = "web", app_return: str | None = None
+    ) -> tuple[str, str]:
         """Return (authorize URL, flow token) for `purpose` "login" or "link".
 
         The provider can only send the browser back to the web app's callback page. For a
         sign-in the mobile app started (`client` "app"), the state starts with APP_STATE_PREFIX,
-        which tells that page to hand the code over to the app.
+        which tells that page to hand the code over to the app. `app_return`, the app's own
+        link (an exp:// one in Expo Go), rides in the state too: "app.<base64url link>.<random>".
         """
         provider = self._provider(provider_name)
-        state = (APP_STATE_PREFIX if client == "app" else "") + secrets.token_urlsafe(24)
+        state = secrets.token_urlsafe(24)
+        if client == "app":
+            link = ""
+            if app_return:
+                link = base64.urlsafe_b64encode(app_return.encode()).decode().rstrip("=") + "."
+            state = APP_STATE_PREFIX + link + state
         nonce = secrets.token_urlsafe(24)
         # RFC 7636: 43-128 characters; 48 random bytes encode to 64.
         verifier = secrets.token_urlsafe(48)
