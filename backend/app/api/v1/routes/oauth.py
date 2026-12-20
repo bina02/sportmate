@@ -76,7 +76,9 @@ async def start(
 ) -> OAuthStartResponse:
     """URL to send the browser to, and the token to send back with the returned code."""
     try:
-        url, flow_token = service.start(provider, body.purpose, client=body.client)
+        url, flow_token = service.start(
+            provider, body.purpose, client=body.client, app_return=body.app_return
+        )
     except UnknownProviderError as exc:
         raise _flow_errors(exc) from None
     return OAuthStartResponse(authorize_url=url, flow_token=flow_token)
