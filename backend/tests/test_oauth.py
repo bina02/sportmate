@@ -164,6 +164,25 @@ async def test_state_must_match(client, fakes):
     assert code in google.accounts  # never exchanged
 
 
+async def test_app_sign_in_marks_its_state_for_the_callback_page(client, fakes):
+    google, _ = fakes
+    r = await client.post(
+        "/api/v1/auth/oauth/google/start", json={"purpose": "login", "client": "app"}
+    )
+    assert r.status_code == 200, r.text
+    state = parse_qs(urlparse(r.json()["authorize_url"]).query)["state"][0]
+    assert state.startswith("app.")
+    # The web's own sign-ins are not marked, so the page finishes them itself.
+    web_state, _ = await start(client, "google")
+    assert not web_state.startswith("app.")
+    # The app finishes the sign-in with the same callback as the web.
+    code, _ = google.issue(email=unique_email())
+    body = {"code": code, "state": state, "flow_token": r.json()["flow_token"]}
+    r = await client.post("/api/v1/auth/oauth/google/callback", json=body)
+    assert r.status_code == 200, r.text
+    assert r.json()["result"] == "signup_required"
+
+
 async def test_flow_token_is_bound_to_provider_and_purpose(client, fakes):
     google, line = fakes
     state, flow = await start(client, "google")

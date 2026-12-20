@@ -14,6 +14,11 @@ class OAuthProviders(BaseModel):
 
 class OAuthStartRequest(BaseModel):
     purpose: Literal["login", "link"] = "login"
+    client: Literal["web", "app"] = Field(
+        "web",
+        description='"app": the mobile app started the sign-in; the web callback page '
+        "hands the code to the app (sportmate://) instead of finishing it in the browser",
+    )
 
 
 class OAuthStartResponse(BaseModel):

@@ -42,6 +42,9 @@ class UnknownProviderError(Exception):
     """Not a provider name, or one whose credentials are not configured."""
 
 
+APP_STATE_PREFIX = "app."
+
+
 class InvalidFlowError(Exception):
     """Expired or tampered flow/sign-up token, or a state that does not match."""
 
@@ -105,10 +108,15 @@ class OAuthService:
             raise UnknownProviderError(name)
         return provider
 
-    def start(self, provider_name: str, purpose: str) -> tuple[str, str]:
-        """Return (authorize URL, flow token) for `purpose` "login" or "link"."""
+    def start(self, provider_name: str, purpose: str, client: str = "web") -> tuple[str, str]:
+        """Return (authorize URL, flow token) for `purpose` "login" or "link".
+
+        The provider can only send the browser back to the web app's callback page. For a
+        sign-in the mobile app started (`client` "app"), the state starts with APP_STATE_PREFIX,
+        which tells that page to hand the code over to the app.
+        """
         provider = self._provider(provider_name)
-        state = secrets.token_urlsafe(24)
+        state = (APP_STATE_PREFIX if client == "app" else "") + secrets.token_urlsafe(24)
         nonce = secrets.token_urlsafe(24)
         # RFC 7636: 43-128 characters; 48 random bytes encode to 64.
         verifier = secrets.token_urlsafe(48)
