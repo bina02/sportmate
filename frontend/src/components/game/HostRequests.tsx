@@ -10,10 +10,39 @@ export function HostRequests({ game, p, open }: { game: GameDetail; p: ReturnTyp
   if (!roster) return null;
   const pending = groupRequests(roster.pending ?? []);
   const waitlist = groupRequests(roster.waitlist ?? []);
-  if (pending.length === 0 && waitlist.length === 0) return null;
+  // Seated players asking to bring more guests: always the host's call.
+  const moreGuests = roster.joined.filter((m) => m.requested_guest_count != null);
+  if (pending.length === 0 && waitlist.length === 0 && moreGuests.length === 0) return null;
 
   return (
     <>
+      {moreGuests.length > 0 && (
+        <section className="stack">
+          <h3 className="section-title">同行者の追加申請 {moreGuests.length}件</h3>
+          {moreGuests.map((m) => (
+            <div key={m.id} className="card">
+              <div className="row">
+                <Avatar person={m.user} />
+                <span className="grow">
+                  <strong>{m.user.nickname}</strong>
+                  <span className="muted">
+                    {" "}
+                    同行者 +{m.guest_count}人 → +{m.requested_guest_count}人(あと{m.requested_guest_count! - m.guest_count}枠)
+                  </span>
+                </span>
+              </div>
+              <div className="row">
+                <button className="btn2 primary grow" disabled={!open || p.busy} onClick={() => p.approveGuests(m.id)}>
+                  承認
+                </button>
+                <button className="btn2 grow" disabled={!open || p.busy} onClick={() => p.rejectGuests(m.id)}>
+                  見送る
+                </button>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
       {pending.length > 0 && (
         <section className="stack">
           <h3 className="section-title">参加申し込み {roster.pending_count}件</h3>

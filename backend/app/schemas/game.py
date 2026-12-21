@@ -70,7 +70,9 @@ class GameCreate(BaseModel):
         description="Friends without an account you bring yourself. They take seats at once",
     )
     guests_need_approval: bool = Field(
-        False, description="Applications with guests wait for your answer, even in a FREE game"
+        True,
+        description="Applications with guests wait for your answer, even in a FREE game. "
+        "Asking for more guests later always waits for it",
     )
     skill_level: GameLevel = Field(description="ANY: open to every level")
     booking_status: BookingStatus = Field(

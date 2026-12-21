@@ -147,6 +147,7 @@ function GameDetailView({ game, refreshing, onRefresh }: { game: GameDetail; ref
           onAccept={p.acceptOffer}
           onConfirm={() => requireVerifiedPhone(p.confirm)}
           onReduceGuests={(n) => p.reduceGuests(n)}
+          maxGuests={game.max_group_size - 1}
         />
       )}
       {isHost && game.status !== "CANCELLED" && <Alert tone="info">あなたはこの試合のホストです。</Alert>}

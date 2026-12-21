@@ -103,10 +103,9 @@ class Game(TimestampMixin, Base):
     allow_companions: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     # Guests without an account each player may bring (0 = none). See `guest_limit`.
     max_guests: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0")
-    # An application with guests waits for the host's answer even in a FREE game.
-    guests_need_approval: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default="false"
-    )
+    # An application with guests waits for the host's answer even in a FREE game. On
+    # unless the host turns it off: a player should not bring friends unasked.
+    guests_need_approval: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     skill_level: Mapped[GameLevel] = mapped_column(pg_enum(GameLevel, "game_level"))
     booking_status: Mapped[BookingStatus] = mapped_column(pg_enum(BookingStatus, "booking_status"))
     court_no: Mapped[str | None] = mapped_column(String(20))

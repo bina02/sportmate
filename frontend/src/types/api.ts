@@ -251,6 +251,9 @@ export type NotificationKind =
   | "JOIN_REQUESTED"
   | "REQUEST_APPROVED"
   | "REQUEST_REJECTED"
+  | "GUESTS_REQUESTED"
+  | "GUESTS_APPROVED"
+  | "GUESTS_REJECTED"
   | "ADDED_BY_FRIEND"
   | "COMPANION_DECLINED"
   | "REMOVED_BY_HOST"
@@ -296,6 +299,8 @@ export type Participation = {
   status: ParticipationStatus;
   /** Friends without an account coming with this player ("+3") */
   guest_count: number;
+  /** Set while the player asks the host to bring more guests: the number asked for */
+  requested_guest_count: number | null;
   group_id: string | null;
   /** 1 = next in line; a group shares one position */
   waitlist_position: number | null;

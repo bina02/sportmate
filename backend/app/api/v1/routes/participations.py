@@ -21,6 +21,7 @@ from app.domain.errors import (
     GameNotFoundError,
     GroupTooLargeError,
     GuestsNotReducedError,
+    GuestsNotSeatedError,
     HostCannotLeaveError,
     InvalidCompanionsError,
     InvitationExpiredError,
@@ -79,7 +80,9 @@ def _http_error(exc: _Failure) -> HTTPException:
         case GroupTooLargeError(limit=limit):
             return HTTPException(422, f"Group too large: at most {limit}")
         case GuestsNotReducedError():
-            return HTTPException(422, "Guests can only be reduced")
+            return HTTPException(422, "Guests unchanged")
+        case GuestsNotSeatedError():
+            return HTTPException(409, "Only a seated player can ask for more guests")
         case JoinNotAllowedError(user_ids=ids):
             return HTTPException(403, f"Cannot join this game: {', '.join(map(str, ids))}")
         case NoInvitationError():
@@ -179,9 +182,13 @@ async def join_game(
 async def update_my_guests(
     game_id: int, body: GuestsUpdate, user: CurrentUserDep, service: WithdrawalServiceDep
 ) -> Response:
-    """Bring fewer guests; the seats they held go to the waitlist. 422 if not fewer.
+    """Change how many guests you bring.
 
-    The host may also bring more to their own game while seats are free (409 if not).
+    Fewer: the seats they held go to the waitlist at once. More: asks the host
+    (`requested_guest_count` in your entry); the seats are taken when the host
+    approves. Only a seated player may ask (409). The number you bring now withdraws
+    the request; 422 when there is none. The host's own guests need no answer: they
+    take free seats at once (409 if they do not fit).
     """
     try:
         await service.reduce_guests(game_id, user, body.guests)
@@ -243,6 +250,33 @@ async def remove_player(
     """
     try:
         await service.remove(game_id, participation_id, host)
+    except (ParticipationError, GameNotFoundError) as exc:
+        raise _http_error(exc) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{participation_id}/guests/approve", status_code=status.HTTP_204_NO_CONTENT)
+async def approve_guests(
+    game_id: int, participation_id: int, host: CurrentUserDep, service: WithdrawalServiceDep
+) -> Response:
+    """Host only. Seats the extra guests a player asked for, or fails with 409.
+
+    404 when the player has no open request for more guests.
+    """
+    try:
+        await service.approve_guests(game_id, participation_id, host)
+    except (ParticipationError, GameNotFoundError) as exc:
+        raise _http_error(exc) from None
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{participation_id}/guests/reject", status_code=status.HTTP_204_NO_CONTENT)
+async def reject_guests(
+    game_id: int, participation_id: int, host: CurrentUserDep, service: WithdrawalServiceDep
+) -> Response:
+    """Host only. Says no to more guests; the player keeps the guests they had."""
+    try:
+        await service.reject_guests(game_id, participation_id, host)
     except (ParticipationError, GameNotFoundError) as exc:
         raise _http_error(exc) from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)

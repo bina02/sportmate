@@ -42,6 +42,12 @@ export function describeNotification(n: AppNotification): { text: string; to: st
               : `${game}への申し込みは見送りになりました。`,
         to: gamePage,
       };
+    case "GUESTS_REQUESTED":
+      return { text: `${who}が${game}の同行者を+${n.data.guests}人に増やしたいと申請しています。`, to: gamePage };
+    case "GUESTS_APPROVED":
+      return { text: `${game}の同行者を+${n.data.guests}人に増やす申請が承認されました。`, to: gamePage };
+    case "GUESTS_REJECTED":
+      return { text: `${game}の同行者を増やす申請は見送りになりました。今の人数のまま参加できます。`, to: gamePage };
     case "ADDED_BY_FRIEND": {
       const answer =
         typeof n.data.confirm_by === "string" ? `${formatTime(n.data.confirm_by)}までに参加するか回答してください。` : "";

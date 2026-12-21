@@ -42,7 +42,7 @@ class JoinRequest(BaseModel):
 
 class GuestsUpdate(BaseModel):
     guests: int = Field(
-        ge=0, le=MAX_HOST_GUESTS, description="Fewer than now; the host may also set more"
+        ge=0, le=MAX_HOST_GUESTS, description="Fewer than now, or more to ask the host"
     )
 
 
@@ -51,6 +51,9 @@ class ParticipationRead(BaseModel):
     user: Member
     status: ParticipationStatus
     guest_count: int = Field(description="Friends without an account coming with this player")
+    requested_guest_count: int | None = Field(
+        default=None, description="Set while the player asks the host to bring more guests"
+    )
     group_id: UUID | None = Field(description="Shared by people who applied together")
     waitlist_position: int | None = Field(description="1 = next in line. Groups count once")
     offer_expires_at: datetime | None = Field(
@@ -71,6 +74,7 @@ class ParticipationRead(BaseModel):
             user=Member.from_user(row.user),
             status=row.status,
             guest_count=row.guest_count,
+            requested_guest_count=row.requested_guest_count,
             group_id=row.group_id,
             waitlist_position=roster.waitlist_positions.get(row.id),
             offer_expires_at=roster.offers.get(row.id),

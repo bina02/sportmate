@@ -144,6 +144,12 @@ class NotificationKind(StrEnum):
     # To the applicant: the host's answer, or REJECTED because the game filled up.
     REQUEST_APPROVED = "REQUEST_APPROVED"
     REQUEST_REJECTED = "REQUEST_REJECTED"
+    # To the host: a seated player asks to bring more guests. `data.guests` is the
+    # number asked for, `data.current` the number they bring now.
+    GUESTS_REQUESTED = "GUESTS_REQUESTED"
+    # To that player: the host's answer. `data.guests` is the number asked for.
+    GUESTS_APPROVED = "GUESTS_APPROVED"
+    GUESTS_REJECTED = "GUESTS_REJECTED"
     # To a friend who was included in someone else's application.
     ADDED_BY_FRIEND = "ADDED_BY_FRIEND"
     # To whoever brought a friend along: the friend said no, or did not answer in time
