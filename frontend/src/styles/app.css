@@ -302,6 +302,7 @@ span.chip { cursor: default; }
 }
 .text-btn.muted { color: var(--color-muted); }
 .text-btn.danger { color: var(--color-danger); }
+.text-btn:disabled { color: var(--color-faint); cursor: default; }
 .btn.danger { background: var(--color-danger); }
 .btn.danger:disabled { background: var(--color-danger-soft); color: var(--color-danger); }
 
