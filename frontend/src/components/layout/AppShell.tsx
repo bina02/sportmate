@@ -1,7 +1,8 @@
-import { Suspense, useCallback, useLayoutEffect, useState } from "react";
+import { Suspense, useLayoutEffect } from "react";
 import { Outlet, useLocation, useNavigationType } from "react-router";
 import { useLiveEvents } from "../../hooks/useLiveEvents";
-import { ConfirmBanner, confirmationTitle, type Confirmation } from "../ConfirmBanner";
+import { confirmationTitle, hideConfirmBanner, showConfirmBanner, useConfirmBanner } from "../../confirmBanner";
+import { ConfirmBanner } from "../ConfirmBanner";
 import { BottomNav } from "./BottomNav";
 import { Loading } from "./Screen";
 
@@ -11,17 +12,15 @@ import { Loading } from "./Screen";
  * Screens off the tab bar are lazy-loaded; the spinner shows while their chunk arrives.
  */
 export function AppShell() {
-  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const confirmation = useConfirmBanner();
   useLiveEvents((n) => {
-    if (n.game_id && confirmationTitle(n.kind)) {
-      setConfirmation({ notificationId: n.id, kind: n.kind, gameId: n.game_id });
-    }
+    const title = confirmationTitle(n.kind);
+    if (n.game_id && title) showConfirmBanner({ gameId: n.game_id, title, notificationId: n.id });
   });
-  const closeBanner = useCallback(() => setConfirmation(null), []);
   useScrollToTopOnNewScreen();
   return (
     <div className="app">
-      {confirmation && <ConfirmBanner confirmation={confirmation} onClose={closeBanner} />}
+      {confirmation && <ConfirmBanner confirmation={confirmation} onClose={hideConfirmBanner} />}
       <Suspense fallback={<Loading />}>
         <Outlet />
       </Suspense>
