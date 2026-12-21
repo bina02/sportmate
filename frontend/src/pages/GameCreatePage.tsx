@@ -102,8 +102,10 @@ export function GameCreatePage() {
 
   // 人数が集まり次第予約 needs time to fill the game and book before the 24-hour deadline.
   const startsAt = draft.date && draft.startTime && draft.endTime ? toGameTimes(draft.date, draft.startTime, draft.endTime).starts_at : null;
-  // Same rule as the server: one player and their guests never take over half the roster.
+  // Same rule as the server: a player and their guests fit beside the host.
   const guestLimit = guestLimitFor(Number(draft.capacity) || 0);
+  // The host may fill every seat but their own.
+  const hostGuestLimit = Math.max(0, (Number(draft.capacity) || 0) - 1);
   const canWaitToBook = startsAt !== null && new Date(startsAt).getTime() - Date.now() > BOOKING_DEADLINE_BEFORE_MS;
   useEffect(() => {
     if (!canWaitToBook && draft.bookingStatus === "PENDING") form.update({ bookingStatus: "BOOKED" });
@@ -403,7 +405,7 @@ export function GameCreatePage() {
             onChange={(e) => update({ maxGuests: Number(e.target.value) })}
           >
             <option value={0}>受け付けない</option>
-            {[1, 2, 3].map((n) => (
+            {guestChoices(guestLimit).map((n) => (
               <option key={n} value={n} disabled={n > guestLimit}>
                 1人につき{n}人まで{n > guestLimit ? "(定員が少ないため不可)" : ""}
               </option>
@@ -423,6 +425,22 @@ export function GameCreatePage() {
             </label>
           )}
         </fieldset>
+        <label className="field">
+          あなた(ホスト)の同行者
+          <select
+            className="select"
+            value={Math.min(draft.hostGuests, hostGuestLimit)}
+            onChange={(e) => update({ hostGuests: Number(e.target.value) })}
+          >
+            <option value={0}>なし</option>
+            {Array.from({ length: hostGuestLimit }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>
+                +{n}人
+              </option>
+            ))}
+          </select>
+          <span className="hint">投稿した時点でその分の席が埋まります。あとから試合ページで増減できます。</span>
+        </label>
         <div className="fields-row">
           <label className="field">
             会場の予約
@@ -487,6 +505,9 @@ export function GameCreatePage() {
               </Fact>
               <Fact label="定員">
                 {draft.capacity}人(自分を含む)
+                {draft.hostGuests > 0 && hostGuestLimit > 0 && (
+                  <small>あなたの同行者 +{Math.min(draft.hostGuests, hostGuestLimit)}人</small>
+                )}
                 {minPlayers && <small>最少{minPlayers}人・24時間前に判定</small>}
               </Fact>
               <Fact label="レベル">{GAME_LEVEL_LABELS[draft.skillLevel]}</Fact>
@@ -525,10 +546,14 @@ export function GameCreatePage() {
   );
 }
 
-/** Guests one player may bring at this capacity: up to 3, and never past half the roster. */
+/** Guests one player may bring at this capacity: every seat but the host's and their own. */
 function guestLimitFor(capacity: number): number {
-  return Math.max(0, Math.min(3, Math.floor(capacity / 2) - 1));
+  return Math.max(0, capacity - 2);
 }
+
+/** The choices offered to the host: 1 to the limit at this capacity, at least 1 to 3 so a small game shows why. */
+const guestChoices = (limit: number): number[] =>
+  Array.from({ length: Math.max(3, limit) }, (_, i) => i + 1);
 
 const gameTimes = (d: GameDraft): [string, string] => {
   const { starts_at, ends_at } = toGameTimes(d.date, d.startTime, d.endTime);

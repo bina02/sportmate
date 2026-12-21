@@ -71,7 +71,7 @@ class GameService:
             fee_note=data.fee_note or None,
             notes=data.notes or None,
             # The host plays in their own game and holds the first seat.
-            current_count=1,
+            current_count=1 + data.host_guests,
         )
         if data.venue_id is not None:
             venue = await self._venues.get(data.venue_id)
@@ -97,8 +97,17 @@ class GameService:
         self._games.add(game)
         await self._session.flush()
         self._participations.add(
-            Participation(game_id=game.id, user_id=host.id, status=ParticipationStatus.JOINED)
+            Participation(
+                game_id=game.id,
+                user_id=host.id,
+                status=ParticipationStatus.JOINED,
+                guest_count=data.host_guests,
+            )
         )
+        if data.host_guests and game.current_count >= game.capacity:
+            # The host filled it with their own guests: nothing is left to wait for.
+            await self._session.flush()
+            await self._games.confirm_if_full(game.id)
         # Every game comes with its chat.
         self._conversations.add_for_game(game.id)
         await self._session.commit()

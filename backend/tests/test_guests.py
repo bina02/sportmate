@@ -6,9 +6,11 @@ from app.domain.abuse import guest_limit
 from app.domain.enums import Attendance
 from tests.conftest import bearer
 from tests.test_attendance import check_in, end_review, finalize, result
+from tests.test_games import game_body
 from tests.test_min_players import move_start
 from tests.test_notifications import inbox
 from tests.test_participations import (
+    PARK,
     answer,
     create_game,
     game_state,
@@ -49,10 +51,21 @@ async def report_guests(client, game: dict, reporter: dict, player: dict, came: 
 
 @pytest.mark.parametrize(
     ("capacity", "max_guests", "limit"),
-    [(10, 3, 3), (10, 0, 0), (10, 1, 1), (6, 3, 2), (4, 3, 1), (3, 3, 0), (2, 3, 0)],
+    [
+        (10, 3, 3),
+        (10, 0, 0),
+        (10, 1, 1),
+        (6, 3, 3),
+        (4, 3, 2),
+        (3, 3, 1),
+        (2, 3, 0),
+        (20, 15, 15),
+        (20, 30, 18),
+        (100, 98, 98),
+    ],
 )
 def test_guest_limit(capacity, max_guests, limit):
-    """The host's setting, but one player and their guests never take over half the roster."""
+    """The host's setting, bounded only by the roster less the host's seat and the player's."""
     assert guest_limit(capacity, max_guests) == limit
 
 
@@ -77,6 +90,52 @@ async def test_guests_take_seats_with_the_player(client, host, signup):
     assert await game_state(client, game) == (1, "OPEN")
 
 
+async def test_host_may_allow_any_number_of_guests(client, host, signup):
+    """The host decides the number; only the roster itself caps it."""
+    game = await create_game(client, host, capacity=12, max_guests=9)
+    assert game["max_group_size"] == 10
+    player = await signup()
+
+    response = await join_with(client, game, player, 9)
+    assert response.status_code == 201, response.text
+    assert await game_state(client, game) == (11, "OPEN")
+
+    capped = await create_game(client, await signup(), capacity=6, max_guests=20)
+    assert capped["max_group_size"] == 5  # every seat but the host's
+
+
+async def test_host_brings_guests(client, host, signup):
+    game = await create_game(client, host, capacity=6, host_guests=2)
+    assert await game_state(client, game) == (3, "OPEN")
+    seen = await roster(client, game)
+    assert {row["user"]["id"]: row["guest_count"] for row in seen["joined"]} == {uid(host): 2}
+
+    # More while seats are free, ahead of nobody: it is the host's own game.
+    assert (await set_guests(client, game, host, 4)).status_code == 204
+    assert await game_state(client, game) == (5, "OPEN")
+    player = await signup()
+    assert (await join_with(client, game, player, 0)).status_code == 201
+    assert await game_state(client, game) == (6, "CONFIRMED")
+
+    # No seat left for one more; fewer always works and frees the seat.
+    response = await set_guests(client, game, host, 5)
+    assert (response.status_code, response.json()["detail"]) == (409, "Not enough seats left")
+    assert (await set_guests(client, game, host, 1)).status_code == 204
+    assert (await game_state(client, game))[0] == 3
+
+
+async def test_host_guests_must_fit(client, host, signup):
+    response = await client.post(
+        "/api/v1/games",
+        headers=bearer(host["access_token"]),
+        json=game_body(location=PARK, capacity=4, host_guests=4),
+    )
+    assert response.status_code == 422
+
+    full = await create_game(client, await signup(), capacity=4, host_guests=3)
+    assert await game_state(client, full) == (4, "CONFIRMED")
+
+
 async def test_guests_beyond_the_limit_are_refused(client, host, signup):
     player = await signup()
     none_allowed = await create_game(client, host, capacity=10)
@@ -84,7 +143,7 @@ async def test_guests_beyond_the_limit_are_refused(client, host, signup):
     response = await join_with(client, none_allowed, player, 1)
     assert (response.status_code, response.json()["detail"]) == (422, "Group too large: at most 1")
 
-    small = await create_game(client, await signup(), capacity=6, max_guests=3)
+    small = await create_game(client, await signup(), capacity=4, max_guests=3)
     response = await join_with(client, small, player, 3)
     assert (response.status_code, response.json()["detail"]) == (422, "Group too large: at most 3")
     assert await game_state(client, small) == (1, "OPEN")

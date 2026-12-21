@@ -101,8 +101,10 @@ export default signedIn(function GameCreateScreen() {
 
   // 人数が集まり次第予約 needs time to fill the game and book before the 24-hour deadline.
   const startsAt = draft.date && draft.startTime && draft.endTime ? toGameTimes(draft.date, draft.startTime, draft.endTime).starts_at : null;
-  // Same rule as the server: one player and their guests never take over half the roster.
+  // Same rule as the server: a player and their guests fit beside the host.
   const guestLimit = guestLimitFor(Number(draft.capacity) || 0);
+  // The host may fill every seat but their own.
+  const hostGuestLimit = Math.max(0, (Number(draft.capacity) || 0) - 1);
   const canWaitToBook = startsAt !== null && new Date(startsAt).getTime() - Date.now() > BOOKING_DEADLINE_BEFORE_MS;
   useEffect(() => {
     if (!canWaitToBook && draft.bookingStatus === "PENDING") form.update({ bookingStatus: "BOOKED" });
@@ -307,7 +309,7 @@ export default signedIn(function GameCreateScreen() {
               value={Math.min(draft.maxGuests, guestLimit)}
               options={[
                 { value: 0, label: "受け付けない" },
-                ...[1, 2, 3].map((n) => ({ value: n, label: `1人につき${n}人まで${n > guestLimit ? "(定員が少ないため不可)" : ""}`, disabled: n > guestLimit })),
+                ...guestChoices(guestLimit).map((n) => ({ value: n, label: `1人につき${n}人まで${n > guestLimit ? "(定員が少ないため不可)" : ""}`, disabled: n > guestLimit })),
               ]}
               onChange={(maxGuests) => update({ maxGuests })}
             />
@@ -315,6 +317,17 @@ export default signedIn(function GameCreateScreen() {
           {draft.maxGuests > 0 && guestLimit > 0 && draft.joinPolicy === "FREE" && (
             <Check label="同行者つきの申し込みだけ承認制にする" value={draft.guestsNeedApproval} onChange={(guestsNeedApproval) => update({ guestsNeedApproval })} />
           )}
+          <Field label="あなた(ホスト)の同行者" strongLabel hint="投稿した時点でその分の席が埋まります。あとから試合ページで増減できます。">
+            <Select
+              title="あなた(ホスト)の同行者"
+              value={Math.min(draft.hostGuests, hostGuestLimit)}
+              options={[
+                { value: 0, label: "なし" },
+                ...Array.from({ length: hostGuestLimit }, (_, i) => ({ value: i + 1, label: `+${i + 1}人` })),
+              ]}
+              onChange={(hostGuests) => update({ hostGuests })}
+            />
+          </Field>
           <Row gap={12} style={{ alignItems: "flex-start" }}>
             <View style={{ flex: 1 }}>
               <Field label="会場の予約" strongLabel>
@@ -368,7 +381,7 @@ export default signedIn(function GameCreateScreen() {
                 draft.tagline.trim() ? ["ひとこと", draft.tagline.trim()] : null,
                 ["日時", startsAt ? formatGameTime(...gameTimes(draft)) : ""],
                 ["場所", <Two key="place" main={draft.placeMode === "venue" ? venue?.name : draft.pin.note} sub={draft.placeMode === "venue" ? venue?.area : draft.pin.area} />],
-                ["定員", <Two key="cap" main={`${draft.capacity}人(自分を含む)`} sub={minPlayers ? `最少${minPlayers}人・24時間前に判定` : undefined} />],
+                ["定員", <Two key="cap" main={`${draft.capacity}人(自分を含む)${draft.hostGuests > 0 && hostGuestLimit > 0 ? `・あなたの同行者+${Math.min(draft.hostGuests, hostGuestLimit)}人` : ""}`} sub={minPlayers ? `最少${minPlayers}人・24時間前に判定` : undefined} />],
                 ["レベル", GAME_LEVEL_LABELS[draft.skillLevel]],
                 ["参加費", draft.feeNote.trim() || "記載なし"],
                 [
@@ -410,10 +423,14 @@ function Two({ main, sub }: { main?: ReactNode; sub?: ReactNode }) {
   );
 }
 
-/** Guests one player may bring at this capacity: up to 3, and never past half the roster. */
+/** Guests one player may bring at this capacity: every seat but the host's and their own. */
 function guestLimitFor(capacity: number): number {
-  return Math.max(0, Math.min(3, Math.floor(capacity / 2) - 1));
+  return Math.max(0, capacity - 2);
 }
+
+/** The choices offered to the host: 1 to the limit at this capacity, at least 1 to 3 so a small game shows why. */
+const guestChoices = (limit: number): number[] =>
+  Array.from({ length: Math.max(3, limit) }, (_, i) => i + 1);
 
 const gameTimes = (d: GameDraft): [string, string] => {
   const { starts_at, ends_at } = toGameTimes(d.date, d.startTime, d.endTime);

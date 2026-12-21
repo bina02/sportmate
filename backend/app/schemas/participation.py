@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from app.domain.abuse import MAX_GUESTS
+from app.domain.abuse import MAX_GUESTS, MAX_HOST_GUESTS
 from app.domain.attendance import MonthRecord
 from app.domain.enums import Attendance, ParticipationStatus
 from app.models import Participation, User
@@ -41,7 +41,9 @@ class JoinRequest(BaseModel):
 
 
 class GuestsUpdate(BaseModel):
-    guests: int = Field(ge=0, le=MAX_GUESTS, description="Fewer than now")
+    guests: int = Field(
+        ge=0, le=MAX_HOST_GUESTS, description="Fewer than now; the host may also set more"
+    )
 
 
 class ParticipationRead(BaseModel):

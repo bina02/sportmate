@@ -45,7 +45,7 @@ class Participation(Base):
     __tablename__ = "participations"
     __table_args__ = (
         UniqueConstraint("game_id", "user_id"),
-        CheckConstraint("guest_count BETWEEN 0 AND 3", name="guest_count_range"),
+        CheckConstraint("guest_count BETWEEN 0 AND 99", name="guest_count_range"),
         Index(
             "ix_participations_urgent_call_id",
             "urgent_call_id",

@@ -167,6 +167,8 @@ export type GameCreate = {
   /** Guests (friends without an account) each player may bring; 0 = none */
   max_guests: number;
   guests_need_approval: boolean;
+  /** Friends without an account the host brings; they take seats at once */
+  host_guests?: number;
   skill_level: GameLevel;
   booking_status: BookingStatus;
   court_no?: string;

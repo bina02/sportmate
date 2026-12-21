@@ -4,7 +4,7 @@ from typing import Annotated, Self
 
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, model_validator
 
-from app.domain.abuse import MAX_GUESTS
+from app.domain.abuse import MAX_GUESTS, MAX_HOST_GUESTS, host_guest_limit
 from app.domain.areas import OKINAWA_LAT_RANGE, OKINAWA_LNG_RANGE
 from app.domain.enums import BookingStatus, CancelReason, GameLevel, GameStatus, JoinPolicy
 from app.domain.schedule import BOOKING_DEADLINE_BEFORE
@@ -60,8 +60,14 @@ class GameCreate(BaseModel):
         0,
         ge=0,
         le=MAX_GUESTS,
-        description="Friends without an account each player may bring (0: none). Never "
-        "more than leaves one group at half the roster",
+        description="Friends without an account each player may bring (0: none). At most "
+        "the roster less your seat and theirs",
+    )
+    host_guests: int = Field(
+        0,
+        ge=0,
+        le=MAX_HOST_GUESTS,
+        description="Friends without an account you bring yourself. They take seats at once",
     )
     guests_need_approval: bool = Field(
         False, description="Applications with guests wait for your answer, even in a FREE game"
@@ -92,6 +98,8 @@ class GameCreate(BaseModel):
             raise ValueError("games can be posted up to 90 days ahead")
         if self.min_players is not None and self.min_players > self.capacity:
             raise ValueError("min_players cannot exceed capacity")
+        if self.host_guests > host_guest_limit(self.capacity):
+            raise ValueError("host_guests must leave your own seat within capacity")
         if (
             self.booking_status == BookingStatus.PENDING
             and self.starts_at - now <= BOOKING_DEADLINE_BEFORE
