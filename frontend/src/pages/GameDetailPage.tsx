@@ -12,6 +12,7 @@ import { JoinSheet } from "../components/game/JoinSheet";
 import { VenueMap } from "../components/place/PlacePicker";
 import { LineMark } from "../components/ui/LineMark";
 import { XMark } from "../components/ui/XMark";
+import { HostGuests } from "../components/game/HostGuests";
 import { MyStatus } from "../components/game/MyStatus";
 import { RemovePlayer } from "../components/game/RemovePlayer";
 import { UrgentCall } from "../components/game/UrgentCall";
@@ -166,6 +167,15 @@ function GameDetailView({ game }: { game: GameDetail }) {
         />
       )}
       {isHost && game.status !== "CANCELLED" && <p className="alert info">あなたはこの試合のホストです。</p>}
+      {isHost && roster && game.status !== "CANCELLED" && (
+        <HostGuests
+          guests={me?.guest_count ?? 0}
+          seatsLeft={game.capacity - game.current_count}
+          open={open}
+          busy={p.busy}
+          onChange={(n) => p.setGuests(n)}
+        />
+      )}
       {!joining && p.error && <p className="alert error">{participationErrorMessage(p.error)}</p>}
 
       <div className="card info-rows">

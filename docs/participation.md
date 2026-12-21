@@ -5,8 +5,8 @@
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
 | GET | `/api/v1/games/{id}/participations?limit=&offset=` | Optional | Roster: every seated player, and how many are pending and waiting. Signed-in viewers also get their own entry; the host also gets one page (`limit` default 50, at most 200) of the pending requests and of the waitlist |
-| POST | `/api/v1/games/{id}/participations` | Bearer | Apply for your own seat, plus one per guest: `{"guests": 0-3}` (body optional). Returns `201` with your entry. Applying together with friends who have accounts was removed, and `companion_ids` from an older app is ignored |
-| PATCH | `/api/v1/games/{id}/participations/me` | Bearer | Bring fewer guests: `{"guests": n}`, fewer than now. Their seats go to the waitlist. `204` |
+| POST | `/api/v1/games/{id}/participations` | Bearer | Apply for your own seat, plus one per guest: `{"guests": n}` up to the game's limit (body optional). Returns `201` with your entry. Applying together with friends who have accounts was removed, and `companion_ids` from an older app is ignored |
+| PATCH | `/api/v1/games/{id}/participations/me` | Bearer | Bring fewer guests: `{"guests": n}`, fewer than now. Their seats go to the waitlist. The host may also set more for their own game while seats are free (409 if not). `204` |
 | POST | `/api/v1/games/{id}/guest-attendance` | Bearer (host) | `{"user_id", "came"}`: whether a player's guests came. `false` records that player as a no-show when attendance is made final. From the start until 24 hours after the end. `204` |
 | DELETE | `/api/v1/games/{id}/participations/me` | Bearer | Leave the game, the waitlist or a pending request, or decline a held seat. `204` |
 | POST | `/api/v1/games/{id}/participations/me/offer/accept` | Bearer | Take the seat being held for you. `204` |
@@ -39,10 +39,14 @@ A player may bring friends who have no account ("田中 +3"). Guests have no row
 own: the player's participation holds `1 + guest_count` seats, they join, wait, leave and
 are approved together with the player, and the player answers for them.
 
-- The host sets `max_guests` (0-3, default 0 = not allowed) when posting the game. A
-  player and their guests never take more than half the roster
-  (`guest_limit` in `app/domain/abuse.py`), so the effective limit can be lower;
-  `max_group_size` on the game is that limit plus the player.
+- The host sets `max_guests` (default 0 = not allowed) when posting the game. How much
+  of the roster one group may take is the host's call: the only bound is the roster
+  less the host's seat and the player's, `capacity - 2` (`guest_limit` in
+  `app/domain/abuse.py`). `max_group_size` on the game is that limit plus the player.
+- The host may bring guests too: `host_guests` (up to `capacity - 1`) when posting
+  takes those seats at once, and the host can change the number later with
+  `PATCH .../me`. More guests take free seats ahead of the waitlist (it is their
+  game), and are refused with 409 `Not enough seats left` when the seats are taken.
 - `guests_need_approval`: in a `FREE` game, applications with guests wait for the
   host (`PENDING`), while players applying alone are still seated at once. Such a
   request is refused (409 `Not enough seats left`) when the seats are not there,

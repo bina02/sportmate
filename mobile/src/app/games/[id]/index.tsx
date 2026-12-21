@@ -10,6 +10,7 @@ import { GameTabs, InfoRow } from "../../../components/game/GameTabs";
 import { HostTransferPanel } from "../../../components/game/HostTransferPanel";
 import { CancelGame, CoverEditor, HostRequests, RemovePlayer } from "../../../components/game/hostTools";
 import { JoinSheet } from "../../../components/game/JoinSheet";
+import { HostGuests } from "../../../components/game/HostGuests";
 import { MyStatus } from "../../../components/game/MyStatus";
 import { UrgentCall } from "../../../components/game/UrgentCall";
 import { VenueMap } from "../../../components/place/PlacePicker";
@@ -149,6 +150,9 @@ function GameDetailView({ game, refreshing, onRefresh }: { game: GameDetail; ref
         />
       )}
       {isHost && game.status !== "CANCELLED" && <Alert tone="info">あなたはこの試合のホストです。</Alert>}
+      {isHost && roster && game.status !== "CANCELLED" && (
+        <HostGuests guests={me?.guest_count ?? 0} seatsLeft={game.capacity - game.current_count} open={open} busy={p.busy} onChange={(n) => p.setGuests(n)} />
+      )}
       {!joining && p.error && <Alert>{participationErrorMessage(p.error)}</Alert>}
 
       <Card gap={0} style={{ paddingVertical: 4 }}>

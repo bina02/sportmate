@@ -67,6 +67,8 @@ export function useParticipation(gameId: number) {
     join: (guests: number, onDone?: () => void) => join.mutate(guests, { onSuccess: onDone }),
     /** Bring fewer guests than applied for. */
     reduceGuests: (guests: number, onDone?: () => void) => fewerGuests.mutate(guests, { onSuccess: onDone }),
+    /** Host only: bring more or fewer guests to their own game. More take free seats at once. */
+    setGuests: (guests: number) => fewerGuests.mutate(guests),
     resetJoin: () => join.reset(),
     leave: (onDone?: () => void) => leave.mutate(undefined, { onSuccess: onDone }),
     acceptOffer: () => accept.mutate(),

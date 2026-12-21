@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.abuse import host_guest_limit
 from app.domain.attendance import BLOCK_WAIVER_LIMIT, BLOCK_WAIVER_PERIOD, LATE_CANCEL_WITHIN
 from app.domain.capacity import CapacityGuard
 from app.domain.enums import (
@@ -22,7 +23,9 @@ from app.domain.enums import (
 from app.domain.errors import (
     CannotRemoveError,
     GameClosedError,
+    GameFullError,
     GameNotFoundError,
+    GroupTooLargeError,
     GuestsNotReducedError,
     HostCannotLeaveError,
     NotHostError,
@@ -111,7 +114,9 @@ class WithdrawalService:
     async def reduce_guests(self, game_id: int, user: User, guests: int) -> None:
         """Bring fewer guests than applied for. The seats they held go to the waitlist.
 
-        Only fewer: more guests is a new application, so it cannot jump the line.
+        Only fewer: more guests is a new application, so it cannot jump the line. The
+        host is the exception: it is their game, and they may also bring more guests
+        while seats are free (`_add_host_guests`).
         Nothing is recorded against the player; leaving the game altogether is `cancel`.
 
         A request that waited for the host only because of its guests (a FREE game
@@ -127,6 +132,9 @@ class WithdrawalService:
         if row is None or not row.is_active:
             raise NotParticipatingError(game_id)
         ensure_not_closed(game)
+        if game.host_id == user.id and guests > row.guest_count:
+            await self._add_host_guests(game, row, guests)
+            return
         if not 0 <= guests < row.guest_count:
             raise GuestsNotReducedError(game_id)
         freed = 0
@@ -144,6 +152,21 @@ class WithdrawalService:
         if freed or was_waiting:
             # Also with nothing freed: the smaller group may fit the seats that are free.
             await self._handover.pass_on(game_id, freed)
+        await self._session.commit()
+
+    async def _add_host_guests(self, game: Game, row: Participation, guests: int) -> None:
+        """The host brings more guests: they take free seats at once, ahead of the line.
+
+        The caller holds the game's exclusive seat lock. Refused when not enough seats
+        are free: players already seated keep their places.
+        """
+        if guests > host_guest_limit(game.capacity):
+            raise GroupTooLargeError(host_guest_limit(game.capacity) + 1)
+        if not await self._guard.try_reserve(game.id, guests - row.guest_count):
+            raise GameFullError(game.id)
+        row.guest_count = guests
+        await self._session.flush()
+        await after_seats_taken(self._games, self._participations, self._notifications, game.id, [])
         await self._session.commit()
 
     async def _apply_without_approval(self, game_id: int, row: Participation) -> None:

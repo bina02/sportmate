@@ -179,7 +179,10 @@ async def join_game(
 async def update_my_guests(
     game_id: int, body: GuestsUpdate, user: CurrentUserDep, service: WithdrawalServiceDep
 ) -> Response:
-    """Bring fewer guests. The seats they held go to the waitlist. 422 if not fewer."""
+    """Bring fewer guests; the seats they held go to the waitlist. 422 if not fewer.
+
+    The host may also bring more to their own game while seats are free (409 if not).
+    """
     try:
         await service.reduce_guests(game_id, user, body.guests)
     except (ParticipationError, GameNotFoundError) as exc:

@@ -44,7 +44,7 @@ class Game(TimestampMixin, Base):
         CheckConstraint("current_count >= 0", name="current_count_non_negative"),
         CheckConstraint("capacity > 0", name="capacity_positive"),
         CheckConstraint("ends_at > starts_at", name="ends_after_start"),
-        CheckConstraint("max_guests BETWEEN 0 AND 3", name="max_guests_range"),
+        CheckConstraint("max_guests BETWEEN 0 AND 99", name="max_guests_range"),
         # A game is either at a registered venue or at a pinned location.
         CheckConstraint(
             "venue_id IS NOT NULL OR (location_lat IS NOT NULL AND location_lng IS NOT NULL)",
