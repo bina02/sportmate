@@ -10,6 +10,7 @@ import {
   rejectRequest,
   removePlayer,
 } from "../api/participations";
+import { showConfirmBanner } from "../confirmBanner";
 import { gameKey } from "./useGameDetail";
 import { useAuth } from "./useAuth";
 import { myGamesKey } from "./useMyGames";
@@ -39,9 +40,15 @@ export function useParticipation(gameId: number) {
     queryClient.invalidateQueries({ queryKey: myGamesKey });
   };
 
+  const seated = () => showConfirmBanner({ gameId, title: "参加が確定しました" });
+
   const join = useMutation({
     mutationFn: (guests: number) => joinGame(gameId, guests),
-    onSuccess: refresh,
+    onSuccess: (entries) => {
+      refresh();
+      // A 自由参加 game seats the player at once and sends them no notification.
+      if (entries.some((e) => e.user.id === user?.id && e.status === "JOINED")) seated();
+    },
   });
   const fewerGuests = useMutation({
     mutationFn: (guests: number) => reduceGuests(gameId, guests),
@@ -49,8 +56,8 @@ export function useParticipation(gameId: number) {
   });
   const leave = useMutation({ mutationFn: () => leaveGame(gameId), onSuccess: refresh });
   // On failure too: the offer has run out and the roster no longer shows it.
-  const accept = useMutation({ mutationFn: () => acceptSeatOffer(gameId), onSettled: refresh });
-  const confirm = useMutation({ mutationFn: () => confirmInvitation(gameId), onSettled: refresh });
+  const accept = useMutation({ mutationFn: () => acceptSeatOffer(gameId), onSettled: refresh, onSuccess: () => seated() });
+  const confirm = useMutation({ mutationFn: () => confirmInvitation(gameId), onSettled: refresh, onSuccess: () => seated() });
   const remove = useMutation({
     mutationFn: (participationId: number) => removePlayer(gameId, participationId),
     onSuccess: refresh,
