@@ -7,7 +7,7 @@ import { ME_KEY } from "../auth/AuthProvider";
 import { Avatar } from "../components/ui/Avatar";
 import { Sheet } from "../components/ui/Sheet";
 import { useAuth } from "../hooks/useAuth";
-import type { Member } from "../types/api";
+import type { Member, MyProfile } from "../types/api";
 import {
   CODE_LIFETIME_SECONDS,
   RESEND_AFTER_SECONDS,
@@ -96,29 +96,37 @@ export function PhoneVerifyPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = (location.state as VerifyPhoneState)?.returnTo ?? "/";
-  const leave = () => navigate(returnTo, { replace: true });
 
   // Already checked (or opened from an old link): nothing to do here.
-  if (user && !user.phone_verification_required) return <Navigate to={returnTo} replace />;
+  if (user && !user.phone_verification_required) return <Navigate to={afterPhoneScreen(user, returnTo)} replace />;
 
   return (
     <div className="screen welcome">
       <div className="welcome-bar" />
       <div className="body welcome-body centered phone-verify-body">
         <PhoneVerificationForm
-          onVerified={leave}
-          // The account switched to is an older one, already set up: go home.
-          onSwitched={() => navigate("/", { replace: true })}
+          onVerified={(me) => navigate(afterPhoneScreen(me, returnTo), { replace: true })}
+          // The account switched to is an older one: home, or its welcome steps if it has no sports.
+          onSwitched={(me) => navigate(afterPhoneScreen(me, "/"), { replace: true })}
         />
       </div>
     </div>
   );
 }
 
+/**
+ * Where the phone screen goes next. Home is not the end of sign-up for an account with no
+ * sports yet (an older account this login just moved to, or one made before the welcome
+ * steps): it goes through them first. Any other place it was opened from is kept.
+ */
+export function afterPhoneScreen(me: MyProfile, returnTo: string): string {
+  return returnTo === "/" && me.sports.length === 0 ? "/welcome/sports" : returnTo;
+}
+
 type FormProps = {
-  onVerified: () => void;
+  onVerified: (me: MyProfile) => void;
   /** The user moved their login to the older account that already has the number. */
-  onSwitched: () => void;
+  onSwitched: (me: MyProfile) => void;
   /** 「やめる」 on the offer to switch accounts. Without it the form goes back to the number. */
   onCancel?: () => void;
 };
@@ -184,8 +192,9 @@ function PhoneVerificationForm({ onVerified, onSwitched, onCancel }: FormProps) 
       return;
     }
     try {
-      queryClient.setQueryData(ME_KEY, await verifyPhone(token));
-      onVerified();
+      const me = await verifyPhone(token);
+      queryClient.setQueryData(ME_KEY, me);
+      onVerified(me);
       forgetFirebaseUser().catch(() => undefined);
     } catch (err) {
       const account = existingAccount(err);
@@ -204,8 +213,9 @@ function PhoneVerificationForm({ onVerified, onSwitched, onCancel }: FormProps) 
     setBusy(true);
     setError(null);
     try {
-      acceptSession(await mergeIntoPhoneAccount(existing.token));
-      onSwitched();
+      const session = await mergeIntoPhoneAccount(existing.token);
+      acceptSession(session);
+      onSwitched(session.user);
     } catch (err) {
       setError(verifyErrorMessage(err));
     } finally {
