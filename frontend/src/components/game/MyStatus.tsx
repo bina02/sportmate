@@ -11,16 +11,23 @@ type Props = {
   onLeave: () => void;
   onAccept: () => void;
   onConfirm: () => void;
-  /** Bring fewer guests than applied for. */
+  /** Bring fewer guests (at once), or ask the host for more. */
   onReduceGuests: (guests: number) => void;
+  /** The most guests one player may bring to this game. */
+  maxGuests: number;
 };
 
 /** The viewer's own entry: an invitation to answer, a held seat to accept, and leaving. */
-export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, onReduceGuests }: Props) {
+export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, onReduceGuests, maxGuests }: Props) {
   const [confirming, setConfirming] = useState(false);
   const [reducing, setReducing] = useState(false);
   const others = group.filter((m) => m.id !== me.id);
   const invited = !!me.confirm_by;
+  // A seated player may ask the host for more guests; anyone may bring fewer at once.
+  const canAskMore = me.status === "JOINED" && !invited && maxGuests > me.guest_count;
+  const guestChoices = Array.from({ length: (canAskMore ? maxGuests : me.guest_count - 1) + 1 }, (_, n) => n).filter(
+    (n) => n !== me.guest_count,
+  );
   const tone = invited || me.offer_expires_at ? "warn" : me.status === "JOINED" ? "accent" : "soft";
 
   if (invited) {
@@ -77,15 +84,17 @@ export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, 
           {me.status === "WAITLISTED" && <p className="muted">空きが出ると順番に通知でお知らせします。</p>}
         </>
       )}
-      {me.guest_count > 0 && (
+      {(me.guest_count > 0 || canAskMore) && (
         <div className="row wrap">
           <span className="grow muted">
-            同行者 +{me.guest_count}人(来られなかった場合はあなたの無断欠席になります)
+            {me.guest_count > 0
+              ? `同行者 +${me.guest_count}人(来られなかった場合はあなたの無断欠席になります)`
+              : "同行者なし"}
           </span>
           {open &&
             (reducing ? (
-              <span className="row">
-                {Array.from({ length: me.guest_count }, (_, n) => (
+              <span className="row wrap">
+                {guestChoices.map((n) => (
                   <button
                     key={n}
                     className="btn2 small"
@@ -104,9 +113,22 @@ export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, 
               </span>
             ) : (
               <button className="text-btn small" onClick={() => setReducing(true)}>
-                人数を減らす
+                {canAskMore ? "人数を変更" : "人数を減らす"}
               </button>
             ))}
+          {open && reducing && canAskMore && (
+            <p className="muted">増やす場合はホストの承認が必要です。承認されるまでは今の人数のままです。</p>
+          )}
+        </div>
+      )}
+      {me.requested_guest_count != null && (
+        <div className="row wrap">
+          <span className="grow">同行者を+{me.requested_guest_count}人に増やす申請中(ホストの承認待ち)</span>
+          {open && (
+            <button className="text-btn small" disabled={busy} onClick={() => onReduceGuests(me.guest_count)}>
+              申請を取り消す
+            </button>
+          )}
         </div>
       )}
       {others.length > 0 && (

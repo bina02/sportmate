@@ -64,7 +64,8 @@ const EMPTY: GameDraft = {
   minPlayers: "",
   joinPolicy: "FREE",
   maxGuests: 0,
-  guestsNeedApproval: false,
+  // On unless the host turns it off: nobody brings friends unasked.
+  guestsNeedApproval: true,
   hostGuests: 0,
   skillLevel: "ANY",
   bookingStatus: "BOOKED",

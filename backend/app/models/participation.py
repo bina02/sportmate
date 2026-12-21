@@ -46,6 +46,10 @@ class Participation(Base):
     __table_args__ = (
         UniqueConstraint("game_id", "user_id"),
         CheckConstraint("guest_count BETWEEN 0 AND 99", name="guest_count_range"),
+        CheckConstraint(
+            "requested_guest_count > guest_count AND requested_guest_count <= 99",
+            name="requested_guest_count_range",
+        ),
         Index(
             "ix_participations_urgent_call_id",
             "urgent_call_id",
@@ -71,6 +75,9 @@ class Participation(Base):
     # Friends without an account coming with this player ("+3"). They have no row of
     # their own: this row holds their seats, and the player answers for them.
     guest_count: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0")
+    # A seated player asks to bring more guests: the number they ask for, until the host
+    # answers. The seats are only taken when the host says yes.
+    requested_guest_count: Mapped[int | None] = mapped_column(SmallInteger)
     # The host reported that the guests did not come: the player is recorded as a
     # no-show when attendance is made final, even if they came themselves.
     guests_no_show: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")

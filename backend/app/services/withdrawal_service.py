@@ -6,6 +6,7 @@ row is taken out (`_vacate`) and the freed seats go to the waitlist through
 """
 
 from datetime import UTC, datetime
+from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +28,7 @@ from app.domain.errors import (
     GameNotFoundError,
     GroupTooLargeError,
     GuestsNotReducedError,
+    GuestsNotSeatedError,
     HostCannotLeaveError,
     NotHostError,
     NotParticipatingError,
@@ -112,12 +114,16 @@ class WithdrawalService:
         await self._session.commit()
 
     async def reduce_guests(self, game_id: int, user: User, guests: int) -> None:
-        """Bring fewer guests than applied for. The seats they held go to the waitlist.
+        """Change how many guests the player brings.
 
-        Only fewer: more guests is a new application, so it cannot jump the line. The
-        host is the exception: it is their game, and they may also bring more guests
-        while seats are free (`_add_host_guests`).
-        Nothing is recorded against the player; leaving the game altogether is `cancel`.
+        Fewer: the seats they held go to the waitlist at once. Nothing is recorded
+        against the player; leaving the game altogether is `cancel`.
+
+        More: a seated player asks the host (`_request_more_guests`), whatever the
+        game's `guests_need_approval` says; the seats are taken only when the host says
+        yes (`approve_guests`). Asking for the number they bring now withdraws the
+        request. The host is the exception: it is their game, and their guests take
+        free seats at once (`_add_host_guests`).
 
         A request that waited for the host only because of its guests (a FREE game
         whose host approves those) no longer needs the answer once the guests are
@@ -135,8 +141,18 @@ class WithdrawalService:
         if game.host_id == user.id and guests > row.guest_count:
             await self._add_host_guests(game, row, guests)
             return
-        if not 0 <= guests < row.guest_count:
+        if guests > row.guest_count:
+            await self._request_more_guests(game, row, user, guests)
+            return
+        if guests == row.guest_count:
+            if row.requested_guest_count is None:
+                raise GuestsNotReducedError(game_id)
+            row.requested_guest_count = None  # withdraws the request
+            await self._session.commit()
+            return
+        if guests < 0:
             raise GuestsNotReducedError(game_id)
+        row.requested_guest_count = None
         freed = 0
         if row.status == ParticipationStatus.JOINED or (
             row.status == ParticipationStatus.WAITLISTED
@@ -153,6 +169,103 @@ class WithdrawalService:
             # Also with nothing freed: the smaller group may fit the seats that are free.
             await self._handover.pass_on(game_id, freed)
         await self._session.commit()
+
+    async def _request_more_guests(
+        self, game: Game, row: Participation, user: User, guests: int
+    ) -> None:
+        """A seated player asks the host to bring more guests. Nothing is taken yet.
+
+        Only a seated player: one who waits for a seat or for the host's answer
+        cancels and applies again, so the extra guests never jump the line. A new
+        request replaces the one before it.
+        """
+        if row.status != ParticipationStatus.JOINED or row.awaiting_confirmation:
+            raise GuestsNotSeatedError(game.id)
+        if guests > game.guest_limit:
+            raise GroupTooLargeError(game.max_group_size)
+        row.requested_guest_count = guests
+        await self._notifications.enqueue(
+            [
+                Notification(
+                    user_id=game.host_id,
+                    kind=NotificationKind.GUESTS_REQUESTED,
+                    game_id=game.id,
+                    dedupe_key=f"guests-requested:{row.id}:{uuid4().hex}",
+                    data={
+                        "user_id": user.id,
+                        "nickname": user.nickname,
+                        "participation_id": row.id,
+                        "guests": guests,
+                        "current": row.guest_count,
+                    },
+                )
+            ]
+        )
+        await self._session.commit()
+
+    async def approve_guests(self, game_id: int, participation_id: int, host: User) -> None:
+        """Host only: let a seated player bring the guests they asked for.
+
+        The extra guests take free seats at once, or the answer fails with 409 and the
+        request stays open. Refused as well when the game takes fewer guests by now.
+        """
+        game, row = await self._guest_request(game_id, participation_id, host)
+        guests = row.requested_guest_count
+        assert guests is not None
+        if guests > game.guest_limit:
+            raise GroupTooLargeError(game.max_group_size)
+        # Like any request the host approves, it does not wait in the automatic line.
+        if not await self._guard.try_reserve(game_id, guests - row.guest_count):
+            raise GameFullError(game_id)
+        row.guest_count = guests
+        row.requested_guest_count = None
+        await self._notify_guests_answer(NotificationKind.GUESTS_APPROVED, game_id, row, guests)
+        await self._session.flush()
+        await after_seats_taken(self._games, self._participations, self._notifications, game_id, [])
+        await self._session.commit()
+
+    async def reject_guests(self, game_id: int, participation_id: int, host: User) -> None:
+        """Host only: say no to more guests. The player keeps the guests they had."""
+        _, row = await self._guest_request(game_id, participation_id, host)
+        guests = row.requested_guest_count
+        assert guests is not None
+        row.requested_guest_count = None
+        await self._notify_guests_answer(NotificationKind.GUESTS_REJECTED, game_id, row, guests)
+        await self._session.commit()
+
+    async def _guest_request(
+        self, game_id: int, participation_id: int, host: User
+    ) -> tuple[Game, Participation]:
+        """The open request for more guests, locked like every change to seats."""
+        game = await open_game(self._games, game_id)
+        await self._games.lock_seats(game_id, exclusive=True)
+        row = await self._participations.lock(participation_id)
+        if (
+            row is None
+            or row.game_id != game_id
+            or row.status != ParticipationStatus.JOINED
+            or row.requested_guest_count is None
+        ):
+            raise RequestNotFoundError(participation_id)
+        # Read under the lock: the game may have just been handed to someone else.
+        if (await self._games.seat_state(game_id)).host_id != host.id:
+            raise NotHostError(game_id)
+        return game, row
+
+    async def _notify_guests_answer(
+        self, kind: NotificationKind, game_id: int, row: Participation, guests: int
+    ) -> None:
+        await self._notifications.enqueue(
+            [
+                Notification(
+                    user_id=row.user_id,
+                    kind=kind,
+                    game_id=game_id,
+                    dedupe_key=f"{kind.value.lower()}:{row.id}:{uuid4().hex}",
+                    data={"guests": guests},
+                )
+            ]
+        )
 
     async def _add_host_guests(self, game: Game, row: Participation, guests: int) -> None:
         """The host brings more guests: they take free seats at once, ahead of the line.
@@ -368,6 +481,7 @@ class WithdrawalService:
         row.status = _CANCELLED
         row.waitlist_no = None
         row.confirm_by = None
+        row.requested_guest_count = None
         return freed
 
     async def _notify_companion_left(

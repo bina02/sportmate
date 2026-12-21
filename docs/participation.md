@@ -6,7 +6,9 @@
 | --- | --- | --- | --- |
 | GET | `/api/v1/games/{id}/participations?limit=&offset=` | Optional | Roster: every seated player, and how many are pending and waiting. Signed-in viewers also get their own entry; the host also gets one page (`limit` default 50, at most 200) of the pending requests and of the waitlist |
 | POST | `/api/v1/games/{id}/participations` | Bearer | Apply for your own seat, plus one per guest: `{"guests": n}` up to the game's limit (body optional). Returns `201` with your entry. Applying together with friends who have accounts was removed, and `companion_ids` from an older app is ignored |
-| PATCH | `/api/v1/games/{id}/participations/me` | Bearer | Bring fewer guests: `{"guests": n}`, fewer than now. Their seats go to the waitlist. The host may also set more for their own game while seats are free (409 if not). `204` |
+| PATCH | `/api/v1/games/{id}/participations/me` | Bearer | Change your guests: `{"guests": n}`. Fewer: their seats go to the waitlist. More: asks the host (`requested_guest_count` in your entry), seated players only (409 otherwise); the number you bring now withdraws the request. The host's own guests take free seats at once (409 if they do not fit). `204` |
+| POST | `/api/v1/games/{id}/participations/{pid}/guests/approve` | Bearer (host) | Seat the extra guests a player asked for. 409 `Not enough seats left` keeps the request open; 404 when there is none. `204` |
+| POST | `/api/v1/games/{id}/participations/{pid}/guests/reject` | Bearer (host) | Say no to more guests; the player keeps the ones they had. `204` |
 | POST | `/api/v1/games/{id}/guest-attendance` | Bearer (host) | `{"user_id", "came"}`: whether a player's guests came. `false` records that player as a no-show when attendance is made final. From the start until 24 hours after the end. `204` |
 | DELETE | `/api/v1/games/{id}/participations/me` | Bearer | Leave the game, the waitlist or a pending request, or decline a held seat. `204` |
 | POST | `/api/v1/games/{id}/participations/me/offer/accept` | Bearer | Take the seat being held for you. `204` |
@@ -47,8 +49,8 @@ are approved together with the player, and the player answers for them.
   takes those seats at once, and the host can change the number later with
   `PATCH .../me`. More guests take free seats ahead of the waitlist (it is their
   game), and are refused with 409 `Not enough seats left` when the seats are taken.
-- `guests_need_approval`: in a `FREE` game, applications with guests wait for the
-  host (`PENDING`), while players applying alone are still seated at once. Such a
+- `guests_need_approval` (on by default; the host may turn it off): in a `FREE` game,
+  applications with guests wait for the host (`PENDING`), while players applying alone are still seated at once. Such a
   request is refused (409 `Not enough seats left`) when the seats are not there,
   because the FREE waitlist seats people automatically and would skip the host.
 - A request waiting for the host (in any game) is withdrawn when other players are
@@ -62,6 +64,13 @@ are approved together with the player, and the player answers for them.
   a freed group of seats goes to the first waiting entry whose player and guests all fit.
 - Guests cannot check in. The host reports on the check-in screen whether they came;
   if not, the player who brought them is recorded as `NO_SHOW`, even if they came.
+- More guests later always wait for the host, whatever `guests_need_approval` says, so
+  nobody comes alone and then adds friends unasked. Only a seated player asks
+  (`requested_guest_count`); the host is told (`GUESTS_REQUESTED`) and answers with
+  `.../guests/approve` or `.../guests/reject` (`GUESTS_APPROVED` / `GUESTS_REJECTED`).
+  An approval takes free seats at once, within the game's guest limit; when they are
+  not free it fails with 409 and the request stays open. Leaving or bringing fewer
+  guests drops the request.
 - Fewer guests can be set at any time before the start, without a late-cancellation
   record (not yet covered: reducing at the last minute is not penalised).
 - The game chat and the roster show the player as 「田中 +3」.

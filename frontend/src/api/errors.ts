@@ -82,7 +82,9 @@ export function participationErrorMessage(error: unknown): string {
     const limit = Number(detail.split(" ").pop());
     return limit > 1 ? `この試合の同行者は1人につき${limit - 1}人までです。` : "この試合は同行者を受け付けていません。";
   }
-  if (detail === "Guests can only be reduced") return "同行者は減らすことだけできます。増やす場合は申し込み直してください。";
+  if (detail === "Guests unchanged") return "同行者の人数は変わっていません。";
+  if (detail === "Only a seated player can ask for more guests")
+    return "同行者を増やせるのは参加が確定してからです。今は申し込みを取り消して、人数を変えて申し込み直してください。";
   if (error.status === 403) return "この操作はホストのみ行えます。";
   if (detail.startsWith(SCHEDULE_CONFLICT)) return "同じ時間帯にすでに別の試合の予定があります。";
   if (detail.startsWith("Already applied")) return "すでに申し込み済みの人が含まれています。";

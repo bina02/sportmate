@@ -12,16 +12,22 @@ from tests.test_notifications import inbox
 from tests.test_participations import (
     PARK,
     answer,
-    create_game,
     game_state,
     joined_ok,
     leave,
     roster,
     roster_url,
 )
+from tests.test_participations import create_game as _create_game
 from tests.test_social import uid
 
 API = "/api/v1"
+
+
+async def create_game(client, host: dict, **overrides: object) -> dict:
+    """These tests are about seats: guests come in without the host's answer unless
+    a test asks for it. New games ask the host by default."""
+    return await _create_game(client, host, **({"guests_need_approval": False} | overrides))
 
 
 @pytest.fixture
@@ -180,8 +186,7 @@ async def test_bringing_fewer_guests_frees_their_seats(client, host, signup):
     assert await game_state(client, game) == (6, "CONFIRMED")
     assert (await joined_ok(client, game, waiting))[0]["status"] == "WAITLISTED"
 
-    assert (await set_guests(client, game, tanaka, 2)).status_code == 422  # not fewer
-    assert (await set_guests(client, game, tanaka, 3)).status_code == 422  # more is a new request
+    assert (await set_guests(client, game, tanaka, 2)).status_code == 422  # unchanged
     assert (await set_guests(client, game, tanaka, 1)).status_code == 204
     # The freed seat went straight to the player waiting.
     assert (await roster(client, game, waiting))["me"]["status"] == "JOINED"
@@ -334,3 +339,96 @@ async def test_a_waiting_player_who_drops_guests_is_seated_if_they_now_fit(clien
     me = (await roster(client, game, tanaka))["me"]
     assert (me["status"], me["guest_count"]) == ("JOINED", 1)
     assert await game_state(client, game) == (6, "CONFIRMED")
+
+
+async def guest_answer(client, game: dict, host: dict, participation_id: int, verb: str):
+    return await client.post(
+        f"{roster_url(game)}/{participation_id}/guests/{verb}",
+        headers=bearer(host["access_token"]),
+    )
+
+
+async def test_new_games_ask_the_host_about_guests(client, host, signup):
+    game = await _create_game(client, host, capacity=8, max_guests=2)
+    assert game["guests_need_approval"] is True
+    (entry,) = (await join_with(client, game, await signup(), 2)).json()
+    assert entry["status"] == "PENDING"
+    # Coming alone needs no answer.
+    assert (await joined_ok(client, game, await signup()))[0]["status"] == "JOINED"
+
+
+async def test_more_guests_wait_for_the_host(client, host, signup):
+    # Even in a game whose host lets guests in without asking.
+    game = await create_game(client, host, capacity=8, max_guests=3)
+    tanaka = await signup(nickname="田中")
+    (entry,) = (await join_with(client, game, tanaka, 0)).json()
+    assert entry["status"] == "JOINED"
+
+    assert (await set_guests(client, game, tanaka, 4)).status_code == 422  # beyond the limit
+    assert (await set_guests(client, game, tanaka, 2)).status_code == 204
+    me = (await roster(client, game, tanaka))["me"]
+    assert (me["guest_count"], me["requested_guest_count"]) == (0, 2)
+    assert await game_state(client, game) == (2, "OPEN")  # nothing taken yet
+    (asked,) = [n for n in await inbox(client, host) if n["kind"] == "GUESTS_REQUESTED"]
+    assert (asked["data"]["guests"], asked["data"]["current"]) == (2, 0)
+
+    # Only the host answers.
+    assert (await guest_answer(client, game, tanaka, entry["id"], "approve")).status_code == 403
+    assert (await guest_answer(client, game, host, entry["id"], "approve")).status_code == 204
+    me = (await roster(client, game, tanaka))["me"]
+    assert (me["guest_count"], me["requested_guest_count"]) == (2, None)
+    assert await game_state(client, game) == (4, "OPEN")
+    assert "GUESTS_APPROVED" in [n["kind"] for n in await inbox(client, tanaka)]
+    # Answered: nothing left to approve.
+    assert (await guest_answer(client, game, host, entry["id"], "approve")).status_code == 404
+
+
+async def test_the_host_may_say_no_to_more_guests(client, host, signup):
+    game = await create_game(client, host, capacity=8, max_guests=3)
+    tanaka = await signup(nickname="田中")
+    (entry,) = (await join_with(client, game, tanaka, 1)).json()
+    assert (await set_guests(client, game, tanaka, 3)).status_code == 204
+    assert (await guest_answer(client, game, host, entry["id"], "reject")).status_code == 204
+    me = (await roster(client, game, tanaka))["me"]
+    assert (me["guest_count"], me["requested_guest_count"]) == (1, None)
+    assert await game_state(client, game) == (3, "OPEN")
+    (no,) = [n for n in await inbox(client, tanaka) if n["kind"] == "GUESTS_REJECTED"]
+    assert no["data"]["guests"] == 3
+
+
+async def test_a_request_for_more_guests_can_be_withdrawn(client, host, signup):
+    game = await create_game(client, host, capacity=8, max_guests=3)
+    tanaka = await signup()
+    (entry,) = (await join_with(client, game, tanaka, 1)).json()
+    assert (await set_guests(client, game, tanaka, 2)).status_code == 204
+    assert (await set_guests(client, game, tanaka, 1)).status_code == 204  # the number now
+    assert (await roster(client, game, tanaka))["me"]["requested_guest_count"] is None
+    assert (await guest_answer(client, game, host, entry["id"], "approve")).status_code == 404
+    # Bringing fewer also drops the request.
+    assert (await set_guests(client, game, tanaka, 3)).status_code == 204
+    assert (await set_guests(client, game, tanaka, 0)).status_code == 204
+    me = (await roster(client, game, tanaka))["me"]
+    assert (me["guest_count"], me["requested_guest_count"]) == (0, None)
+    assert await game_state(client, game) == (2, "OPEN")
+
+
+async def test_more_guests_must_fit_when_the_host_approves(client, host, signup):
+    game = await create_game(client, host, capacity=4, max_guests=2)
+    tanaka = await signup()
+    (entry,) = (await join_with(client, game, tanaka, 0)).json()
+    assert (await set_guests(client, game, tanaka, 2)).status_code == 204
+    await joined_ok(client, game, await signup())
+    assert await game_state(client, game) == (3, "OPEN")
+    response = await guest_answer(client, game, host, entry["id"], "approve")
+    assert (response.status_code, response.json()["detail"]) == (409, "Not enough seats left")
+    # The request stays open for when a seat frees up.
+    assert (await roster(client, game, tanaka))["me"]["requested_guest_count"] == 2
+
+
+async def test_only_a_seated_player_asks_for_more_guests(client, host, signup):
+    game = await _create_game(client, host, capacity=8, max_guests=3)
+    tanaka = await signup()
+    (entry,) = (await join_with(client, game, tanaka, 1)).json()
+    assert entry["status"] == "PENDING"
+    response = await set_guests(client, game, tanaka, 2)
+    assert response.status_code == 409, response.text

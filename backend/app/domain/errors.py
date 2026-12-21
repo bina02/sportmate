@@ -100,7 +100,11 @@ class GameFullError(ParticipationError):
 
 
 class GuestsNotReducedError(ParticipationError):
-    """Guests can only be taken off an application, not added to it."""
+    """The number of guests asked for is the one the player already brings."""
+
+
+class GuestsNotSeatedError(ParticipationError):
+    """Only a seated player may ask to bring more guests; others apply again."""
 
 
 class NoSeatOfferError(ParticipationError):

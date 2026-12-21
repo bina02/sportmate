@@ -123,10 +123,29 @@ export function HostRequests({ game, p, open }: { game: GameDetail; p: ReturnTyp
   if (!roster) return null;
   const pending = groupRequests(roster.pending ?? []);
   const waitlist = groupRequests(roster.waitlist ?? []);
-  if (pending.length === 0 && waitlist.length === 0) return null;
+  // Seated players asking to bring more guests: always the host's call.
+  const moreGuests = roster.joined.filter((m) => m.requested_guest_count != null);
+  if (pending.length === 0 && waitlist.length === 0 && moreGuests.length === 0) return null;
 
   return (
     <>
+      {moreGuests.length > 0 && (
+        <Stack>
+          <SectionTitle>同行者の追加申請 {moreGuests.length}件</SectionTitle>
+          {moreGuests.map((m) => (
+            <Card key={m.id}>
+              <T strong>{m.user.nickname}</T>
+              <T muted>
+                同行者 +{m.guest_count}人 → +{m.requested_guest_count}人(あと{m.requested_guest_count! - m.guest_count}枠)
+              </T>
+              <Row>
+                <Btn2 primary grow title="承認" disabled={!open || p.busy} onPress={() => p.approveGuests(m.id)} />
+                <Btn2 grow title="見送る" disabled={!open || p.busy} onPress={() => p.rejectGuests(m.id)} />
+              </Row>
+            </Card>
+          ))}
+        </Stack>
+      )}
       {pending.length > 0 && (
         <Stack>
           <SectionTitle>参加申し込み {roster.pending_count}件</SectionTitle>

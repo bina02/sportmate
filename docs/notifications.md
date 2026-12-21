@@ -86,6 +86,8 @@ the worker exits.
 | `REMOVED_BY_HOST` | A removed player | The host takes them out | `removed-by-host:{participation}` |
 | `REQUEST_APPROVED` | Applicant | The host approves | Per participation and application |
 | `REQUEST_REJECTED` | Applicant | The host declines, or the game fills before an answer (`data.reason = GAME_FULL`) | Per participation and application |
+| `GUESTS_REQUESTED` | Host | A seated player asks to bring more guests (`data.guests`, `data.current`, `data.participation_id`) | Per request |
+| `GUESTS_APPROVED` / `GUESTS_REJECTED` | That player | The host answers; `data.guests` is the number asked for | Per answer |
 | `GAME_CONFIRMED` | Every seated player | The game fills | `game-confirmed:{game}:{user}` |
 | `BOOKING_NEEDED` | Host of a game posted as 人数が集まり次第予約 | The game fills; `data.deadline` is when it is cancelled if still not booked | `booking-needed:{game}` |
 | `GAME_CANCELLED` | Everyone seated, waiting or pending | The minimum-players check cancels the game, the venue was never booked (`BOOKING_NOT_MADE`), the host calls it off (`data.note`), or the host deletes their account. `data.reason` is the `CancelReason` | `game-cancelled:{game}:{user}` |

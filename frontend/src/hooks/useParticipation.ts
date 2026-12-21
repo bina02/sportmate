@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   acceptSeatOffer,
+  approveGuests,
   approveRequest,
   confirmInvitation,
   getRoster,
   joinGame,
   leaveGame,
   reduceGuests,
+  rejectGuests,
   rejectRequest,
   removePlayer,
 } from "../api/participations";
@@ -67,12 +69,17 @@ export function useParticipation(gameId: number) {
       approve ? approveRequest(gameId, participationId) : rejectRequest(gameId, participationId),
     onSuccess: refresh,
   });
+  const guestAnswer = useMutation({
+    mutationFn: ({ participationId, approve }: { participationId: number; approve: boolean }) =>
+      approve ? approveGuests(gameId, participationId) : rejectGuests(gameId, participationId),
+    onSuccess: refresh,
+  });
 
   return {
     roster,
     /** Apply for a seat, plus one per guest; `onDone` runs once the application is in. */
     join: (guests: number, onDone?: () => void) => join.mutate(guests, { onSuccess: onDone }),
-    /** Bring fewer guests than applied for. */
+    /** Bring fewer guests (at once), or ask the host for more; the number brought now withdraws the ask. */
     reduceGuests: (guests: number, onDone?: () => void) => fewerGuests.mutate(guests, { onSuccess: onDone }),
     /** Host only: bring more or fewer guests to their own game. More take free seats at once. */
     setGuests: (guests: number) => fewerGuests.mutate(guests),
@@ -85,7 +92,10 @@ export function useParticipation(gameId: number) {
     remove: (participationId: number, onDone?: () => void) => remove.mutate(participationId, { onSuccess: onDone }),
     approve: (participationId: number) => answer.mutate({ participationId, approve: true }),
     reject: (participationId: number) => answer.mutate({ participationId, approve: false }),
-    busy: join.isPending || fewerGuests.isPending || leave.isPending || answer.isPending || accept.isPending || confirm.isPending || remove.isPending,
-    error: join.error ?? fewerGuests.error ?? leave.error ?? answer.error ?? accept.error ?? confirm.error ?? remove.error,
+    /** Host only: answer a player who asks to bring more guests. */
+    approveGuests: (participationId: number) => guestAnswer.mutate({ participationId, approve: true }),
+    rejectGuests: (participationId: number) => guestAnswer.mutate({ participationId, approve: false }),
+    busy: join.isPending || fewerGuests.isPending || leave.isPending || answer.isPending || guestAnswer.isPending || accept.isPending || confirm.isPending || remove.isPending,
+    error: join.error ?? fewerGuests.error ?? leave.error ?? answer.error ?? guestAnswer.error ?? accept.error ?? confirm.error ?? remove.error,
   };
 }
