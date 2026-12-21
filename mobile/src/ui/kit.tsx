@@ -205,9 +205,9 @@ export function TextBtn({
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const color = muted ? C.muted : danger ? C.danger : C.primaryStrong;
+  const color = disabled ? C.faint : muted ? C.muted : danger ? C.danger : C.primaryStrong;
   return (
-    <Pressable onPress={onPress} disabled={disabled} hitSlop={8} style={({ pressed }) => [{ paddingVertical: 4 }, pressed && { opacity: 0.6 }, disabled && { opacity: 0.5 }, style]}>
+    <Pressable onPress={onPress} disabled={disabled} hitSlop={8} style={({ pressed }) => [{ paddingVertical: 4 }, pressed && { opacity: 0.6 }, style]}>
       <T style={{ color, fontSize: small ? 12 : 14, fontWeight: small ? "700" : "400" }}>{title}</T>
     </Pressable>
   );

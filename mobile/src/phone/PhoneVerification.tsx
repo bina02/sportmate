@@ -271,7 +271,7 @@ export function PhoneVerificationForm({ onVerified, onSwitched, onCancel }: Form
         {busy ? "確認しています…" : expired ? "有効期限が切れました" : `残り ${formatSeconds(remaining)}`}
       </T>
       {error && <Alert style={{ alignSelf: "stretch" }}>{error}</Alert>}
-      <TextBtn small disabled={busy || !canResend} title={canResend ? "コードを再送信" : `再送信まで ${RESEND_AFTER_SECONDS - elapsed}秒`} onPress={send} />
+      <TextBtn small disabled={busy || !canResend} title={canResend ? "コードを再送信" : `コードを再送信（${RESEND_AFTER_SECONDS - elapsed}秒後）`} onPress={send} />
       <TextBtn
         small
         muted

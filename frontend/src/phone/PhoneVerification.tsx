@@ -329,7 +329,7 @@ function PhoneVerificationForm({ onVerified, onSwitched, onCancel }: FormProps) 
             </p>
           )}
           <button className="text-btn small" type="button" disabled={busy || !canResend} onClick={() => send()}>
-            {canResend ? "コードを再送信" : `再送信まで ${RESEND_AFTER_SECONDS - elapsed}秒`}
+            {canResend ? "コードを再送信" : `コードを再送信（${RESEND_AFTER_SECONDS - elapsed}秒後）`}
           </button>
           <button
             className="text-btn muted small"
