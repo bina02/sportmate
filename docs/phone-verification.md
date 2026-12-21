@@ -44,7 +44,9 @@ and picture, if all of these hold:
 The app then offers 「このアカウントでログインする」. `POST /users/me/phone/merge` with
 the same Firebase token moves the LINE/Google login to the existing account, retires
 the empty new one (as 退会, nothing to leave), and returns a session for the existing
-account. One person, one account, one record.
+account. The app then goes home, or to the welcome steps (sports, then profile) when
+that account has no sports yet; the same holds for any account whose phone screen would
+end at home. One person, one account, one record.
 
 The SMS code is the proof: it is the same proof the existing account gave. Because a
 phone number can change hands, the existing account is told

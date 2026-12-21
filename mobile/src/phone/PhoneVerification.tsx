@@ -6,7 +6,7 @@ import { ApiError } from "../api/client";
 import { mergeIntoPhoneAccount, verifyPhone } from "../api/users";
 import { ME_KEY } from "../auth/AuthProvider";
 import { useAuth } from "../hooks/useAuth";
-import type { Member } from "../types/api";
+import type { Member, MyProfile } from "../types/api";
 import { Alert, Avatar, Btn2, Button, Row, Select, T, TextBtn } from "../ui/kit";
 import { Sheet } from "../ui/Sheet";
 import { C } from "../ui/theme";
@@ -81,10 +81,19 @@ export function PhoneVerificationProvider({ children }: { children: ReactNode })
   );
 }
 
+/**
+ * Where the phone screen goes next. Home is not the end of sign-up for an account with no
+ * sports yet (an older account this login just moved to, or one made before the welcome
+ * steps): it goes through them first. Any other place it was opened from is kept.
+ */
+export function afterPhoneScreen(me: MyProfile, returnTo: string): string {
+  return returnTo === "/" && me.sports.length === 0 ? "/welcome/sports" : returnTo;
+}
+
 type FormProps = {
-  onVerified: () => void;
+  onVerified: (me: MyProfile) => void;
   /** The user moved their login to the older account that already has the number. */
-  onSwitched: () => void;
+  onSwitched: (me: MyProfile) => void;
   /** 「やめる」 on the offer to switch accounts. Without it the form goes back to the number. */
   onCancel?: () => void;
 };
@@ -149,8 +158,9 @@ export function PhoneVerificationForm({ onVerified, onSwitched, onCancel }: Form
       return;
     }
     try {
-      queryClient.setQueryData(ME_KEY, await verifyPhone(token));
-      onVerified();
+      const me = await verifyPhone(token);
+      queryClient.setQueryData(ME_KEY, me);
+      onVerified(me);
       forgetFirebaseUser().catch(() => undefined);
     } catch (err) {
       const account = existingAccount(err);
@@ -169,8 +179,9 @@ export function PhoneVerificationForm({ onVerified, onSwitched, onCancel }: Form
     setBusy(true);
     setError(null);
     try {
-      acceptSession(await mergeIntoPhoneAccount(existing.token));
-      onSwitched();
+      const session = await mergeIntoPhoneAccount(existing.token);
+      acceptSession(session);
+      onSwitched(session.user);
     } catch (err) {
       setError(verifyErrorMessage(err));
     } finally {
