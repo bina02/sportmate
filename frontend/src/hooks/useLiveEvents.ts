@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { connectLive } from "../api/live";
+import type { LiveEvent } from "../types/api";
 import { appendMessage, conversationsKey, noteMessageInList } from "./chatCache";
 import { useAuth } from "./useAuth";
 import { myGamesKey } from "./useMyGames";
@@ -14,10 +15,15 @@ export const notificationsKey = ["notifications"] as const;
  * whole message, so it goes straight into the cache. After a reconnect everything is
  * read again, which covers whatever was missed while offline.
  */
-export function useLiveEvents() {
+export function useLiveEvents(
+  onNotification?: (notification: Extract<LiveEvent, { type: "notification" }>["notification"]) => void,
+) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const userId = user?.id;
+  // Kept in a ref so a new callback does not reopen the socket.
+  const onNotificationRef = useRef(onNotification);
+  onNotificationRef.current = onNotification;
 
   useEffect(() => {
     if (userId === undefined) return;
@@ -36,6 +42,7 @@ export function useLiveEvents() {
           queryClient.invalidateQueries({ queryKey: myGamesKey });
         }
         else queryClient.invalidateQueries({ queryKey: ["friend-requests"] });
+        onNotificationRef.current?.(event.notification);
       } else if (event.type === "message") {
         // Pushed messages always come from someone else.
         appendMessage(queryClient, event.conversation_id, event.message);

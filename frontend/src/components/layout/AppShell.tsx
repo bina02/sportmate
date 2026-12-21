@@ -1,18 +1,27 @@
-import { Suspense, useLayoutEffect } from "react";
+import { Suspense, useCallback, useLayoutEffect, useState } from "react";
 import { Outlet, useLocation, useNavigationType } from "react-router";
 import { useLiveEvents } from "../../hooks/useLiveEvents";
+import { ConfirmBanner, confirmationTitle, type Confirmation } from "../ConfirmBanner";
 import { BottomNav } from "./BottomNav";
 import { Loading } from "./Screen";
 
 /**
- * The app frame. Keeps the live connection open on every screen while signed in.
+ * The app frame. Keeps the live connection open on every screen while signed in, and
+ * shows a banner at the top when one of the user's games is confirmed.
  * Screens off the tab bar are lazy-loaded; the spinner shows while their chunk arrives.
  */
 export function AppShell() {
-  useLiveEvents();
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  useLiveEvents((n) => {
+    if (n.game_id && confirmationTitle(n.kind)) {
+      setConfirmation({ notificationId: n.id, kind: n.kind, gameId: n.game_id });
+    }
+  });
+  const closeBanner = useCallback(() => setConfirmation(null), []);
   useScrollToTopOnNewScreen();
   return (
     <div className="app">
+      {confirmation && <ConfirmBanner confirmation={confirmation} onClose={closeBanner} />}
       <Suspense fallback={<Loading />}>
         <Outlet />
       </Suspense>
