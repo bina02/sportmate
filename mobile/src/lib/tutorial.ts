@@ -24,6 +24,11 @@ export type PracticeGame = {
   capacity: number;
   skillLevel: GameLevel;
   joinPolicy: JoinPolicy;
+  // Kept since the practice uses the real form; older saved games lack them.
+  tagline?: string;
+  minPlayers?: number;
+  feeNote?: string;
+  notes?: string;
 };
 
 const read = (): State | null => {

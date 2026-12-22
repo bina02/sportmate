@@ -18,7 +18,10 @@ const LABELS = ["募集", "参加確定", "会場予約", "試合当日"] as con
  * viewer's own seat, the venue booking, the day itself. Null once the game has
  * started or is no longer on.
  */
-export function gameProgress(game: GameDetail, seated: boolean, now = Date.now()): Progress | null {
+/** What the progress needs of a game; the tutorial's practice games have only this. */
+export type ProgressGame = Pick<GameDetail, "status" | "starts_at" | "booking_status" | "min_players" | "current_count" | "remaining" | "place_name">;
+
+export function gameProgress(game: ProgressGame, seated: boolean, now = Date.now()): Progress | null {
   const starts = new Date(game.starts_at).getTime();
   if ((game.status !== "OPEN" && game.status !== "CONFIRMED") || starts <= now) return null;
   const booked = game.booking_status !== "PENDING";

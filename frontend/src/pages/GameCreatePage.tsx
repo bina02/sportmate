@@ -117,6 +117,10 @@ export function GameCreatePage({ practice = false }: { practice?: boolean } = {}
         capacity: Number(draft.capacity),
         skillLevel: draft.skillLevel,
         joinPolicy: draft.joinPolicy,
+        tagline: draft.tagline.trim() || undefined,
+        minPlayers: Number(minPlayers) || undefined,
+        feeNote: draft.feeNote.trim() || undefined,
+        notes: draft.notes.trim() || undefined,
       });
       navigate("/practice/mine", { replace: true });
       return;
