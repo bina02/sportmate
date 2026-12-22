@@ -11,6 +11,7 @@ import { GameProgress } from "../../../components/game/GameProgress";
 import { gameProgress } from "../../../lib/gameProgress";
 import { Sheet } from "../../../ui/Sheet";
 import { HostTransferPanel } from "../../../components/game/HostTransferPanel";
+import { EditGame } from "../../../components/game/EditGame";
 import { CancelGame, CoverEditor, HostRequests, RemovePlayer } from "../../../components/game/hostTools";
 import { JoinSheet } from "../../../components/game/JoinSheet";
 import { HostGuests } from "../../../components/game/HostGuests";
@@ -207,6 +208,7 @@ function GameDetailView({ game, refreshing, onRefresh }: { game: GameDetail; ref
         />
       )}
       {isHost && game.status !== "CANCELLED" && <Alert tone="info">あなたはこの試合のホストです。</Alert>}
+      {isHost && open && <EditGame game={game} />}
       {isHost && roster && game.status !== "CANCELLED" && (
         <HostGuests guests={me?.guest_count ?? 0} seatsLeft={game.capacity - game.current_count} open={open} busy={p.busy} onChange={(n) => p.setGuests(n)} />
       )}

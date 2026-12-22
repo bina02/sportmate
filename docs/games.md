@@ -8,6 +8,7 @@
 | GET | `/api/v1/games` | – | Upcoming games, soonest first (or nearest first with `sort=near`) |
 | GET | `/api/v1/games/{id}` | – | One game, including the host, the venue or pinned spot, and remaining seats |
 | PUT / DELETE | `/api/v1/games/{id}/cover` | Bearer (host) | Upload the game's cover photo (multipart `file`), or go back to the sport's preset picture. See [Cover photo](#cover-photo) |
+| PATCH | `/api/v1/games/{id}` | Bearer (host) | Edit the game, only in ways that cannot hurt its players. See [Editing a game](#editing-a-game) |
 | POST | `/api/v1/games/{id}/cancel` | Bearer (host) | Call the game off, with an optional `{ "note": "..." }` (≤ 200 characters). `204`. See [Calling a game off](#calling-a-game-off) |
 
 `GET /games` filters, all optional and combinable:
@@ -169,6 +170,29 @@ Calling off takes the seat lock, then the host's participation row, then the gam
 the same order as leaving and accepting a hand-over. `host_id` is read under the game
 lock, so a hand-over accepted a moment earlier makes the old host's request a 403,
 and one accepted afterwards finds the game cancelled (409).
+
+## Editing a game
+
+Everyone in a game agreed to what its page showed, so after posting the host may only
+change it in ways that cannot hurt them (`GameEditService`, `PATCH /games/{id}`):
+
+| Field | Rule |
+| --- | --- |
+| `title`, `tagline`, `court_no`, `notes` | Free to rewrite. `""` clears an optional one |
+| `capacity` | Can only go up (422 otherwise), at most 100 |
+| `min_players` | Can only go down (422 otherwise), and never above the capacity |
+| Anything else | Stays as posted: the time, the place, the fee, the level, the join policy and guests. To change those the host calls the game off and posts a new one |
+
+Fields left out are not changed. Only the host (403), and only while the game is
+`OPEN` or `CONFIRMED` and has not started (409).
+
+More seats are seat state, so the edit takes the seat lock exclusively, as freeing a
+seat does. A full game is reopened, and the new seats go to the waitlist first
+(`SeatHandover.pass_on`): well ahead of the start the first groups that fit are
+seated, closer to it they are offered the seat. With `CAPACITY_GUARD=redis_counter`
+the cached count of free seats is dropped (`CapacityGuard.capacity_changed`) so the
+next reservation reloads it from the new capacity. Changes to the words do not bump
+the game's optimistic-lock version, so they never fail an application made meanwhile.
 
 ## Booking the venue once enough players join
 

@@ -26,3 +26,7 @@ class CapacityGuard(Protocol):
     async def release(self, game_id: int, seats: int) -> None:
         """Give `seats` seats back after a cancellation."""
         ...
+
+    async def capacity_changed(self, game_id: int) -> None:
+        """The host raised the capacity: forget any cached count of free seats."""
+        ...

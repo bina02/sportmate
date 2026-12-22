@@ -34,6 +34,7 @@ from app.services.auth_service import AuthService
 from app.services.chat_service import ChatService
 from app.services.factory import (
     build_attendance_service,
+    build_game_edit_service,
     build_participation_queries,
     build_participation_service,
     build_urgent_call_service,
@@ -41,6 +42,7 @@ from app.services.factory import (
 )
 from app.services.game_booking_service import GameBookingService
 from app.services.game_cover_service import GameCoverService
+from app.services.game_edit_service import GameEditService
 from app.services.game_service import GameService
 from app.services.host_transfer_service import HostTransferService
 from app.services.media_storage import MediaStorage, build_media_storage
@@ -154,6 +156,10 @@ def get_withdrawal_service(session: SessionDep, redis: RedisDep) -> WithdrawalSe
     return build_withdrawal_service(session, redis)
 
 
+def get_game_edit_service(session: SessionDep, redis: RedisDep) -> GameEditService:
+    return build_game_edit_service(session, redis)
+
+
 def get_participation_query_service(session: SessionDep) -> ParticipationQueryService:
     return build_participation_queries(session)
 
@@ -263,6 +269,7 @@ UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 ProfilePhotoServiceDep = Annotated[ProfilePhotoService, Depends(get_profile_photo_service)]
 GameCoverServiceDep = Annotated[GameCoverService, Depends(get_game_cover_service)]
 GameBookingServiceDep = Annotated[GameBookingService, Depends(get_game_booking_service)]
+GameEditServiceDep = Annotated[GameEditService, Depends(get_game_edit_service)]
 AccountServiceDep = Annotated[AccountService, Depends(get_account_service)]
 AttendanceServiceDep = Annotated[AttendanceService, Depends(get_attendance_service)]
 UrgentCallServiceDep = Annotated[UrgentCallService, Depends(get_urgent_call_service)]

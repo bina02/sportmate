@@ -84,6 +84,9 @@ class NaiveGuard:
         if row is not None and row.current_count >= seats:
             await self._write(game_id, row.current_count - seats)
 
+    async def capacity_changed(self, game_id: int) -> None:
+        """Nothing is cached: the next reservation reads the new capacity."""
+
 
 class PessimisticLockGuard:
     """`SELECT ... FOR NO KEY UPDATE` on the game row, then read, compare and write.
@@ -123,6 +126,9 @@ class PessimisticLockGuard:
     async def release(self, game_id: int, seats: int) -> None:
         await self._session.execute(_give_back(game_id, seats))
 
+    async def capacity_changed(self, game_id: int) -> None:
+        """Nothing is cached: the next reservation reads the new capacity."""
+
 
 class ConditionalUpdateGuard:
     """One `UPDATE ... WHERE current_count + n <= capacity AND status IN (OPEN, CONFIRMED)`.
@@ -141,6 +147,9 @@ class ConditionalUpdateGuard:
 
     async def release(self, game_id: int, seats: int) -> None:
         await self._session.execute(_give_back(game_id, seats))
+
+    async def capacity_changed(self, game_id: int) -> None:
+        """Nothing is cached: the next reservation reads the new capacity."""
 
 
 # KEYS[1] = seats-left counter, ARGV[1] = seats wanted.
@@ -209,6 +218,10 @@ class RedisCounterGuard:
     async def release(self, game_id: int, seats: int) -> None:
         await self._session.execute(_give_back(game_id, seats))
         await self._redis.eval(_RELEASE_LUA, 1, self.key(game_id), seats)
+
+    async def capacity_changed(self, game_id: int) -> None:
+        """Drop the counter so the next reservation reloads it from the new capacity."""
+        await self._redis.delete(self.key(game_id))
 
     async def _load(self, game_id: int) -> None:
         """Create the counter from the committed row unless another request just did."""
