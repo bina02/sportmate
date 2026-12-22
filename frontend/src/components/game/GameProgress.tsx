@@ -5,7 +5,9 @@ import { Icon } from "../ui/Icon";
 /** 試合までの流れ: four steps to kickoff, the one up now highlighted, and what it waits for. */
 export function GameProgress({ progress, children }: { progress: Progress; children?: ReactNode }) {
   const { steps, current, tone, title, sub } = progress;
-  const filled = steps.filter((s) => s.state === "done").length;
+  // The line runs up to the first step not done yet (a seat can be done while 募集 is not).
+  const lead = steps.findIndex((s) => s.state !== "done");
+  const filled = lead === -1 ? steps.length : lead;
   return (
     <section className={`card progress tone-${tone}`} aria-label="試合までの流れ">
       <div className="row between">

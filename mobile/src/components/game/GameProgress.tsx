@@ -15,7 +15,9 @@ const TONE = {
 export function GameProgress({ progress, children }: { progress: Progress; children?: ReactNode }) {
   const { steps, current, tone, title, sub } = progress;
   const t = TONE[tone];
-  const filled = Math.min(steps.filter((x) => x.state === "done").length, 3) / 3;
+  // The line runs up to the first step not done yet (a seat can be done while 募集 is not).
+  const lead = steps.findIndex((x) => x.state !== "done");
+  const filled = Math.min(lead === -1 ? steps.length : lead, 3) / 3;
   return (
     <Card gap={12}>
       <Row between>
