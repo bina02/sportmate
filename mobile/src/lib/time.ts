@@ -52,6 +52,14 @@ export function bookingDeadline(startsAt: string): string {
   return new Date(new Date(startsAt).getTime() - BOOKING_DEADLINE_BEFORE_MS).toISOString();
 }
 
+/** When a game still short of its minimum players is cancelled (docs/schedule.md). */
+export function minPlayersDeadline(startsAt: string): string {
+  return new Date(new Date(startsAt).getTime() - MIN_PLAYERS_DEADLINE_BEFORE_MS).toISOString();
+}
+
+/** Before this long ahead of the start, a game must have its minimum players. */
+export const MIN_PLAYERS_DEADLINE_BEFORE_MS = 24 * 3_600_000;
+
 /** Today's date in Okinawa as YYYY-MM-DD, for date inputs. */
 export function todayInOkinawa(): string {
   return isoDate.format(new Date());

@@ -1,4 +1,4 @@
-import { bookingDeadline, formatDayTime } from "./time";
+import { bookingDeadline, formatDayTime, minPlayersDeadline } from "./time";
 import type { GameDetail } from "./types/api";
 
 export type StepState = "done" | "now" | "todo";
@@ -22,7 +22,10 @@ export function gameProgress(game: GameDetail, seated: boolean, now = Date.now()
   const starts = new Date(game.starts_at).getTime();
   if ((game.status !== "OPEN" && game.status !== "CONFIRMED") || starts <= now) return null;
   const booked = game.booking_status !== "PENDING";
-  const done = [seated || game.status === "CONFIRMED", seated, booked];
+  // 募集 is done once the game is sure to go ahead: it reached its minimum, or filled up.
+  // Below the minimum it is cancelled a day before, so a seat alone does not finish it.
+  const short = game.status === "OPEN" && game.min_players != null ? Math.max(game.min_players - game.current_count, 0) : 0;
+  const done = [game.status === "CONFIRMED" || short === 0, seated, booked];
   const current = done.findIndex((d) => !d) === -1 ? 3 : done.findIndex((d) => !d);
   const steps = LABELS.map((label, i) => ({
     label,
@@ -30,6 +33,15 @@ export function gameProgress(game: GameDetail, seated: boolean, now = Date.now()
   }));
 
   if (current === 0) {
+    if (short > 0) {
+      return {
+        steps,
+        current: 1,
+        tone: "warn",
+        title: `最少人数まであと${short}人・残り${game.remaining}枠`,
+        sub: `${formatDayTime(minPlayersDeadline(game.starts_at))}までに${game.min_players}人に届かないと自動で中止になります`,
+      };
+    }
     return { steps, current: 1, tone: "info", title: `参加者を募集中・残り${game.remaining}枠`, sub: `${formatDayTime(game.starts_at)}キックオフ` };
   }
   if (current === 1) {
@@ -38,7 +50,7 @@ export function gameProgress(game: GameDetail, seated: boolean, now = Date.now()
       current: 2,
       tone: "info",
       title: game.remaining > 0 ? `残り${game.remaining}枠` : "定員に達しました",
-      sub: game.remaining > 0 ? "申し込むと参加確定です" : "キャンセル待ちに登録すると、空きが出たときにお知らせします",
+      sub: game.remaining > 0 ? "申し込むと参加確定です" : "空きが出たら、キャンセル待ちの順にお知らせします",
     };
   }
   if (current === 2) {
