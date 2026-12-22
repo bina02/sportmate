@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useNavigate } from "react-router";
 import { gameFormErrorMessage, gameValidationError, photoErrorMessage } from "../api/errors";
 import { getOverlappingGames } from "../api/participations";
 import { Screen } from "../components/layout/Screen";
 import { SportCover } from "../components/ui/SportCover";
 import { GOOGLE_MAPS_API_KEY } from "../components/place/okinawa";
 import { SportPicker } from "../components/game/SportPicker";
+import { CoachNote } from "../components/practice/PracticeGameView";
 import { PlacePicker, VenueMap } from "../components/place/PlacePicker";
 import { basicsProblem, rosterProblem, showField, timeFieldsProblem, type FormProblem } from "../gameFormCheck";
 import { TAGLINE_MAX, useGameForm, type GameDraft } from "../hooks/useGameForm";
@@ -12,17 +14,31 @@ import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
 import { BOOKING_STATUS_LABELS, GAME_LEVEL_LABELS, JOIN_POLICY_LABELS } from "../labels";
 import { usePhoneGate } from "../phone/PhoneVerification";
 import { ACCEPTED_IMAGE_TYPES } from "../photoUpload";
-import { BOOKING_DEADLINE_BEFORE_MS, bookingDeadline, endsNextDay, formatDayTime, formatGameTime, gameTimeProblem, toGameTimes, todayInOkinawa } from "../time";
+import { BOOKING_DEADLINE_BEFORE_MS, bookingDeadline, endsNextDay, formatDayTime, formatGameTime, gameTimeProblem, okinawaDate, toGameTimes, todayInOkinawa } from "../time";
+import { savePracticeGame } from "../tutorial";
 import type { BookingStatus, GameLevel } from "../types/api";
 
 // Three steps to fill in, then one to read it all back before it goes public.
 const STEPS = 4;
 type Step = 1 | 2 | 3 | 4;
 
-/** Post a game: what, when and where, who can join, then a last look before publishing. */
-export function GameCreatePage() {
+// What the coach says above each step of the practice.
+const COACH: Record<Step, string> = {
+  1: "まずは自分で試合を作ってみましょう。本番と同じ画面です。練習なので、誰にも公開されません。",
+  2: "日時と場所を決めます。登録会場か、公園やビーチなら地図で場所を選べます。",
+  3: "人数と参加の条件です。承認制にすると、ホストが参加者を選べます。",
+  4: "最後に内容を確かめて公開します。練習なので、押しても誰にも公開されません。",
+};
+
+/**
+ * Post a game: what, when and where, who can join, then a last look before publishing.
+ * With `practice`, the same screens are step 1 of the tutorial: the coach explains each
+ * step, nothing is sent, and the game is kept on this device to show it back.
+ */
+export function GameCreatePage({ practice = false }: { practice?: boolean } = {}) {
+  const navigate = useNavigate();
   const { sports, areas } = useReferenceData();
-  const form = useGameForm(sports);
+  const form = useGameForm(sports, practice ? { date: okinawaDate(1) } : undefined);
   const { requireVerifiedPhone } = usePhoneGate();
   const { draft } = form;
   const [step, setStep] = useState<Step>(1);
@@ -70,7 +86,7 @@ export function GameCreatePage() {
       showField(missing);
       return;
     }
-    if (step === 2) {
+    if (step === 2 && !practice) {
       // The host's own games: said here, where the time is chosen, instead of only
       // when the finished form is refused.
       const clash = await overlappingGame(draft, setChecking);
@@ -87,6 +103,26 @@ export function GameCreatePage() {
     const problem = gameTimeProblem(draft.date, draft.startTime, draft.endTime);
     if (problem) {
       backToTimes(problem);
+      return;
+    }
+    if (practice) {
+      savePracticeGame({
+        sport: { code: draft.sport, name: coverSport?.name ?? "" },
+        title: draft.title.trim(),
+        date: draft.date,
+        startTime: draft.startTime,
+        endTime: draft.endTime,
+        place: (draft.placeMode === "venue" ? venue?.name : draft.pin.note.trim()) ?? "",
+        area: (draft.placeMode === "venue" ? venue?.area : draft.pin.area) ?? "",
+        capacity: Number(draft.capacity),
+        skillLevel: draft.skillLevel,
+        joinPolicy: draft.joinPolicy,
+        tagline: draft.tagline.trim() || undefined,
+        minPlayers: Number(minPlayers) || undefined,
+        feeNote: draft.feeNote.trim() || undefined,
+        notes: draft.notes.trim() || undefined,
+      });
+      navigate("/practice/mine", { replace: true });
       return;
     }
     requireVerifiedPhone(() =>
@@ -126,11 +162,24 @@ export function GameCreatePage() {
   );
 
   return (
-    <Screen title="試合を作る" back={step === 1 ? true : undefined} below={header} actions={step > 1 ? (
+    <Screen
+      title={
+        practice ? (
+          <span className="row">
+            試合を作る<span className="tag practice-badge">練習</span>
+          </span>
+        ) : (
+          "試合を作る"
+        )
+      }
+      back={step === 1 ? (practice ? "/" : true) : undefined}
+      below={header}
+      actions={step > 1 ? (
       <button className="text-btn" onClick={() => go((step - 1) as Step)}>
         戻る
       </button>
     ) : undefined}>
+      {practice && <CoachNote>{COACH[step]}</CoachNote>}
       {step === 1 && (
         <form className="stack create-form" noValidate onSubmit={next}>
           <h2 className="step-question">どんな試合を<br />開きますか？</h2>
@@ -179,6 +228,7 @@ export function GameCreatePage() {
             <div className="field">
               カバー
               <SportCover sport={coverSport} photo={form.cover?.preview} variant="card" className="cover-preview" />
+              {!practice && (
               <div className="row wrap">
                 <label className={form.coverPicking.isPending ? "btn2 small disabled" : "btn2 small"}>
                   {form.coverPicking.isPending ? "読み込み中…" : form.cover ? "写真を変更" : "写真をアップロード"}
@@ -200,13 +250,16 @@ export function GameCreatePage() {
                   </button>
                 )}
               </div>
+              )}
               {form.coverPicking.isError && (
                 <p className="alert error" role="alert">
                   {photoErrorMessage(form.coverPicking.error)}
                 </p>
               )}
               <span className="hint">
-                {form.cover
+                {practice
+                  ? "本番では自分の写真もアップロードできます。"
+                  : form.cover
                   ? "公開するとアップロードされます。あとから試合ページで変更できます。"
                   : "アップロードしなければ、種目の写真(写真がない種目は種目名と色)がカバーになります。"}
               </span>
@@ -531,14 +584,18 @@ export function GameCreatePage() {
               )}
             </dl>
           </div>
-          <p className="muted">公開するとすぐに募集が始まり、だれでも見られるようになります。直すときは右上の「戻る」を押してください。</p>
+          <p className="muted">
+            {practice
+              ? "練習なので、公開しても誰にも見られません。直すときは右上の「戻る」を押してください。"
+              : "公開するとすぐに募集が始まり、だれでも見られるようになります。直すときは右上の「戻る」を押してください。"}
+          </p>
           {form.saving.isError && (
             <p className="alert error" role="alert">
               {gameFormErrorMessage(form.saving.error)}
             </p>
           )}
           <button className="btn" disabled={form.saving.isPending}>
-            {form.saving.isPending ? "公開中…" : "この内容で公開する"}
+            {form.saving.isPending ? "公開中…" : practice ? "この内容で公開する(練習)" : "この内容で公開する"}
           </button>
         </form>
       )}

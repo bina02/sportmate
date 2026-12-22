@@ -23,6 +23,11 @@ export type PracticeGame = {
   capacity: number;
   skillLevel: GameLevel;
   joinPolicy: JoinPolicy;
+  // Kept since the practice uses the real form; older saved games lack them.
+  tagline?: string;
+  minPlayers?: number;
+  feeNote?: string;
+  notes?: string;
 };
 
 const read = (): State | null => {
@@ -42,9 +47,18 @@ const write = (value: State) => {
   }
 };
 
-/** Start the practice on home, unless it was already played or skipped. */
+/**
+ * Start the practice on home for an account that has just signed up. The state lives on
+ * the device, not the account, so a practice finished by an earlier account here (or by
+ * the same person before they deleted their account) must not hide it from a new one.
+ */
 export const startPractice = () => {
-  if (read() !== "done") write("new");
+  write("new");
+  try {
+    localStorage.removeItem(GAME_KEY);
+  } catch {
+    // Nothing was kept.
+  }
 };
 export const practicePending = () => {
   const state = read();

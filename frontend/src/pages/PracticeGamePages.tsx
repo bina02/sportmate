@@ -25,6 +25,7 @@ export function PracticeMinePage() {
     <Screen title="試合詳細" back="/" footer={footer}>
       <PracticeGameView
         game={game}
+        seated
         top={
           <>
             <div className="card published">
