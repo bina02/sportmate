@@ -43,9 +43,18 @@ const write = (value: State) => {
   }
 };
 
-/** Start the practice on home, unless it was already played or skipped. */
+/**
+ * Start the practice on home for an account that has just signed up. The state lives on
+ * the device, not the account, so a practice finished by an earlier account here (or by
+ * the same person before they deleted their account) must not hide it from a new one.
+ */
 export const startPractice = () => {
-  if (read() !== "done") write("new");
+  write("new");
+  try {
+    storage.removeItem(GAME_KEY);
+  } catch {
+    // Nothing was kept.
+  }
 };
 export const practicePending = () => {
   const state = read();

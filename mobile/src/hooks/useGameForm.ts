@@ -101,9 +101,10 @@ function toRequest(d: GameDraft): GameCreate {
   };
 }
 
-export function useGameForm(sports: Sport[]) {
+/** `initial` fills in some fields up front (the practice starts on tomorrow's date). */
+export function useGameForm(sports: Sport[], initial?: Partial<GameDraft>) {
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<GameDraft>(EMPTY);
+  const [draft, setDraft] = useState<GameDraft>(() => ({ ...EMPTY, ...initial }));
 
   // Venues that list the chosen sport; any venue for a sport outside the list.
   const venues = useQuery({
