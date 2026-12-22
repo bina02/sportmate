@@ -669,7 +669,7 @@ label.btn2 { cursor: pointer; }
 }
 .cover-thumb { width: 84px; height: 84px; border-radius: 14px; align-self: flex-start; }
 .cover-card { width: 100%; height: 100%; border-radius: 22px; }
-.cover-hero { margin: -16px -20px 0; height: 300px; }
+.cover-hero { margin: -16px -20px 0; height: 240px; }
 .cover-card::after, .cover-hero::after {
   content: "";
   position: absolute;
@@ -1134,3 +1134,42 @@ label.btn2 { cursor: pointer; }
 .confirm-banner-go { flex: none; display: flex; align-items: center; font-size: 13px; font-weight: 800; color: #7d9dff; }
 @keyframes confirm-banner-in { from { opacity: 0; transform: translateY(-120%); } }
 @media (prefers-reduced-motion: reduce) { .confirm-banner { animation: none; } }
+
+/* Game page: date, place and seats at a glance */
+.fact-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fact-chip { display: flex; flex-direction: column; gap: 2px; padding: 11px 10px; color: inherit; text-decoration: none; min-width: 0; }
+.fact-chip svg { color: var(--color-primary-strong); margin-bottom: 4px; }
+.fact-chip .strong { font-size: 15px; }
+.fact-chip .seats.full { color: var(--color-warn); }
+.clamp1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.block { display: block; }
+
+/* 試合までの流れ */
+.card.progress { display: flex; flex-direction: column; gap: 12px; }
+.progress-count { font-size: 12px; font-weight: 800; color: var(--color-primary-strong); }
+.progress.tone-warn .progress-count { color: var(--color-warn); }
+.progress.tone-ok .progress-count { color: var(--color-success, #14c38e); }
+.progress-steps { position: relative; display: flex; justify-content: space-between; list-style: none; margin: 0 -6px; padding: 0; }
+.progress-steps::before, .progress-steps::after { content: ""; position: absolute; left: 32px; top: 10px; height: 2px; }
+.progress-steps::before { right: 32px; background: var(--color-line); }
+.progress-steps::after { width: calc((100% - 64px) * var(--filled)); background: var(--color-primary); }
+.progress-steps li { z-index: 1; width: 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; color: var(--color-faint, #6b7280); white-space: nowrap; }
+.progress-steps .dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--color-line); background: var(--color-bg); display: flex; align-items: center; justify-content: center; color: #fff; }
+.progress-steps .done { color: var(--color-text-2); }
+.progress-steps .done .dot { background: var(--color-primary); border-color: var(--color-primary); }
+.progress-steps .now { color: var(--color-primary-strong); }
+.progress-steps .now .dot { border: 3px solid currentColor; box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 18%, transparent); }
+.progress.tone-warn .progress-steps .now { color: var(--color-warn); }
+.progress.tone-ok .progress-steps .now { color: var(--color-success, #14c38e); }
+.progress-note { padding: 10px 12px; border-radius: 12px; background: var(--color-primary-soft); display: flex; flex-direction: column; gap: 2px; }
+.progress.tone-warn .progress-note { background: var(--color-warn-soft); border: 1px solid var(--color-warn-line); }
+.progress.tone-warn .progress-note .strong { color: var(--color-warn); }
+.progress.tone-ok .progress-note { background: color-mix(in srgb, var(--color-success, #14c38e) 12%, var(--color-bg)); }
+.progress.tone-ok .progress-note .strong { color: var(--color-success, #14c38e); }
+
+/* The viewer's own seat, and the host */
+.card.my-seat, .card.host-card { display: flex; flex-direction: row; align-items: center; gap: 12px; text-align: left; color: inherit; text-decoration: none; width: 100%; font: inherit; }
+.card.my-seat > svg, .card.host-card > svg { color: var(--color-faint, #6b7280); }
+.my-seat-check { width: 22px; height: 22px; border-radius: 50%; background: var(--color-primary); color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.card.host-card.disabled { pointer-events: none; }
+.footer .btn2.footer-side { flex: 0 0 auto; padding: 0 18px; }
