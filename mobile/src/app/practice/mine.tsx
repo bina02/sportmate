@@ -21,6 +21,7 @@ export default signedIn(function PracticeMineScreen() {
   return (
     <Screen title="試合詳細" back="/" footer={<Button title="次は参加してみる" onPress={() => go("/practice/join")} />}>
       <PracticeGameView
+        seated
         game={game}
         top={
           <>

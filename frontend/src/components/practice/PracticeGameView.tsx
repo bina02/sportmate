@@ -1,13 +1,16 @@
 import type { ReactNode } from "react";
 import { GameTags, SeatBar, seatSummary } from "../GameCard";
+import { GameProgress } from "../game/GameProgress";
 import { InfoRow } from "../game/InfoRow";
+import { Icon } from "../ui/Icon";
 import { AppLogo } from "../ui/AppLogo";
 import { Avatar } from "../ui/Avatar";
 import { SportCover } from "../ui/SportCover";
 import { useAuth } from "../../hooks/useAuth";
 import { useReferenceData } from "../../hooks/useReferenceData";
-import { GAME_LEVEL_LABELS, JOIN_POLICY_LABELS } from "../../labels";
-import { formatGameTime, okinawaDate, toGameTimes } from "../../time";
+import { gameProgress } from "../../gameProgress";
+import { BOOKING_STATUS_LABELS, GAME_LEVEL_LABELS, JOIN_POLICY_LABELS } from "../../labels";
+import { formatDate, formatTimeRange, okinawaDate, toGameTimes } from "../../time";
 import { practiceGame, type PracticeGame } from "../../tutorial";
 import type { GameSummary } from "../../types/api";
 
@@ -18,6 +21,7 @@ export type PracticeGameInfo = GameSummary & {
   hostIsCoach: boolean;
   fee_note: string | null;
   notes: string | null;
+  min_players: number | null;
 };
 
 /** The game the player posted in step 1, as its page shows it: only the host is in. */
@@ -26,7 +30,7 @@ export function ownGame(game: PracticeGame, nickname: string): PracticeGameInfo 
   return {
     id: 0,
     title: game.title,
-    tagline: null,
+    tagline: game.tagline ?? null,
     sport: game.sport,
     area: game.area,
     place_name: game.place,
@@ -43,8 +47,9 @@ export function ownGame(game: PracticeGame, nickname: string): PracticeGameInfo 
     cover_url: null,
     host: nickname,
     hostIsCoach: false,
-    fee_note: null,
-    notes: null,
+    fee_note: game.feeNote ?? null,
+    notes: game.notes ?? null,
+    min_players: game.minPlayers ?? null,
   };
 }
 
@@ -86,6 +91,7 @@ export function coachGame(sport: { code: string; name: string }, own: PracticeGa
     hostIsCoach: true,
     fee_note: "1人500円(練習用)",
     notes: "飲み物・タオル\nこれは練習用の試合です。実際には開催されません。",
+    min_players: 4,
   };
 }
 
@@ -101,11 +107,13 @@ export function useCoachGame(): PracticeGameInfo {
 }
 
 /**
- * A practice game laid out like a real game page, with a 練習 tag on its picture.
- * `top` goes right under the picture, where the real page tells a host it was posted.
+ * A practice game laid out like a real game page (GameDetailPage), with a 練習 tag on
+ * its picture. `top` goes right under the picture, where the real page tells a host it
+ * was posted. `seated`: the player has a seat (their own game, or the coach's once joined).
  */
-export function PracticeGameView({ game, top }: { game: PracticeGameInfo; top?: ReactNode }) {
+export function PracticeGameView({ game, top, seated = false }: { game: PracticeGameInfo; top?: ReactNode; seated?: boolean }) {
   const seats = seatSummary(game);
+  const progress = gameProgress(game, seated);
   return (
     <>
       <SportCover sport={game.sport} variant="hero">
@@ -113,37 +121,62 @@ export function PracticeGameView({ game, top }: { game: PracticeGameInfo; top?: 
           <GameTags game={game} extra={<span className="tag practice-badge">練習</span>} />
           <h2 className="hero-title">{game.title}</h2>
           {game.tagline && <p className="hero-tagline">{game.tagline}</p>}
-          <div className="hero-meta">
-            {formatGameTime(game.starts_at, game.ends_at)}・{game.place_name}
-          </div>
         </div>
       </SportCover>
 
       {top}
 
-      <div className="card seat-card">
-        <div className="row between">
-          <span className="strong">{seats.count}</span>
-          {seats.left && <span className="seats">{seats.left}</span>}
+      <div className="fact-chips">
+        <div className="card fact-chip">
+          <Icon name="calendar" size={16} />
+          <span className="strong">{formatDate(game.starts_at)}</span>
+          <span className="muted small">{formatTimeRange(game.starts_at, game.ends_at)}</span>
         </div>
-        <SeatBar game={game} />
+        <div className="card fact-chip">
+          <Icon name="pin" size={16} />
+          <span className="strong clamp1">{game.area ?? game.place_name}</span>
+          <span className="muted small clamp1">{game.place_name}</span>
+        </div>
+        <div className="card fact-chip">
+          <Icon name="users" size={16} />
+          <span className="strong">
+            {game.current_count} / {game.capacity}人
+          </span>
+          {seats.left ? <span className={seats.full ? "muted small seats full" : "muted small"}>{seats.left}</span> : <SeatBar game={game} />}
+        </div>
       </div>
 
-      <div className="row">
+      {progress && <GameProgress progress={progress} />}
+
+      <div className="card host-card">
         {game.hostIsCoach ? <AppLogo size={40} /> : <Avatar person={{ nickname: game.host }} />}
-        <div className="grow">
-          <div className="strong">ホスト・{game.host}</div>
-          <div className="muted">出席率とノーショー記録はプロフィールで確認できます</div>
-        </div>
+        <span className="grow">
+          <span className="strong block">
+            {game.host} <span className="muted small">ホスト</span>
+          </span>
+          <span className="muted small block">出席率とノーショー記録はプロフィールで確認できます</span>
+        </span>
       </div>
 
       <div className="card info-rows">
-        <InfoRow icon="calendar" title={formatGameTime(game.starts_at, game.ends_at)} />
         <InfoRow icon="pin" title={game.place_name} sub={game.area ?? undefined} />
         <InfoRow icon="yen" title={game.fee_note ?? "参加費の記載なし"} />
         <InfoRow icon="star" title={GAME_LEVEL_LABELS[game.skill_level]} />
         <InfoRow icon="users" title={JOIN_POLICY_LABELS[game.join_policy]} />
       </div>
+
+      <dl className="card facts">
+        {game.min_players && (
+          <div>
+            <dt>最少人数</dt>
+            <dd>{game.min_players}人(24時間前に判定)</dd>
+          </div>
+        )}
+        <div>
+          <dt>会場予約</dt>
+          <dd>{BOOKING_STATUS_LABELS[game.booking_status]}</dd>
+        </div>
+      </dl>
 
       {game.notes && (
         <div className="card">
