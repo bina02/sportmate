@@ -24,7 +24,7 @@ const SIZES: Record<Props["variant"], ViewStyle> = {
   thumb: { width: 84, height: 84, borderRadius: 14 },
   title: { width: 32, height: 32, borderRadius: 8 },
   card: { width: "100%", height: "100%", borderRadius: 22 },
-  hero: { height: 300 },
+  hero: { height: 240 },
   fill: { width: "100%", height: "100%" },
 };
 

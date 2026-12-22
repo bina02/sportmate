@@ -29,6 +29,11 @@ export function endsNextDay(start: string, end: string): boolean {
   return Boolean(start && end) && end <= start;
 }
 
+/** "12/20(土)" */
+export function formatDate(instant: string): string {
+  return dayFormat.format(new Date(instant));
+}
+
 /** "19:15" */
 export function formatTime(instant: string): string {
   return timeFormat.format(new Date(instant));
