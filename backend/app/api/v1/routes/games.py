@@ -7,6 +7,7 @@ from app.api.deps import (
     CurrentUserDep,
     GameBookingServiceDep,
     GameCoverServiceDep,
+    GameEditServiceDep,
     GameServiceDep,
     OptionalUserDep,
     VerifiedUserDep,
@@ -22,7 +23,8 @@ from app.domain.errors import (
 from app.domain.images import InvalidImageError
 from app.models import User
 from app.repositories.game_repository import GeoPoint
-from app.schemas.game import GameBooked, GameCancel, GameCreate, GameDetail, GameSummary
+from app.schemas.game import GameBooked, GameCancel, GameCreate, GameDetail, GameEdit, GameSummary
+from app.services.game_edit_service import GameChanges, GameEditRefusedError
 from app.services.game_service import GameService, InvalidGameError
 
 router = APIRouter(prefix="/games", tags=["games"])
@@ -130,6 +132,51 @@ async def get_game(game_id: int, service: GameServiceDep, viewer: OptionalUserDe
     return GameDetail.from_game(
         game, blocked_user_joined=await service.blocked_user_joined(game_id, viewer)
     )
+
+
+@router.patch(
+    "/{game_id}",
+    response_model=GameDetail,
+    responses={
+        403: {"description": "Not the host"},
+        404: {"description": "No such game"},
+        409: {"description": "The game was cancelled, has started or has finished"},
+        422: {"description": "The change would make the game worse for its players"},
+    },
+)
+async def edit_game(
+    game_id: int,
+    body: GameEdit,
+    host: CurrentUserDep,
+    edits: GameEditServiceDep,
+    games: GameServiceDep,
+) -> GameDetail:
+    """Host only. Change the game in ways that cannot hurt the players already in it.
+
+    The title, ひとこと, court number and 持ち物・ルール can be rewritten (`""` clears an
+    optional one), the capacity raised and the minimum lowered. New seats go to the
+    waitlist first. Everything else stays as posted: call the game off to change it.
+    """
+    given = body.model_fields_set
+    texts = {"tagline", "court_no", "notes"}
+    changes = GameChanges(
+        **{
+            name: (getattr(body, name) or None) if name in texts else getattr(body, name)
+            for name in given
+            if name in texts or getattr(body, name) is not None
+        }
+    )
+    try:
+        await edits.edit(game_id, host, changes)
+    except GameNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Game not found") from None
+    except NotHostError:
+        raise HTTPException(403, "Only the host can change this game") from None
+    except GameClosedError:
+        raise HTTPException(409, "This game can no longer be changed") from None
+    except GameEditRefusedError as exc:
+        raise HTTPException(422, str(exc)) from None
+    return await _detail(game_id, host, games)
 
 
 @router.post("/{game_id}/cancel", status_code=status.HTTP_204_NO_CONTENT)

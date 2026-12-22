@@ -254,6 +254,19 @@ def _summary_fields(game: Game) -> dict[str, object]:
     }
 
 
+class GameEdit(BaseModel):
+    """Only what cannot hurt the players already in the game. Omitted fields stay."""
+
+    title: Title | None = None
+    tagline: Tagline | None = Field(None, description='"" clears it')
+    court_no: CourtNo | None = Field(None, description='"" clears it')
+    notes: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = Field(
+        None, description='"" clears it'
+    )
+    capacity: Players | None = Field(None, description="Can only be raised")
+    min_players: Players | None = Field(None, description="Can only be lowered")
+
+
 class GameBooked(BaseModel):
     court_no: CourtNo | None = Field(None, description="Replaces the court number, if given")
 

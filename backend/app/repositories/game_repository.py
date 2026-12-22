@@ -138,6 +138,30 @@ class GameRepository:
             stmt = stmt.with_for_update()
         return (await self._session.execute(stmt)).one_or_none()
 
+    async def edit_state(self, game_id: int, *, lock: bool) -> Row | None:
+        """What a host's edit to the game is checked against (GameEditService)."""
+        stmt = select(
+            Game.host_id, Game.status, Game.starts_at, Game.capacity, Game.min_players
+        ).where(Game.id == game_id)
+        if lock:
+            stmt = stmt.with_for_update()
+        return (await self._session.execute(stmt)).one_or_none()
+
+    async def apply_host_edit(
+        self, game_id: int, values: dict[str, object], *, seats: bool
+    ) -> None:
+        """Write the host's changes. Seat changes bump the optimistic-lock version, like
+        any change to seat state; changes to the words do not, so a player's application
+        made meanwhile is not failed by them."""
+        if seats:
+            values = values | {"version": Game.version + 1}
+        await self._session.execute(
+            update(Game)
+            .where(Game.id == game_id)
+            .values(**values)
+            .execution_options(synchronize_session=False)
+        )
+
     async def set_booking(
         self,
         game_id: int,

@@ -23,6 +23,7 @@ from app.repositories.seat_offer_repository import SeatOfferRepository
 from app.repositories.urgent_call_repository import UrgentCallRepository
 from app.repositories.user_repository import UserRepository
 from app.services.attendance_service import AttendanceService
+from app.services.game_edit_service import GameEditService
 from app.services.game_lifecycle_service import GameLifecycleService
 from app.services.participation_queries import ParticipationQueryService
 from app.services.participation_service import ParticipationService
@@ -62,6 +63,19 @@ def build_withdrawal_service(session: AsyncSession, redis: Redis) -> WithdrawalS
         UserRepository(session),
         capacity_guard(session, redis),
     )
+
+
+def build_game_edit_service(session: AsyncSession, redis: Redis) -> GameEditService:
+    games = GameRepository(session)
+    guard = capacity_guard(session, redis)
+    handover = SeatHandover(
+        games,
+        ParticipationRepository(session),
+        SeatOfferRepository(session),
+        NotificationRepository(session),
+        guard,
+    )
+    return GameEditService(session, games, handover, guard)
 
 
 def build_participation_queries(session: AsyncSession) -> ParticipationQueryService:

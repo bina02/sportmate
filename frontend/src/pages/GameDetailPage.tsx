@@ -8,6 +8,7 @@ import { Sheet } from "../components/ui/Sheet";
 import { gameProgress } from "../gameProgress";
 import { BookingNotice } from "../components/game/BookingNotice";
 import { CancelGame } from "../components/game/CancelGame";
+import { EditGame } from "../components/game/EditGame";
 import { CoverEditor } from "../components/game/CoverEditor";
 import { HostRequests } from "../components/game/HostRequests";
 import { JoinSheet } from "../components/game/JoinSheet";
@@ -223,6 +224,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
         />
       )}
       {isHost && game.status !== "CANCELLED" && <p className="alert info">あなたはこの試合のホストです。</p>}
+      {isHost && open && <EditGame game={game} />}
       {isHost && roster && game.status !== "CANCELLED" && (
         <HostGuests
           guests={me?.guest_count ?? 0}
