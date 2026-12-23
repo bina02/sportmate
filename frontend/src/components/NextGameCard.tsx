@@ -41,7 +41,7 @@ export function NextGameCard() {
         </span>
       </div>
       <Link to={`/games/${game.id}`} className="game-row plain-link">
-        <SportCover sport={game.sport} photo={game.cover_url} variant="thumb" />
+        <SportCover sport={game.sport} seed={game.id} photo={game.cover_url} variant="thumb" />
         <div className="grow stack tight game-text">
           <span className="when">{formatGameTime(game.starts_at, game.ends_at)}</span>
           <div className="title">{game.title}</div>

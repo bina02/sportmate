@@ -9,7 +9,7 @@ import { C, PAD } from "../../ui/theme";
 /** The top of a game's page: its picture with the title, and what kind of game it is in one line. */
 export function GameHero({ game, badge, children }: { game: GameSummary; badge?: ReactNode; children?: ReactNode }) {
   return (
-    <SportCover sport={game.sport} photo={game.cover_url} variant="hero" style={{ marginHorizontal: -PAD, marginTop: -16 }}>
+    <SportCover sport={game.sport} seed={game.id} photo={game.cover_url} variant="hero" style={{ marginHorizontal: -PAD, marginTop: -16 }}>
       {children}
       <View style={s.text}>
         {badge && <Row>{badge}</Row>}

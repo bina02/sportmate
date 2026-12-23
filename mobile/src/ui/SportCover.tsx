@@ -10,6 +10,8 @@ import { C } from "./theme";
 
 type Props = {
   sport: { code: string; name: string };
+  /** The game's id: picks which of the sport's preset photos it shows, the same one on every screen. */
+  seed?: number;
   /** The host's own photo, shown in place of the sport's preset picture. */
   photo?: string | null;
   /** thumb: a small square; card: a big card; hero: the top of the game page; title: the chat title */
@@ -32,8 +34,8 @@ const SIZES: Record<Props["variant"], ViewStyle> = {
  * A game's picture: the host's photo when they uploaded one, else the sport's preset photo,
  * else a colored cover with its name for sports without one.
  */
-export function SportCover({ sport, photo, variant, shade, children, style }: Props) {
-  const c = sportCover(sport.code, sport.name);
+export function SportCover({ sport, seed, photo, variant, shade, children, style }: Props) {
+  const c = sportCover(sport.code, sport.name, seed);
   const source = photo ? { uri: mediaUrl(photo)! } : c.photo && SPORT_PHOTOS[c.photo] ? SPORT_PHOTOS[c.photo] : null;
   const small = variant === "thumb" || variant === "title";
   const emojiSize = variant === "title" ? 20 : variant === "thumb" ? 46 : 120;
