@@ -1,4 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { getMyRestriction } from "../../api/reports";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isMinorStudent } from "../../components/AttendanceCard";
 import { SectionHead } from "../../components/home";
@@ -11,6 +13,8 @@ import { useReferenceData } from "../../hooks/useReferenceData";
 import { AGE_GROUP_LABELS, SKILL_LEVEL_LABELS } from "../../lib/labels";
 import { go } from "../../lib/nav";
 import { sportEmoji } from "../../lib/sportCover";
+import { formatDayTime } from "../../lib/time";
+import type { Restriction } from "../../types/api";
 import { Icon, type IconName } from "../../ui/Icon";
 import { Avatar, Btn2, Loading, Row, T, Tag, TextBtn } from "../../ui/kit";
 import { Screen } from "../../ui/Screen";
@@ -24,12 +28,29 @@ function RoundButton({ icon, label, onPress }: { icon: IconName; label: string; 
   );
 }
 
+/** One line on what the player cannot do while held, suspended or banned. */
+function RestrictedBanner({ restriction }: { restriction: Restriction }) {
+  const text =
+    restriction.kind === "HOLD"
+      ? "確認中のため、参加とメッセージが制限されています"
+      : restriction.ends_at
+        ? `${formatDayTime(restriction.ends_at)}まで、参加とメッセージが停止されています`
+        : "アカウントの利用が停止されています";
+  return (
+    <View style={s.restricted} accessibilityRole="alert">
+      <Icon name="shield" size={20} color={C.warn} />
+      <Text style={s.restrictedText}>{text}</Text>
+    </View>
+  );
+}
+
 /** マイページ: the signed-in player's profile as others see it, their record and their games. */
 export default signedIn(function ProfileScreen() {
   const { user } = useAuth();
   const { sports } = useReferenceData();
   const record = useUserProfile(user!.id).profile.data;
   const insets = useSafeAreaInsets();
+  const restriction = useQuery({ queryKey: ["restriction"], queryFn: getMyRestriction }).data;
   if (!user) return null;
   const sportName = (code: string) => sports.find((sp) => sp.code === code)?.name ?? code;
   const a = record?.attendance;
@@ -50,6 +71,7 @@ export default signedIn(function ProfileScreen() {
       }
       bodyStyle={{ gap: 16 }}
     >
+      {restriction?.restricted && <RestrictedBanner restriction={restriction} />}
       <View style={s.top}>
         <Avatar person={user} size="xl" ring />
         <Row gap={6} style={{ marginTop: 4 }}>
@@ -112,6 +134,17 @@ export default signedIn(function ProfileScreen() {
 });
 
 const s = StyleSheet.create({
+  restricted: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: C.warnLine,
+    backgroundColor: C.warnSoft,
+  },
+  restrictedText: { color: C.warn, fontWeight: "700", fontSize: 14, flexShrink: 1 },
   bar: { flexDirection: "row", justifyContent: "flex-end", gap: 8, paddingHorizontal: 20 },
   roundBtn: { width: 42, height: 42, borderRadius: 14, backgroundColor: C.surfaceSoft, alignItems: "center", justifyContent: "center" },
   top: { alignItems: "center", gap: 6 },

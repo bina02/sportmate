@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     # 0 turns a limit off, for load tests that apply from a few accounts many times.
     join_limit_per_hour: int = 10
     join_limit_per_game_per_day: int = 4
+    # Reports (docs/reports.md). Unrelated players whose open reports within the window
+    # put an account on hold until an admin looks at it; 0 turns the hold off.
+    report_hold_reporters: int = 5
+    report_hold_window_days: int = 30
+    # Reports one player may send in 24 hours, to anyone. 0 turns the limit off.
+    report_limit_per_day: int = 10
 
     # Connections each API process may open to PostgreSQL (pool + overflow).
     db_pool_size: int = 5

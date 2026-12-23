@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from typing import Annotated
 
@@ -24,6 +25,7 @@ from app.repositories.identity_repository import IdentityRepository
 from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.push_subscription_repository import PushSubscriptionRepository
+from app.repositories.report_repository import ReportRepository, SanctionRepository
 from app.repositories.schedule_repository import ScheduleRepository
 from app.repositories.sport_repository import SportRepository
 from app.repositories.user_repository import UserRepository
@@ -57,6 +59,7 @@ from app.services.phone_verification import (
     PhoneVerificationService,
 )
 from app.services.profile_photo_service import ProfilePhotoService
+from app.services.report_service import ReportService
 from app.services.social_service import SocialService
 from app.services.urgent_call_service import UrgentCallService
 from app.services.user_service import UserService
@@ -172,6 +175,24 @@ def get_account_service(
     return AccountService(session, UserRepository(session), withdrawals, photos)
 
 
+def get_report_service(session: SessionDep) -> ReportService:
+    settings = get_settings()
+    return ReportService(
+        session,
+        ReportRepository(session),
+        SanctionRepository(session),
+        UserRepository(session),
+        ConversationRepository(session),
+        FriendshipRepository(session),
+        BlockRepository(session),
+        NotificationRepository(session),
+        hold_reporters=settings.report_hold_reporters,
+        hold_window=timedelta(days=settings.report_hold_window_days),
+        limit_per_day=settings.report_limit_per_day,
+        verified_reporters_only=settings.phone_verification_enabled,
+    )
+
+
 def get_chat_service(session: SessionDep, redis: RedisDep) -> ChatService:
     return ChatService(
         session,
@@ -282,6 +303,7 @@ PushSubscriptionServiceDep = Annotated[
 PhoneVerificationServiceDep = Annotated[
     PhoneVerificationService, Depends(get_phone_verification_service)
 ]
+ReportServiceDep = Annotated[ReportService, Depends(get_report_service)]
 SocialServiceDep = Annotated[SocialService, Depends(get_social_service)]
 GameServiceDep = Annotated[GameService, Depends(get_game_service)]
 ParticipationServiceDep = Annotated[ParticipationService, Depends(get_participation_service)]
@@ -353,10 +375,37 @@ OptionalUserDep = Annotated[User | None, Depends(get_optional_user)]
 
 # The `detail` the app looks for to open the phone verification sheet.
 PHONE_VERIFICATION_REQUIRED = "Phone verification required"
+# The `detail` the app looks for to explain that the account is held, suspended or banned.
+ACCOUNT_RESTRICTED = "Account restricted"
+
+
+async def get_unrestricted_user(session: SessionDep, user: CurrentUserDep) -> User:
+    """The signed-in user, who must not be held, suspended or banned (docs/reports.md).
+
+    For joining, hosting, sending messages and friend requests: the ways one player
+    reaches others. Leaving a game, reading and everything else stay open.
+    """
+    if await SanctionRepository(session).restriction(user.id, datetime.now(UTC)) is not None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, ACCOUNT_RESTRICTED)
+    return user
+
+
+UnrestrictedUserDep = Annotated[User, Depends(get_unrestricted_user)]
+
+
+async def get_admin_user(user: CurrentUserDep) -> User:
+    """The signed-in user, who must be an admin. 404 for anyone else, as if the admin
+    pages did not exist."""
+    if not user.is_admin:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")
+    return user
+
+
+AdminUserDep = Annotated[User, Depends(get_admin_user)]
 
 
 async def get_verified_user(
-    user: CurrentUserDep, required: Annotated[bool, Depends(phone_verification_required)]
+    user: UnrestrictedUserDep, required: Annotated[bool, Depends(phone_verification_required)]
 ) -> User:
     """The signed-in user, who must have verified a phone (or signed up with LINE).
 

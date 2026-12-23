@@ -11,6 +11,7 @@ from app.models.messaging import (
     ConversationRead,
     Message,
 )
+from app.models.moderation import Report, Sanction
 from app.models.notification import NotificationOutbox
 from app.models.participation import (
     AttendanceConfirmation,
@@ -40,6 +41,8 @@ __all__ = [
     "NotificationOutbox",
     "Participation",
     "PushSubscription",
+    "Report",
+    "Sanction",
     "SeatOffer",
     "Sport",
     "UrgentCall",

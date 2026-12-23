@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, String, Text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.domain.enums import SkillLevel
@@ -33,6 +33,8 @@ class User(TimestampMixin, Base):
     # When the account was tied to a phone: an SMS code, or a LINE account (LINE only
     # registers people with a phone). Needed before joining or hosting a game.
     identity_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # May review reports (docs/reports.md). Set by hand in the database, never by the API.
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
     @property
     def is_deleted(self) -> bool:

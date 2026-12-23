@@ -108,7 +108,7 @@ and verifying the old number brings the blocks back.
   a friend, see sent requests and undo blocks. A link leads to the home list filtered
   to games friends host or play in (`/?friends=1`).
 - `/users/:id`: another player's attendance record and, depending on the friendship,
-  a button to send a request, answer one or open a DM. Blocking asks for confirmation
-  in a sheet first.
+  a button to send a request, answer one or open a DM. The ⋯ menu reports
+  ([reports.md](reports.md)) or blocks; blocking asks for confirmation in a sheet first.
 - `/profile` shows the player's own record as others see it; `/profile/edit` changes
   nickname, ID, bio, age group, area and sport levels.

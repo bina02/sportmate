@@ -55,6 +55,8 @@ export type MyProfile = PublicProfile & {
   identity_verified: boolean;
   /** Must verify a phone before joining or hosting a game. */
   phone_verification_required: boolean;
+  /** May review reports (on the web app). */
+  is_admin: boolean;
 };
 
 export type TokenResponse = {
@@ -270,7 +272,8 @@ export type NotificationKind =
   | "HOST_TRANSFER_DECLINED"
   | "FRIEND_REQUEST"
   | "FRIEND_ACCEPTED"
-  | "LOGIN_METHOD_ADDED";
+  | "LOGIN_METHOD_ADDED"
+  | "ACCOUNT_SANCTIONED";
 
 export type AppNotification = {
   id: number;
@@ -377,3 +380,71 @@ export type MyGame = {
   /** Requests waiting for the host's answer; 0 unless the player hosts */
   pending_count: number;
 };
+
+// --- Reports (docs/reports.md) ---
+
+export type ReportReason = "HARASSMENT" | "SEXUAL" | "DANGEROUS_PLAY" | "SPAM" | "INAPPROPRIATE_PROFILE" | "OTHER";
+export type SanctionKind = "HOLD" | "WARNING" | "SUSPENSION" | "BAN";
+
+export type ReportInput = {
+  user_id: number;
+  reason: ReportReason;
+  message_id?: number;
+  game_id?: number;
+  block: boolean;
+};
+
+/** Held, suspended or banned: no joining, hosting, messages or friend requests. */
+export type Restriction = {
+  restricted: boolean;
+  kind: SanctionKind | null;
+  ends_at: string | null;
+  note: string | null;
+};
+
+export type CaseSummary = {
+  user: Member;
+  handle: string | null;
+  open_reports: number;
+  reporters: number;
+  latest_at: string;
+  reasons: ReportReason[];
+  urgent: boolean;
+  held: boolean;
+};
+
+export type ReportRecord = {
+  id: number;
+  reason: ReportReason;
+  note: string | null;
+  status: "OPEN" | "ACTIONED" | "DISMISSED";
+  created_at: string;
+  reporter: Member | null;
+  profile_snapshot: { nickname?: string; bio?: string | null; avatar_url?: string | null };
+  messages: { id: number; sender_id: number; sender_nickname: string; body: string; created_at: string; reported: boolean }[];
+  game: { id: number; title: string; starts_at: string } | null;
+  urgent: boolean;
+};
+
+export type Sanction = {
+  id: number;
+  kind: SanctionKind;
+  created_at: string;
+  ends_at: string | null;
+  note: string | null;
+  lifted_at: string | null;
+  automatic: boolean;
+};
+
+export type ReportCase = {
+  user: Member;
+  handle: string | null;
+  bio: string | null;
+  joined_at: string;
+  deleted: boolean;
+  restriction: Restriction;
+  sanctions: Sanction[];
+  reports: ReportRecord[];
+};
+
+export type Decision = { action: "DISMISS" | "WARNING" | "BAN" } | { action: "SUSPENSION"; days: number };

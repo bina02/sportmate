@@ -10,18 +10,23 @@ import { useUserProfile } from "../../hooks/useFriends";
 import { useReferenceData } from "../../hooks/useReferenceData";
 import { AGE_GROUP_LABELS, SKILL_LEVEL_LABELS } from "../../lib/labels";
 import { go } from "../../lib/nav";
-import { Alert, Avatar, Btn2, Button, Chip, Empty, Field, Loading, Row, Stack, T, Tag, TextBtn } from "../../ui/kit";
+import { MenuDivider, MenuRow, REPORTED, ReportSheet } from "../../components/report/ReportSheet";
+import { Alert, Avatar, Btn2, Button, Chip, Empty, Field, IconButton, Loading, Row, Stack, T, Tag, TextBtn } from "../../ui/kit";
 import { Screen } from "../../ui/Screen";
 import { Sheet } from "../../ui/Sheet";
+import { useToast } from "../../ui/Toast";
 import { C } from "../../ui/theme";
 
-/** Another player's profile, with the friend and block actions. */
+/** Another player's profile, with the friend actions, and reporting and blocking in ⋯. */
 export default signedIn(function UserScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
   const { user: me } = useAuth();
   const { sports } = useReferenceData();
   const u = useUserProfile(id);
   const [blocking, setBlocking] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const { toast, show: showToast } = useToast();
   const profile = u.profile.data;
 
   if (u.profile.isError) {
@@ -72,7 +77,7 @@ export default signedIn(function UserScreen() {
   }
 
   return (
-    <Screen title="プロフィール" back actions={!isMe && <Btn2 small title="ブロック" onPress={() => setBlocking(true)} />} footer={action}>
+    <Screen title="プロフィール" back actions={!isMe && <IconButton name="more" label="メニュー" onPress={() => setMenu(true)} />} footer={action}>
       <Row gap={14}>
         <Avatar person={profile} size="lg" />
         <View style={{ flex: 1, gap: 2 }}>
@@ -99,6 +104,41 @@ export default signedIn(function UserScreen() {
       <T muted>承認制の試合では、ホストがこの記録を見て承認するか決めます。</T>
       {u.error && <Alert>操作できませんでした。もう一度お試しください。</Alert>}
 
+      {menu && (
+        <Sheet title={`${profile.nickname}さん`} onClose={() => setMenu(false)}>
+          <MenuRow
+            icon="flag"
+            label="通報する"
+            danger
+            onPress={() => {
+              setMenu(false);
+              setReporting(true);
+            }}
+          />
+          <MenuDivider />
+          <MenuRow
+            icon="ban"
+            label="ブロックする"
+            onPress={() => {
+              setMenu(false);
+              setBlocking(true);
+            }}
+          />
+        </Sheet>
+      )}
+      {reporting && (
+        <ReportSheet
+          target={profile}
+          onClose={() => setReporting(false)}
+          onReported={(blocked) => {
+            setReporting(false);
+            // A blocked profile is hidden: go back to the friends list, as blocking does.
+            if (blocked) router.replace({ pathname: "/friends", params: { toast: "reported" } });
+            else showToast(REPORTED);
+          }}
+        />
+      )}
+      {toast}
       {blocking && (
         <Sheet title={`${profile.nickname}さんをブロック`} onClose={() => setBlocking(false)}>
           <T muted>

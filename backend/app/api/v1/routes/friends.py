@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, Response, status
 
-from app.api.deps import CurrentUserDep, SocialServiceDep
+from app.api.deps import CurrentUserDep, SocialServiceDep, UnrestrictedUserDep
 from app.schemas.participation import Member
 from app.schemas.social import FriendRequestCreate, FriendRequestResult, FriendRequestsRead
 from app.services.social_service import (
@@ -60,11 +60,12 @@ async def list_friend_requests(
     "/friends/requests", response_model=FriendRequestResult, status_code=status.HTTP_201_CREATED
 )
 async def send_friend_request(
-    body: FriendRequestCreate, user: CurrentUserDep, service: SocialServiceDep
+    body: FriendRequestCreate, user: UnrestrictedUserDep, service: SocialServiceDep
 ) -> FriendRequestResult:
     """Ask to be friends. If the other user had already asked you, you are friends now.
 
-    404 also when either of you has blocked the other.
+    404 also when either of you has blocked the other. 403 `Account restricted` while
+    you are held, suspended or banned.
     """
     try:
         state = await service.send_request(user, body.user_id)

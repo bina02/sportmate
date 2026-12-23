@@ -4,6 +4,7 @@ import { ApiError } from "./client";
 export function errorMessage(error: unknown, fallback = "エラーが発生しました。時間をおいて再度お試しください。"): string {
   if (!(error instanceof ApiError)) return "サーバーに接続できませんでした。";
   if (error.detail === PHONE_VERIFICATION_REQUIRED) return PHONE_VERIFICATION_MESSAGE;
+  if (error.detail === ACCOUNT_RESTRICTED) return ACCOUNT_RESTRICTED_MESSAGE;
   switch (error.status) {
     case 401:
       return "メールアドレスまたはパスワードが正しくありません。";
@@ -77,6 +78,7 @@ export function participationErrorMessage(error: unknown): string {
   if (error.status === 401) return "ログインしてください。";
   if (error.status === 429) return "短時間に申し込みが続いたため、受付を一時停止しています。しばらくしてからお試しください。";
   if (detail === PHONE_VERIFICATION_REQUIRED) return PHONE_VERIFICATION_MESSAGE;
+  if (detail === ACCOUNT_RESTRICTED) return ACCOUNT_RESTRICTED_MESSAGE;
   if (detail.startsWith("Cannot join this game")) return "この試合には申し込めません。";
   if (detail.startsWith("Group too large")) {
     const limit = Number(detail.split(" ").pop());
@@ -123,6 +125,7 @@ export function urgentCallErrorMessage(error: unknown): string {
   const detail = error.detail ?? "";
   if (error.status === 401) return "ログインしてください。";
   if (detail === PHONE_VERIFICATION_REQUIRED) return PHONE_VERIFICATION_MESSAGE;
+  if (detail === ACCOUNT_RESTRICTED) return ACCOUNT_RESTRICTED_MESSAGE;
   if (detail === "Someone else took the seat" || detail === "This game is not calling for players") {
     return "ひと足違いで、急募の枠は埋まりました。";
   }
@@ -164,3 +167,17 @@ export const isHandleTaken = (error: unknown) => error instanceof ApiError && er
 // The API's 403 for joining or hosting before verifying a phone (docs/phone-verification.md).
 export const PHONE_VERIFICATION_REQUIRED = "Phone verification required";
 const PHONE_VERIFICATION_MESSAGE = "試合に参加・作成するには、電話番号の確認が必要です。";
+
+// The API's 403 while the account is held, suspended or banned (docs/reports.md).
+export const ACCOUNT_RESTRICTED = "Account restricted";
+export const ACCOUNT_RESTRICTED_MESSAGE = "アカウントが制限されているため、この操作はできません。";
+export const isAccountRestricted = (error: unknown) => error instanceof ApiError && error.detail === ACCOUNT_RESTRICTED;
+
+/** Messages for sending a report. */
+export function reportErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) return "サーバーに接続できませんでした。";
+  if (error.status === 409) return "この人は今日すでに通報しています。";
+  if (error.status === 429) return "今日はこれ以上通報できません。";
+  if (error.status === 404) return "通報できませんでした。相手のアカウントが見つかりません。";
+  return "通報できませんでした。時間をおいて再度お試しください。";
+}

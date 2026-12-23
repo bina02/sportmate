@@ -6,7 +6,7 @@ import { useAuth } from "../hooks/useAuth";
 
 /** 設定: notifications and the app, the friends list, signing out and leaving. */
 export function SettingsPage() {
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   return (
     <Screen title="設定" back="/profile">
       <Link to="/profile/edit" className="setting-link">
@@ -15,6 +15,11 @@ export function SettingsPage() {
       <Link to="/friends" className="setting-link">
         友達リスト・リクエスト<span>›</span>
       </Link>
+      {user?.is_admin && (
+        <Link to="/admin/reports" className="setting-link">
+          通報の確認(運営)<span>›</span>
+        </Link>
+      )}
       <AppSettings />
       <div className="stack settings">
         <button className="text-btn danger self-start" onClick={() => logout()}>

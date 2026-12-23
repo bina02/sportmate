@@ -104,6 +104,7 @@ the worker exits.
 | `HOST_TRANSFER_REQUESTED` / `_ACCEPTED` / `_DECLINED` | The player asked / the former host | See [host-transfer.md](host-transfer.md) | Per transfer |
 | `FRIEND_REQUEST` / `FRIEND_ACCEPTED` | The other person | See [social.md](social.md) | Per pair, kind and day |
 | `BLOCKED_USER_JOINED` | A seated player | Someone they blocked is seated | Per game and person |
+| `ACCOUNT_SANCTIONED` | The reported player | Held automatically, or warned, suspended or banned by an admin ([reports.md](reports.md)) | Per sanction |
 
 Chat messages are not notifications: they have their own unread count and live event
 (see [chat.md](chat.md)).
