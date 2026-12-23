@@ -9,6 +9,7 @@ import { BookingNotice } from "../../../components/game/BookingNotice";
 import { InfoRow } from "../../../components/game/GameTabs";
 import { GameProgress } from "../../../components/game/GameProgress";
 import { gameProgress } from "../../../lib/gameProgress";
+import { standingOf } from "../../../lib/myStanding";
 import { Sheet } from "../../../ui/Sheet";
 import { HostTransferPanel } from "../../../components/game/HostTransferPanel";
 import { EditGame } from "../../../components/game/EditGame";
@@ -82,7 +83,7 @@ function GameDetailView({ game, refreshing, onRefresh }: { game: GameDetail; ref
   // Simply seated: the details of the seat move into the 参加管理 sheet.
   const settled =
     !!me && !!user && !isHost && game.status !== "CANCELLED" && me.status === "JOINED" && !me.confirm_by && !me.offer_expires_at;
-  const progress = gameProgress(game, seated);
+  const progress = gameProgress(game, seated, me && standingOf(me));
 
   let footer = null;
   if (seated && game.status !== "CANCELLED") {
