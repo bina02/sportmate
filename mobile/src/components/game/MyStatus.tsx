@@ -1,9 +1,14 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { PARTICIPATION_STATUS_LABELS } from "../../lib/labels";
 import { standingOf } from "../../lib/myStanding";
-import { formatTime } from "../../lib/time";
-import type { Participation } from "../../types/api";
+import { checkInWindow, formatDate, formatTime, formatTimeRange } from "../../lib/time";
+import type { GameDetail, Participation } from "../../types/api";
+import { Icon, type IconName } from "../../ui/Icon";
 import { Btn2, Button, Card, Row, T, TextBtn } from "../../ui/kit";
+import { SportCover } from "../../ui/SportCover";
+import { C } from "../../ui/theme";
 import { STANDING_COLORS, StandingHeader } from "./StandingHeader";
 
 type Props = {
@@ -20,10 +25,13 @@ type Props = {
   maxGuests: number;
   /** Open on the question whether to leave. */
   asking?: boolean;
+  /** With the game, a seated player gets its photo, a big check and the facts for the day. */
+  game?: GameDetail;
+  mapUrl?: string | null;
 };
 
 /** The viewer's own entry: an invitation to answer, a held seat to accept, and leaving. */
-export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, onReduceGuests, maxGuests, asking = false }: Props) {
+export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, onReduceGuests, maxGuests, asking = false, game, mapUrl }: Props) {
   const [confirming, setConfirming] = useState(asking);
   const [reducing, setReducing] = useState(false);
   const others = group.filter((m) => m.id !== me.id);
@@ -62,9 +70,11 @@ export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, 
     );
   }
 
+  // A seat that is theirs: celebrated, with what they need for the day; the rest stays below.
+  const seatedLook = standing?.kind === "joined" && game;
   return (
-    <Card tone="soft" style={cardStyle}>
-      {standing && <StandingHeader standing={standing} />}
+    <Card tone="soft" style={seatedLook ? s.seatedPanel : cardStyle}>
+      {seatedLook ? <SeatedHero game={game} mapUrl={mapUrl} /> : standing && <StandingHeader standing={standing} />}
       {me.offer_expires_at ? (
         <>
           <T strong>{formatTime(me.offer_expires_at)}までに承諾</T>
@@ -129,8 +139,9 @@ export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, 
           </Row>
         ) : (
           <TextBtn
-            muted
-            style={{ alignSelf: "flex-start" }}
+            muted={me.status !== "JOINED"}
+            danger={me.status === "JOINED"}
+            style={{ alignSelf: seatedLook ? "center" : "flex-start" }}
             title={me.status === "JOINED" ? "参加をキャンセル" : me.offer_expires_at ? "今回は見送る" : "申し込みを取り消す"}
             onPress={() => setConfirming(true)}
           />
@@ -138,3 +149,83 @@ export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, 
     </Card>
   );
 }
+
+/** The top of a seated player's sheet: the game's photo, a big check, then when, where and check-in. */
+function SeatedHero({ game, mapUrl }: { game: GameDetail; mapUrl?: string | null }) {
+  const checkIn = checkInWindow(game.starts_at);
+  const place = game.venue?.name ?? game.place_name;
+  return (
+    <>
+      <View style={s.hero}>
+        <SportCover sport={game.sport} photo={game.cover_url} variant="fill" shade={false} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={["rgba(8,26,18,0.55)", "rgba(11,13,17,0.92)"]} locations={[0, 0.85]} style={StyleSheet.absoluteFill} />
+        <View style={s.ring2}>
+          <View style={s.ring1}>
+            <View style={s.check}>
+              <Icon name="check" size={38} color={C.bg} strokeWidth={3} />
+            </View>
+          </View>
+        </View>
+        <T strong style={{ color: "#cfe8dc", fontSize: 13, marginTop: 6 }}>
+          あなたの席は確保されています
+        </T>
+        <T style={{ fontSize: 28, fontWeight: "900", lineHeight: 36 }}>参加確定</T>
+      </View>
+      <Row gap={10} style={{ alignItems: "stretch" }}>
+        <View style={[s.tile, { flex: 1 }]}>
+          <TileLabel icon="calendar" label="日時" />
+          <T style={s.value}>{formatDate(game.starts_at)}</T>
+          <T muted small>
+            {formatTimeRange(game.starts_at, game.ends_at)}
+          </T>
+        </View>
+        <Pressable
+          style={({ pressed }) => [s.tile, { flex: 1 }, pressed && mapUrl ? { opacity: 0.7 } : null]}
+          disabled={!mapUrl}
+          onPress={mapUrl ? () => Linking.openURL(mapUrl) : undefined}
+        >
+          <TileLabel icon="pin" label="会場" />
+          <T style={[s.value, { fontSize: 14 }]} numberOfLines={2}>
+            {place}
+          </T>
+          {mapUrl && <T small style={{ color: C.primaryStrong, fontWeight: "700" }}>地図を開く</T>}
+        </Pressable>
+      </Row>
+      <Row gap={12} style={s.tile}>
+        <View style={s.qr}>
+          <Icon name="qr" size={20} color={C.success} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <T strong>
+            チェックイン {formatTimeRange(new Date(checkIn.opens).toISOString(), new Date(checkIn.closes).toISOString())}
+          </T>
+          <T muted small>
+            当日、会場で
+          </T>
+        </View>
+      </Row>
+    </>
+  );
+}
+
+function TileLabel({ icon, label }: { icon: IconName; label: string }) {
+  return (
+    <Row gap={6} style={{ marginBottom: 2 }}>
+      <Icon name={icon} size={15} color={C.success} />
+      <T muted small strong>
+        {label}
+      </T>
+    </Row>
+  );
+}
+
+const s = StyleSheet.create({
+  seatedPanel: { backgroundColor: "transparent", borderWidth: 0, padding: 0, gap: 10 },
+  hero: { alignItems: "center", paddingTop: 24, paddingBottom: 22, paddingHorizontal: 16, borderRadius: 22, overflow: "hidden" },
+  ring2: { width: 112, height: 112, borderRadius: 56, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(20,195,142,0.09)" },
+  ring1: { width: 90, height: 90, borderRadius: 45, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(20,195,142,0.22)" },
+  check: { width: 72, height: 72, borderRadius: 36, alignItems: "center", justifyContent: "center", backgroundColor: C.success },
+  tile: { gap: 2, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
+  value: { fontSize: 16, fontWeight: "800", lineHeight: 22 },
+  qr: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: C.successSoft },
+});

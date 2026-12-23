@@ -1171,6 +1171,27 @@ label.btn2 { cursor: pointer; }
 .standing-icon { width: 42px; height: 42px; border-radius: 13px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--st); background: color-mix(in srgb, var(--st) 14%, transparent); border: 1px solid color-mix(in srgb, var(--st) 45%, transparent); }
 .standing-label { font-size: 19px; font-weight: 900; color: var(--st); line-height: 1.3; }
 
+/* A seated player's sheet: the game's photo with a big check, then the facts for the day */
+.seated-panel { display: flex; flex-direction: column; gap: 10px; }
+.seated-hero { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 30px 16px 22px; border-radius: 22px; background-size: cover; background-position: center 30%; text-align: center; isolation: isolate; }
+.seated-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(8 26 18 / 0.55), rgb(11 13 17 / 0.92) 85%); }
+.seated-check { width: 72px; height: 72px; border-radius: 50%; margin-bottom: 18px; display: flex; align-items: center; justify-content: center; color: var(--color-bg); background: var(--color-success); box-shadow: 0 0 0 9px color-mix(in srgb, var(--color-success) 22%, transparent), 0 0 0 20px color-mix(in srgb, var(--color-success) 9%, transparent), 0 10px 36px color-mix(in srgb, var(--color-success) 45%, transparent); animation: seated-pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.seated-check svg { stroke-width: 3; }
+.seated-sub { font-size: 13px; font-weight: 700; color: #cfe8dc; }
+.seated-title { font-size: 28px; font-weight: 900; color: var(--color-text); line-height: 1.3; }
+@keyframes seated-pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .seated-check { animation: none; } }
+.seated-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.seated-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px 14px; border-radius: 16px; background: var(--color-surface); border: 1px solid var(--color-line); color: inherit; text-decoration: none; }
+.seated-tile.row { flex-direction: row; align-items: center; gap: 12px; }
+.seated-tile-label { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--color-muted); margin-bottom: 2px; }
+.seated-tile-label svg { color: var(--color-success); }
+.seated-tile-value { font-size: 16px; font-weight: 800; line-height: 1.35; }
+.seated-tile-value.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; }
+.seated-link { color: var(--color-primary-strong); font-weight: 700; }
+.seated-qr { width: 40px; height: 40px; border-radius: 12px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--color-success); background: var(--color-success-soft); }
+.self-center { align-self: center; }
+
 /* A game on one card: the viewer's status on top, then one fact a row */
 .card.game-info { padding: 0; overflow: hidden; border-radius: 22px; }
 .status-strip { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 18px; border: 0; background: var(--st-soft); color: inherit; font: inherit; text-align: left; }
