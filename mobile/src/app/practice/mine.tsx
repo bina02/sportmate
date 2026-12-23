@@ -33,7 +33,7 @@ export default signedIn(function PracticeMineScreen() {
                 <View style={{ flex: 1 }}>
                   <T strong>試合を作りました(練習)</T>
                   <T muted small style={{ marginTop: 2 }}>
-                    本番ではここからLINEやXで共有して、参加者を集めます。
+                    本番では右上の共有ボタンからLINEやXで参加者を集めます。
                   </T>
                 </View>
               </Row>
