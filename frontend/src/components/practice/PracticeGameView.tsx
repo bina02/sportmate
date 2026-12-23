@@ -7,8 +7,8 @@ import { useAuth } from "../../hooks/useAuth";
 import { useReferenceData } from "../../hooks/useReferenceData";
 import { viewerStatus } from "../../gameStatus";
 import { okinawaDate, toGameTimes } from "../../time";
-import { practiceGame, type PracticeGame } from "../../tutorial";
-import type { GameSummary } from "../../types/api";
+import { practiceGame, practicePick, type PracticeGame } from "../../tutorial";
+import type { GameLevel, GameSummary } from "../../types/api";
 
 /** What the practice screens show of a game: the same fields as a real game page. */
 export type PracticeGameInfo = GameSummary & {
@@ -47,55 +47,131 @@ export function ownGame(game: PracticeGame, nickname: string): PracticeGameInfo 
 }
 
 /**
- * When the coach's game is: tomorrow evening, or the evening after when the player's own
- * practice game is at that time. In a real game the two would clash and the second
- * application would be refused, so the practice does not show that.
+ * An evening slot `days` from today, moved a day later while it clashes with the player's
+ * own practice game: in a real game the second application would be refused, so the
+ * practice does not show that.
  */
-function coachGameTimes(own: PracticeGame | null): { starts_at: string; ends_at: string } {
-  const slot = (days: number) => toGameTimes(okinawaDate(days), "19:00", "21:00");
-  const tomorrow = slot(1);
-  if (!own) return tomorrow;
-  const mine = toGameTimes(own.date, own.startTime, own.endTime);
-  const overlaps = mine.starts_at < tomorrow.ends_at && mine.ends_at > tomorrow.starts_at;
-  return overlaps ? slot(2) : tomorrow;
+function freeSlot(days: number, start: string, end: string, own: PracticeGame | null) {
+  const mine = own && toGameTimes(own.date, own.startTime, own.endTime);
+  for (let d = days; ; d++) {
+    const slot = toGameTimes(okinawaDate(d), start, end);
+    if (!mine || !(mine.starts_at < slot.ends_at && mine.ends_at > slot.starts_at)) return slot;
+  }
 }
 
-/** The coach's game the player joins in step 2: an evening soon, three seats left. */
-export function coachGame(sport: { code: string; name: string }, own: PracticeGame | null = null): PracticeGameInfo {
-  return {
-    id: 0,
-    title: `${sport.name}しませんか・初心者歓迎`,
+type Sport = { code: string; name: string };
+
+type Plan = {
+  title: (sport: string) => string;
+  tagline: string;
+  area: string;
+  place: string;
+  days: number;
+  start: string;
+  end: string;
+  capacity: number;
+  remaining: number;
+  level: GameLevel;
+  fee: string;
+};
+
+// The games differ in when, where, level and seats, so there is something to compare.
+const PLANS: Plan[] = [
+  {
+    title: (n) => `${n}しませんか・初心者歓迎`,
     tagline: "はじめての方も気軽にどうぞ！",
-    sport,
     area: "那覇市",
-    place_name: "練習用コート",
-    ...coachGameTimes(own),
+    place: "練習用コート",
+    days: 1,
+    start: "19:00",
+    end: "21:00",
     capacity: 10,
-    current_count: 7,
     remaining: 3,
+    level: "ANY",
+    fee: "1人500円(練習用)",
+  },
+  {
+    title: (n) => `週末の朝${n}`,
+    tagline: "朝からさわやかに汗を流そう",
+    area: "北谷町",
+    place: "練習用グラウンド",
+    days: 3,
+    start: "09:00",
+    end: "11:00",
+    capacity: 12,
+    remaining: 7,
+    level: "BEGINNER",
+    fee: "無料(練習用)",
+  },
+  {
+    title: (n) => `仕事帰りのガチ${n}`,
+    tagline: "経験者どうしで本気でやりたい人向け",
+    area: "宜野湾市",
+    place: "練習用体育館",
+    days: 2,
+    start: "20:00",
+    end: "22:00",
+    capacity: 8,
+    remaining: 1,
+    level: "ADVANCED",
+    fee: "1人800円(練習用)",
+  },
+];
+
+/** One of the coach's games in the list the player picks from in step 2. */
+function coachGame(id: number, sport: Sport, plan: Plan, own: PracticeGame | null): PracticeGameInfo {
+  return {
+    id,
+    title: plan.title(sport.name),
+    tagline: plan.tagline,
+    sport,
+    area: plan.area,
+    place_name: plan.place,
+    ...freeSlot(plan.days, plan.start, plan.end, own),
+    capacity: plan.capacity,
+    current_count: plan.capacity - plan.remaining,
+    remaining: plan.remaining,
     status: "OPEN",
     cancel_reason: null,
     cancel_note: null,
     join_policy: "FREE",
-    skill_level: "ANY",
+    skill_level: plan.level,
     booking_status: "BOOKED",
     cover_url: null,
     host: "SportMateコーチ",
-    fee_note: "1人500円(練習用)",
+    fee_note: plan.fee,
     notes: "飲み物・タオル\nこれは練習用の試合です。実際には開催されません。",
     min_players: 4,
   };
 }
 
-const FALLBACK_SPORT = { code: "futsal", name: "フットサル" };
+const FALLBACK_SPORTS: Sport[] = [
+  { code: "futsal", name: "フットサル" },
+  { code: "basketball", name: "バスケットボール" },
+  { code: "badminton", name: "バドミントン" },
+];
 
-/** The coach's game, in the first sport the player picked when signing up. */
-export function useCoachGame(): PracticeGameInfo {
+/**
+ * The coach's games the player picks from in step 2: one in each of the sports they
+ * chose when signing up, topped up with common sports to make three.
+ */
+export function useCoachGames(): PracticeGameInfo[] {
   const { user } = useAuth();
   const { sports } = useReferenceData();
-  const code = user?.sports[0]?.sport;
-  const sport = sports.find((s) => s.code === code);
-  return coachGame(sport ? { code: sport.code, name: sport.name } : FALLBACK_SPORT, practiceGame());
+  const theirs: Sport[] = [];
+  for (const s of user?.sports ?? []) {
+    const known = sports.find((x) => x.code === s.sport);
+    if (known) theirs.push({ code: known.code, name: known.name });
+  }
+  const chosen = [...theirs, ...FALLBACK_SPORTS.filter((f) => !theirs.some((t) => t.code === f.code))];
+  const own = practiceGame();
+  return PLANS.map((plan, i) => coachGame(i, chosen[i], plan, own));
+}
+
+/** The coach's game the player picked and joined in step 2. */
+export function useCoachGame(): PracticeGameInfo {
+  const games = useCoachGames();
+  return games[practicePick()] ?? games[0];
 }
 
 /**

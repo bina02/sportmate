@@ -68,8 +68,8 @@ export function SeatBar({ game }: { game: Pick<GameSummary, "capacity" | "curren
 }
 
 /** A game in a list: its picture, then time, title and seats. `tags` replaces the
- * default tags; `children` adds a footer row. */
-export function GameCard({ game, tags, children }: { game: GameSummary; tags?: ReactNode; children?: ReactNode }) {
+ * default tags; `children` adds a footer row; `to` replaces the link to the game's page. */
+export function GameCard({ game, tags, children, to = `/games/${game.id}` }: { game: GameSummary; tags?: ReactNode; children?: ReactNode; to?: string }) {
   const body = (
     <div className="game-row">
       <SportCover sport={game.sport} photo={game.cover_url} variant="thumb" />
@@ -93,7 +93,7 @@ export function GameCard({ game, tags, children }: { game: GameSummary; tags?: R
   if (children) {
     return (
       <div className="card game-card">
-        <Link to={`/games/${game.id}`} className="card-link">
+        <Link to={to} className="card-link">
           {body}
         </Link>
         {children}
@@ -101,7 +101,7 @@ export function GameCard({ game, tags, children }: { game: GameSummary; tags?: R
     );
   }
   return (
-    <Link to={`/games/${game.id}`} className="card game-card">
+    <Link to={to} className="card game-card">
       {body}
     </Link>
   );

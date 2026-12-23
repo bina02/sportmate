@@ -1,11 +1,13 @@
 // The practice a new player is walked through once, right after signing up: they post a
-// practice game of their own, then join one the coach posted and say hello in its chat.
+// practice game of their own, then pick one of the coach's games from a list, join it
+// and say hello in its chat.
 // It lives only on this device: nobody else sees it and the server knows nothing of it.
 
 import type { GameLevel, JoinPolicy } from "./types/api";
 
 const KEY = "sportmate.practice";
 const GAME_KEY = "sportmate.practice.game";
+const PICK_KEY = "sportmate.practice.pick";
 
 // "new": just signed up, the practice opens by itself on home the first time.
 // "pending": offered on home until played or skipped. "done": played or skipped.
@@ -56,6 +58,7 @@ export const startPractice = () => {
   write("new");
   try {
     localStorage.removeItem(GAME_KEY);
+    localStorage.removeItem(PICK_KEY);
   } catch {
     // Nothing was kept.
   }
@@ -74,6 +77,7 @@ export const finishPractice = () => {
   write("done");
   try {
     localStorage.removeItem(GAME_KEY);
+    localStorage.removeItem(PICK_KEY);
   } catch {
     // Nothing was kept.
   }
@@ -93,5 +97,21 @@ export const savePracticeGame = (game: PracticeGame) => {
     localStorage.setItem(GAME_KEY, JSON.stringify(game));
   } catch {
     // Without storage the practice still goes on; it just is not resumed later.
+  }
+};
+
+/** Which of the coach's games the player picked in step 2 (its place in the list). */
+export const practicePick = (): number => {
+  try {
+    return Number(localStorage.getItem(PICK_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+};
+export const savePracticePick = (pick: number) => {
+  try {
+    localStorage.setItem(PICK_KEY, String(pick));
+  } catch {
+    // The chat then shows the first game's name; the practice still goes on.
   }
 };
