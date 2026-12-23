@@ -173,7 +173,7 @@ export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, 
 
 /** The top of a seated player's sheet: the game's photo, a big check, then when, where and check-in. */
 function SeatedHero({ game, mapUrl }: { game: GameDetail; mapUrl?: string | null }) {
-  const cover = sportCover(game.sport.code, game.sport.name);
+  const cover = sportCover(game.sport.code, game.sport.name, game.id);
   const photo = game.cover_url ?? cover.photo;
   const checkIn = checkInWindow(game.starts_at);
   const place = game.venue?.name ?? game.place_name;

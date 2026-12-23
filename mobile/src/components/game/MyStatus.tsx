@@ -157,7 +157,7 @@ function SeatedHero({ game, mapUrl }: { game: GameDetail; mapUrl?: string | null
   return (
     <>
       <View style={s.hero}>
-        <SportCover sport={game.sport} photo={game.cover_url} variant="fill" shade={false} style={StyleSheet.absoluteFill} />
+        <SportCover sport={game.sport} seed={game.id} photo={game.cover_url} variant="fill" shade={false} style={StyleSheet.absoluteFill} />
         <LinearGradient colors={["rgba(8,26,18,0.55)", "rgba(11,13,17,0.92)"]} locations={[0, 0.85]} style={StyleSheet.absoluteFill} />
         <View style={s.ring2}>
           <View style={s.ring1}>
