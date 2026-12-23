@@ -50,7 +50,7 @@ const EMOJI: Record<string, string> = {
   handball: "🤾", rugby: "🏉", lacrosse: "🥍", ultimate: "🥏", dodgeball: "🔴", golf: "⛳",
   bowling: "🎳", running: "🏃", cycling: "🚴", hiking: "🥾", swimming: "🏊", surfing: "🏄",
   bouldering: "🧗", yoga: "🧘", american_football: "🏈", sup: "🚣", kayak: "🛶", diving: "🤿",
-  fitness: "🏋️", boxing: "🥊", karate: "🥋", dance: "💃", skateboard: "🛹",
+  fitness: "🏋️", boxing: "🥊", karate: "🥋", dance: "💃", skateboard: "🛹", free: "🙌",
 };
 
 const GRADIENTS = [

@@ -8,7 +8,7 @@ import { signedIn } from "../../components/RequireAuth";
 import { useAuth } from "../../hooks/useAuth";
 import { useProfileEditor } from "../../hooks/useProfileEditor";
 import { useProfilePhotos } from "../../hooks/useProfilePhotos";
-import { OTHER_SPORT, useReferenceData } from "../../hooks/useReferenceData";
+import { isProfileSport, useReferenceData } from "../../hooks/useReferenceData";
 import { AGE_GROUP_LABELS } from "../../lib/labels";
 import type { MyProfile } from "../../types/api";
 import { Alert, Button, Field, Input, Select, T } from "../../ui/kit";
@@ -25,7 +25,7 @@ function ProfileForm({ user }: { user: MyProfile }) {
   const { sports, areas } = useReferenceData();
   const { draft, update, setSportLevel, save, saving } = useProfileEditor(user);
   const photos = useProfilePhotos();
-  const playable = sports.filter((s) => s.code !== OTHER_SPORT);
+  const playable = sports.filter((s) => isProfileSport(s.code));
   const areaOptions = [{ value: "", label: "選択しない" }, ...areas.map((a) => ({ value: a, label: a }))];
 
   const onSubmit = () => {

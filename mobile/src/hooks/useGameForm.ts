@@ -10,7 +10,7 @@ import { pickImage } from "../lib/photoUpload";
 import { toGameTimes } from "../lib/time";
 import type { BookingStatus, GameCreate, GameLevel, JoinPolicy, Sport } from "../types/api";
 import { gameKey } from "./useGameDetail";
-import { OTHER_SPORT } from "./useReferenceData";
+import { FREE_SPORT, OTHER_SPORT } from "./useReferenceData";
 import { myGamesKey } from "./useMyGames";
 
 export type PlaceMode = "venue" | "pin";
@@ -109,7 +109,7 @@ export function useGameForm(sports: Sport[], initial?: Partial<GameDraft>) {
   // Venues that list the chosen sport; any venue for a sport outside the list.
   const venues = useQuery({
     queryKey: ["venues", draft.sport],
-    queryFn: () => searchVenues(draft.sport === OTHER_SPORT ? {} : { sport: draft.sport }),
+    queryFn: () => searchVenues(draft.sport === OTHER_SPORT || draft.sport === FREE_SPORT ? {} : { sport: draft.sport }),
     enabled: draft.sport !== "",
   });
 
