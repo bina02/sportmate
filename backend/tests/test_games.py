@@ -223,6 +223,11 @@ async def test_create_game_with_a_sport_named_by_the_host(client, host, venue):
     assert row["sport"]["name"] == "ピックルボール"
 
 
+async def test_create_a_free_sport_game(client, host, venue):
+    game = await create_game(client, host, venue_id=venue.id, sport="free")
+    assert game["sport"] == {"code": "free", "name": "フリースポーツ"}
+
+
 @pytest.mark.parametrize(
     "overrides",
     [

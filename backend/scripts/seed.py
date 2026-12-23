@@ -33,6 +33,8 @@ SPORTS: list[tuple[str, str, int, int, bool]] = [
     ("volleyball", "バレーボール", 12, 8, True),
     ("badminton", "バドミントン", 4, 2, True),
     ("tennis", "テニス", 4, 2, True),
+    # No set sport: the players meet and decide what to play (app/domain/sports.py).
+    ("free", "フリースポーツ", 10, 2, True),
     ("table_tennis", "卓球", 4, 2, False),
     ("baseball", "野球", 18, 12, False),
     ("softball", "ソフトボール", 18, 12, False),

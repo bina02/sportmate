@@ -1,3 +1,5 @@
+import pytest
+
 from tests.conftest import bearer
 
 
@@ -112,12 +114,13 @@ async def test_replace_sports_rejects_unknown_or_repeated_codes(client, signup, 
     assert repeated.status_code == 422
 
 
-async def test_other_is_not_a_profile_sport(client, signup, sports):
+@pytest.mark.parametrize("code", ["other", "free"])
+async def test_game_only_sports_are_not_profile_sports(client, signup, sports, code):
     user = await signup()
     response = await client.put(
         "/api/v1/users/me/sports",
         headers=bearer(user["access_token"]),
-        json={"sports": [{"sport": "other", "skill_level": "BEGINNER"}]},
+        json={"sports": [{"sport": code, "skill_level": "BEGINNER"}]},
     )
     assert response.status_code == 422
 

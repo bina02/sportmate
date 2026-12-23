@@ -8,7 +8,7 @@ from app.domain.areas import OKINAWA_MUNICIPALITIES
 from app.domain.enums import AgeGroup, Attendance, FriendshipState, SkillLevel
 from app.domain.handles import RESERVED_HANDLES, is_valid_handle, normalize_handle
 from app.domain.school import age_group
-from app.domain.sports import OTHER_SPORT
+from app.domain.sports import GAME_ONLY_SPORTS
 from app.models import User, UserSport
 
 Nickname = Annotated[str, Field(min_length=1, max_length=50)]
@@ -54,8 +54,8 @@ class UserSportsUpdate(BaseModel):
         codes = [item.sport for item in value]
         if len(codes) != len(set(codes)):
             raise ValueError("each sport can be listed once")
-        if OTHER_SPORT in codes:
-            raise ValueError('"other" is for naming a game\'s sport, not a profile sport')
+        if game_only := GAME_ONLY_SPORTS.intersection(codes):
+            raise ValueError(f"{', '.join(sorted(game_only))} is a game sport, not a profile sport")
         return value
 
 

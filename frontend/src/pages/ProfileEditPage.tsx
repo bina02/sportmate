@@ -8,7 +8,7 @@ import { SportLevelsEditor } from "../components/profile/SportLevelsEditor";
 import { useAuth } from "../hooks/useAuth";
 import { useProfileEditor } from "../hooks/useProfileEditor";
 import { useProfilePhotos } from "../hooks/useProfilePhotos";
-import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
+import { isProfileSport, useReferenceData } from "../hooks/useReferenceData";
 import { AGE_GROUP_LABELS } from "../labels";
 import type { MyProfile } from "../types/api";
 
@@ -22,7 +22,7 @@ function ProfileForm({ user }: { user: MyProfile }) {
   const { sports, areas } = useReferenceData();
   const { draft, update, setSportLevel, save, saving } = useProfileEditor(user);
   const photos = useProfilePhotos();
-  const playable = sports.filter((s) => s.code !== OTHER_SPORT);
+  const playable = sports.filter((s) => isProfileSport(s.code));
   // After a successful save, return to the screen that opened this one.
   const leave = useLeave(true, "/profile");
 

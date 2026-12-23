@@ -5,7 +5,7 @@ import { errorMessage } from "../../api/errors";
 import { replaceMySports } from "../../api/users";
 import { ME_KEY } from "../../auth/AuthProvider";
 import { useAuth } from "../../hooks/useAuth";
-import { OTHER_SPORT, useReferenceData } from "../../hooks/useReferenceData";
+import { isProfileSport, useReferenceData } from "../../hooks/useReferenceData";
 import { sportCover } from "../../sportCover";
 import type { MyProfile } from "../../types/api";
 import { StepsBar, useScrollTop } from "./StepsBar";
@@ -23,7 +23,7 @@ function SportsForm({ user }: { user: MyProfile }) {
   useScrollTop();
   const queryClient = useQueryClient();
   const [picked, setPicked] = useState(() => new Set(user.sports.map((s) => s.sport)));
-  const playable = sports.filter((s) => s.code !== OTHER_SPORT);
+  const playable = sports.filter((s) => isProfileSport(s.code));
 
   const save = useMutation({
     // Keep the level of a sport already on the profile; a new one starts as 初心者.
