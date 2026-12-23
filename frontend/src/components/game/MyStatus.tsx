@@ -31,7 +31,7 @@ export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, 
     (n) => n !== me.guest_count,
   );
   const standing = standingOf(me);
-  // Coloured by where the player stands: the same colour as its label and steps.
+  // Coloured by where the player stands: the same colour as its label.
   const cardClass = standing ? `card mine-status st-${standing.kind}` : "card soft";
 
   if (invited) {

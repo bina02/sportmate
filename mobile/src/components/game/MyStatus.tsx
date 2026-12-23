@@ -32,7 +32,7 @@ export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, 
     (n) => n !== me.guest_count,
   );
   const standing = standingOf(me);
-  // Coloured by where the player stands: the same colour as its label and steps.
+  // Coloured by where the player stands: the same colour as its label.
   const colors = standing && STANDING_COLORS[standing.kind];
   const cardStyle = colors && { backgroundColor: colors.bg, borderColor: colors.line };
 
