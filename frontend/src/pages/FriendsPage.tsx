@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import { openDm } from "../api/chat";
 import { Screen } from "../components/layout/Screen";
 import { MyQrCode } from "../components/profile/MyQrCode";
 import { Avatar } from "../components/ui/Avatar";
+import { useToast } from "../components/ui/Toast";
 import { useAuth } from "../hooks/useAuth";
 import { useFriends } from "../hooks/useFriends";
 import type { Member } from "../types/api";
@@ -19,9 +20,16 @@ export function FriendsPage() {
   const outgoing = f.requests.data?.outgoing ?? [];
   const blocks = f.blocks.data ?? [];
   const message = async (id: number) => navigate(`/messages/${(await openDm(id)).id}`);
+  // A report that also blocked someone comes back here, with a word to show.
+  const { toast, show: showToast } = useToast();
+  const arrivedWith = (useLocation().state as { toast?: string } | null)?.toast;
+  useEffect(() => {
+    if (arrivedWith) showToast(arrivedWith);
+  }, [arrivedWith, showToast]);
 
   return (
     <Screen title="友達" back="/profile">
+      {toast}
       {f.error && <p className="alert error">操作できませんでした。画面を更新してもう一度お試しください。</p>}
 
       {me && (

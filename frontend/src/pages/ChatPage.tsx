@@ -1,11 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { isMinorStudent } from "../components/AttendanceCard";
 import { LeaveChatSheet } from "../components/chat/LeaveChat";
 import { GameTabs } from "../components/game/GameTabs";
 import { Loading, Screen } from "../components/layout/Screen";
 import { Avatar } from "../components/ui/Avatar";
+import { isAccountRestricted } from "../api/errors";
+import { ReportSheet } from "../components/report/ReportSheet";
 import { Icon } from "../components/ui/Icon";
+import { Sheet } from "../components/ui/Sheet";
+import { useToast } from "../components/ui/Toast";
 import { useAuth } from "../hooks/useAuth";
 import { useChat } from "../hooks/useChat";
 import { useGameDetail } from "../hooks/useGameDetail";
@@ -29,6 +33,10 @@ export function ChatPage() {
   const guests = useGuestCounts(gameId);
   const [draft, setDraft] = useState("");
   const [leaving, setLeaving] = useState(false);
+  // A message held down: copy it, or report it.
+  const [held, setHeld] = useState<Message | null>(null);
+  const [reporting, setReporting] = useState<Message | null>(null);
+  const { toast, show: showToast } = useToast();
   const navigate = useNavigate();
   const bottom = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -163,10 +171,60 @@ export function ChatPage() {
             guests={guests.get(m.sender.id) ?? 0}
             showName={c?.type === "GAME" && chat.messages[i - 1]?.sender.id !== m.sender.id}
             showAvatar={c?.type === "GAME" && chat.messages[i + 1]?.sender.id !== m.sender.id}
+            onHold={() => setHeld(m)}
           />
         ))}
       </ol>
-      {chat.sendFailed && <p className="alert error">送信できませんでした。</p>}
+      {chat.sendFailed && (
+        <p className="alert error">
+          {isAccountRestricted(chat.sendError) ? "アカウントが制限されているため、送信できません。" : "送信できませんでした。"}
+        </p>
+      )}
+      {held && (
+        <Sheet title="メッセージ" onClose={() => setHeld(null)}>
+          <button
+            className="share-copy"
+            onClick={() => {
+              navigator.clipboard?.writeText(held.body);
+              setHeld(null);
+            }}
+          >
+            <span className="share-icon">
+              <Icon name="copy" />
+            </span>
+            コピー
+          </button>
+          {held.sender.id !== user?.id && (
+            <>
+              <div className="share-divider" />
+              <button
+                className="share-copy danger-text"
+                onClick={() => {
+                  setReporting(held);
+                  setHeld(null);
+                }}
+              >
+                <span className="share-icon">
+                  <Icon name="flag" />
+                </span>
+                通報する
+              </button>
+            </>
+          )}
+        </Sheet>
+      )}
+      {reporting && (
+        <ReportSheet
+          target={reporting.sender}
+          messageId={reporting.id}
+          onClose={() => setReporting(null)}
+          onReported={() => {
+            setReporting(null);
+            showToast("通報しました。相手には伝わりません");
+          }}
+        />
+      )}
+      {toast}
       <div ref={bottom} />
       {leaving && c && (
         <LeaveChatSheet conversation={c} onClose={() => setLeaving(false)} onLeft={() => navigate("/messages", { replace: true })} />
@@ -181,15 +239,18 @@ function Bubble({
   guests,
   showName,
   showAvatar,
+  onHold,
 }: {
   message: Message;
   mine: boolean;
   guests: number;
   showName: boolean;
   showAvatar: boolean;
+  onHold: () => void;
 }) {
   // Messages from someone the viewer blocked stay folded until tapped.
   const [unfolded, setUnfolded] = useState(false);
+  const hold = useLongPress(onHold);
   return (
     <li className={mine ? "mine" : undefined}>
       {!mine && showName && (
@@ -213,10 +274,36 @@ function Bubble({
             ブロックしたユーザーのメッセージ(タップで表示)
           </button>
         ) : (
-          <p className="bubble pre">{message.body}</p>
+          <p className="bubble pre" {...hold}>
+            {message.body}
+          </p>
         )}
         <time className="sent-at">{formatTime(message.created_at)}</time>
       </div>
     </li>
   );
+}
+
+/** Half a second's press on a touch screen, or a right click, opens the message's menu. */
+function useLongPress(onHold: () => void) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancel = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  return {
+    onPointerDown: (e: ReactPointerEvent) => {
+      if (e.pointerType === "mouse") return;
+      cancel();
+      timer.current = setTimeout(onHold, 500);
+    },
+    onPointerUp: cancel,
+    onPointerLeave: cancel,
+    onPointerCancel: cancel,
+    onContextMenu: (e: ReactMouseEvent) => {
+      e.preventDefault();
+      cancel();
+      onHold();
+    },
+  };
 }

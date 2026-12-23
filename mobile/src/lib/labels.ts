@@ -1,4 +1,4 @@
-import type { Attendance, BookingStatus, CancelReason, GameStatus, GameLevel, JoinPolicy, LeaveReason, ParticipationStatus, SkillLevel, AgeGroup } from "../types/api";
+import type { ReportReason, SanctionKind, Attendance, BookingStatus, CancelReason, GameStatus, GameLevel, JoinPolicy, LeaveReason, ParticipationStatus, SkillLevel, AgeGroup } from "../types/api";
 
 export const AGE_GROUP_LABELS: Record<AgeGroup, string> = {
   JUNIOR_HIGH: "中学生",
@@ -67,4 +67,21 @@ export const LEAVE_REASON_LABELS: Record<LeaveReason, string> = {
 export const JOIN_POLICY_SHORT: Record<JoinPolicy, string> = {
   FREE: "自由参加",
   APPROVAL: "承認制",
+};
+
+/** Why a player reports another, in the order the report sheet lists them. */
+export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
+  HARASSMENT: "嫌がらせ・暴言",
+  SEXUAL: "性的なメッセージ・行為",
+  DANGEROUS_PLAY: "危険なプレー",
+  SPAM: "スパム・勧誘",
+  INAPPROPRIATE_PROFILE: "不適切なプロフィール",
+  OTHER: "その他",
+};
+
+export const SANCTION_LABELS: Record<SanctionKind, string> = {
+  HOLD: "確認中の制限",
+  WARNING: "警告",
+  SUSPENSION: "利用停止",
+  BAN: "永久停止",
 };

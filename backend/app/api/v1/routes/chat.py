@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 
-from app.api.deps import ChatServiceDep, CurrentUserDep
+from app.api.deps import ChatServiceDep, CurrentUserDep, UnrestrictedUserDep
 from app.domain.errors import GameNotFoundError
 from app.schemas.chat import (
     ConversationRead,
@@ -114,9 +114,15 @@ async def list_messages(
     status_code=status.HTTP_201_CREATED,
 )
 async def send_message(
-    conversation_id: int, body: MessageCreate, user: CurrentUserDep, service: ChatServiceDep
+    conversation_id: int,
+    body: MessageCreate,
+    user: UnrestrictedUserDep,
+    service: ChatServiceDep,
 ) -> MessageRead:
-    """Send a message. Members who are online get it over the WebSocket (`/ws`)."""
+    """Send a message. Members who are online get it over the WebSocket (`/ws`).
+
+    403 `Account restricted` while the sender is held, suspended or banned.
+    """
     try:
         view = await service.send(conversation_id, user, body.body)
     except ChatError as exc:

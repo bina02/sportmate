@@ -15,6 +15,7 @@ from app.api.v1.routes import (
     push,
     realtime,
     reference,
+    reports,
     urgent_calls,
     users,
     venues,
@@ -25,6 +26,7 @@ api_router.include_router(health.router)
 api_router.include_router(auth.router)
 api_router.include_router(oauth.router)
 api_router.include_router(my_games.router)
+api_router.include_router(reports.router)
 api_router.include_router(users.router)
 api_router.include_router(friends.router)
 api_router.include_router(reference.router)

@@ -1,7 +1,9 @@
+import * as Clipboard from "expo-clipboard";
 import { Link, router } from "expo-router";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { isAccountRestricted } from "../../api/errors";
 import { useAuth } from "../../hooks/useAuth";
 import { useChat } from "../../hooks/useChat";
 import { useGameDetail } from "../../hooks/useGameDetail";
@@ -12,10 +14,13 @@ import type { Message } from "../../types/api";
 import { Icon } from "../../ui/Icon";
 import { Alert, Avatar, Empty, Loading, T, TextBtn } from "../../ui/kit";
 import { Screen } from "../../ui/Screen";
+import { Sheet } from "../../ui/Sheet";
+import { useToast } from "../../ui/Toast";
 import { SportCover } from "../../ui/SportCover";
 import { C, PAD } from "../../ui/theme";
 import { isMinorStudent } from "../AttendanceCard";
 import { GameTabs } from "../game/GameTabs";
+import { MenuDivider, MenuRow, REPORTED, ReportSheet } from "../report/ReportSheet";
 import { LeaveChatSheet } from "./LeaveChat";
 
 /** A DM (`/messages/[conversationId]`) or a game's chat (`/games/[id]/chat`). */
@@ -27,6 +32,10 @@ export function ChatView({ conversationId, gameId }: { conversationId?: number; 
   const guests = useGuestCounts(gameId);
   const [draft, setDraft] = useState("");
   const [leaving, setLeaving] = useState(false);
+  // A message held down: copy it, or report it.
+  const [held, setHeld] = useState<Message | null>(null);
+  const [reporting, setReporting] = useState<Message | null>(null);
+  const { toast, show: showToast } = useToast();
   const scroller = useRef<ScrollViewInstance>(null);
   const insets = useSafeAreaInsets();
   const count = chat.messages.length;
@@ -157,18 +166,73 @@ export function ChatView({ conversationId, gameId }: { conversationId?: number; 
               guests={guests.get(m.sender.id) ?? 0}
               showName={c?.type === "GAME" && chat.messages[i - 1]?.sender.id !== m.sender.id}
               showAvatar={c?.type === "GAME" && chat.messages[i + 1]?.sender.id !== m.sender.id}
+              onHold={() => setHeld(m)}
             />
           ))}
         </View>
-        {chat.sendFailed && <Alert>送信できませんでした。</Alert>}
+        {chat.sendFailed && (
+          <Alert>{isAccountRestricted(chat.sendError) ? "アカウントが制限されているため、送信できません。" : "送信できませんでした。"}</Alert>
+        )}
       </ScrollView>
       <View style={[s.composerBar, { paddingBottom: 10 + insets.bottom }]}>{composer}</View>
+      {held && (
+        <Sheet title="メッセージ" onClose={() => setHeld(null)}>
+          <MenuRow
+            icon="copy"
+            label="コピー"
+            onPress={() => {
+              Clipboard.setStringAsync(held.body);
+              setHeld(null);
+            }}
+          />
+          {held.sender.id !== user?.id && (
+            <>
+              <MenuDivider />
+              <MenuRow
+                icon="flag"
+                label="通報する"
+                danger
+                onPress={() => {
+                  setReporting(held);
+                  setHeld(null);
+                }}
+              />
+            </>
+          )}
+        </Sheet>
+      )}
+      {reporting && (
+        <ReportSheet
+          target={reporting.sender}
+          messageId={reporting.id}
+          onClose={() => setReporting(null)}
+          onReported={() => {
+            setReporting(null);
+            showToast(REPORTED);
+          }}
+        />
+      )}
+      {toast}
       {leaving && c && <LeaveChatSheet conversation={c} onClose={() => setLeaving(false)} onLeft={() => router.replace("/messages")} />}
     </Screen>
   );
 }
 
-function Bubble({ message, mine, guests, showName, showAvatar }: { message: Message; mine: boolean; guests: number; showName: boolean; showAvatar: boolean }) {
+function Bubble({
+  message,
+  mine,
+  guests,
+  showName,
+  showAvatar,
+  onHold,
+}: {
+  message: Message;
+  mine: boolean;
+  guests: number;
+  showName: boolean;
+  showAvatar: boolean;
+  onHold: () => void;
+}) {
   // Messages from someone the viewer blocked stay folded until tapped.
   const [unfolded, setUnfolded] = useState(false);
   const profile = `/users/${message.sender.id}` as const;
@@ -197,11 +261,10 @@ function Bubble({ message, mine, guests, showName, showAvatar }: { message: Mess
             <Text style={{ color: C.muted, fontSize: 13 }}>ブロックしたユーザーのメッセージ(タップで表示)</Text>
           </Pressable>
         ) : (
-          <View style={[s.bubble, mine && s.mine]}>
-            <Text style={s.bubbleText} selectable>
-              {message.body}
-            </Text>
-          </View>
+          // Holding a message opens copy and report.
+          <Pressable style={[s.bubble, mine && s.mine]} onLongPress={onHold} delayLongPress={400}>
+            <Text style={s.bubbleText}>{message.body}</Text>
+          </Pressable>
         )}
         <Text style={s.sentAt}>{formatTime(message.created_at)}</Text>
       </View>

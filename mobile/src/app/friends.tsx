@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useLocalSearchParams } from "expo-router";
+import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { openDm } from "../api/chat";
 import { MyQrCode } from "../components/profile/MyQrCode";
@@ -8,7 +9,9 @@ import { useFriends } from "../hooks/useFriends";
 import { go } from "../lib/nav";
 import type { Member } from "../types/api";
 import { Alert, Avatar, Btn2, Card, Field, Input, List, ListRow, Row, SectionTitle, Stack, T, Tag } from "../ui/kit";
+import { REPORTED } from "../components/report/ReportSheet";
 import { Screen } from "../ui/Screen";
+import { useToast } from "../ui/Toast";
 
 export default signedIn(function FriendsScreen() {
   const f = useFriends();
@@ -20,9 +23,16 @@ export default signedIn(function FriendsScreen() {
   const outgoing = f.requests.data?.outgoing ?? [];
   const blocks = f.blocks.data ?? [];
   const message = async (id: number) => go(`/messages/${(await openDm(id)).id}`);
+  // A report that also blocked someone comes back here.
+  const { toast, show: showToast } = useToast();
+  const reported = useLocalSearchParams<{ toast?: string }>().toast === "reported";
+  useEffect(() => {
+    if (reported) showToast(REPORTED);
+  }, [reported, showToast]);
 
   return (
     <Screen title="友達" back="/profile">
+      {toast}
       {f.error && <Alert>操作できませんでした。画面を更新してもう一度お試しください。</Alert>}
 
       {me && (

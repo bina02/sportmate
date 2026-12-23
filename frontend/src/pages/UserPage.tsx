@@ -5,13 +5,18 @@ import { AttendanceCard, isMinorStudent } from "../components/AttendanceCard";
 import { Loading, Screen } from "../components/layout/Screen";
 import { BioSection } from "../components/profile/BioSection";
 import { Avatar } from "../components/ui/Avatar";
+import { ReportSheet, UserMenuSheet } from "../components/report/ReportSheet";
+import { Icon } from "../components/ui/Icon";
 import { Sheet } from "../components/ui/Sheet";
+import { useToast } from "../components/ui/Toast";
 import { useAuth } from "../hooks/useAuth";
 import { useUserProfile } from "../hooks/useFriends";
 import { useReferenceData } from "../hooks/useReferenceData";
 import { SKILL_LEVEL_LABELS, AGE_GROUP_LABELS } from "../labels";
 
-/** Another player's profile, with the friend and block actions. */
+export const REPORTED = "通報しました。相手には伝わりません";
+
+/** Another player's profile, with the friend actions, and reporting and blocking in ⋯. */
 export function UserPage() {
   const id = Number(useParams().id);
   const { user: me } = useAuth();
@@ -19,6 +24,9 @@ export function UserPage() {
   const u = useUserProfile(id);
   const navigate = useNavigate();
   const [blocking, setBlocking] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const { toast, show: showToast } = useToast();
   const profile = u.profile.data;
 
   if (u.profile.isError) {
@@ -93,8 +101,8 @@ export function UserPage() {
       back
       actions={
         !isMe && (
-          <button className="btn2 small" onClick={() => setBlocking(true)}>
-            ブロック
+          <button className="icon-btn" aria-label="メニュー" onClick={() => setMenu(true)}>
+            <Icon name="more" />
           </button>
         )
       }
@@ -131,6 +139,33 @@ export function UserPage() {
       <p className="muted">承認制の試合では、ホストがこの記録を見て承認するか決めます。</p>
       {u.error && <p className="alert error">操作できませんでした。もう一度お試しください。</p>}
 
+      {menu && (
+        <UserMenuSheet
+          nickname={profile.nickname}
+          onClose={() => setMenu(false)}
+          onReport={() => {
+            setMenu(false);
+            setReporting(true);
+          }}
+          onBlock={() => {
+            setMenu(false);
+            setBlocking(true);
+          }}
+        />
+      )}
+      {reporting && (
+        <ReportSheet
+          target={profile}
+          onClose={() => setReporting(false)}
+          onReported={(blocked) => {
+            setReporting(false);
+            // A blocked profile is hidden: go back to the friends list, as blocking does.
+            if (blocked) navigate("/friends", { replace: true, state: { toast: REPORTED } });
+            else showToast(REPORTED);
+          }}
+        />
+      )}
+      {toast}
       {blocking && (
         <Sheet title={`${profile.nickname}さんをブロック`} onClose={() => setBlocking(false)}>
           <p className="muted">

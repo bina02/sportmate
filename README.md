@@ -152,6 +152,7 @@ deleting an account does not clear its no-shows,
 [docs/concurrency.md](docs/concurrency.md) for how seats are kept within capacity under load, and
 [docs/waitlist.md](docs/waitlist.md) for how a freed seat reaches the waitlist, and
 [docs/social.md](docs/social.md) for friend requests and blocks, and
+[docs/reports.md](docs/reports.md) for reporting players, the automatic hold and admin decisions, and
 [docs/attendance.md](docs/attendance.md) for check-in and how attendance is decided, and
 [docs/urgent-call.md](docs/urgent-call.md) for calling substitutes when a player is missing during a game, and
 [docs/host-transfer.md](docs/host-transfer.md) for handing a game to another player, and

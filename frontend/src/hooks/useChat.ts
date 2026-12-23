@@ -99,5 +99,6 @@ export function useChat(target: { conversationId?: number; gameId?: number }) {
     send: send.mutate,
     sending: send.isPending,
     sendFailed: send.isError,
+    sendError: send.error,
   };
 }

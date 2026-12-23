@@ -39,6 +39,7 @@ const SeatOfferPage = page(() => import("./pages/SeatOfferPage"), "SeatOfferPage
 const SettingsPage = page(() => import("./pages/SettingsPage"), "SettingsPage");
 const SocialSignupPage = page(() => import("./pages/SocialSignupPage"), "SocialSignupPage");
 const UserPage = page(() => import("./pages/UserPage"), "UserPage");
+const AdminReportsPage = page(() => import("./pages/AdminReportsPage"), "AdminReportsPage");
 const WelcomeProfilePage = page(() => import("./pages/welcome/WelcomeProfilePage"), "WelcomeProfilePage");
 const WelcomeSportsPage = page(() => import("./pages/welcome/WelcomeSportsPage"), "WelcomeSportsPage");
 
@@ -87,6 +88,7 @@ export function App() {
             <Route path="notifications" element={signedIn(<NotificationsPage />)} />
             <Route path="friends" element={signedIn(<FriendsPage />)} />
             <Route path="users/:id" element={signedIn(<UserPage />)} />
+            <Route path="admin/reports" element={signedIn(<AdminReportsPage />)} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

@@ -1,4 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router";
+import { getMyRestriction } from "../api/reports";
 import { isMinorStudent } from "../components/AttendanceCard";
 import { Loading } from "../components/layout/Screen";
 import { BioSection } from "../components/profile/BioSection";
@@ -8,6 +10,8 @@ import { useAuth } from "../hooks/useAuth";
 import { useUserProfile } from "../hooks/useFriends";
 import { useReferenceData } from "../hooks/useReferenceData";
 import { AGE_GROUP_LABELS, SKILL_LEVEL_LABELS } from "../labels";
+import { formatDayTime } from "../time";
+import type { Restriction } from "../types/api";
 import { sportEmoji } from "../sportCover";
 import { MyGamesSection } from "./MyGamesPage";
 
@@ -17,6 +21,7 @@ export function ProfilePage() {
   const { sports } = useReferenceData();
   const record = useUserProfile(user!.id).profile.data;
   const welcome = (useLocation().state as { welcome?: boolean } | null)?.welcome;
+  const restriction = useQuery({ queryKey: ["restriction"], queryFn: getMyRestriction }).data;
   if (!user) return null;
   const sportName = (code: string) => sports.find((s) => s.code === code)?.name ?? code;
   const a = record?.attendance;
@@ -35,6 +40,7 @@ export function ProfilePage() {
         </Link>
       </header>
       <div className="body">
+        {restriction?.restricted && <RestrictedBanner restriction={restriction} />}
         {welcome && user.sports.length === 0 && (
           <Link to="/profile/edit" className="card accent">
             <div className="card-title">登録ありがとうございます</div>
@@ -103,6 +109,22 @@ export function ProfilePage() {
 
         <MyGamesSection />
       </div>
+    </div>
+  );
+}
+
+/** One line on what the player cannot do while held, suspended or banned. */
+function RestrictedBanner({ restriction }: { restriction: Restriction }) {
+  const text =
+    restriction.kind === "HOLD"
+      ? "確認中のため、参加とメッセージが制限されています"
+      : restriction.ends_at
+      ? `${formatDayTime(restriction.ends_at)}まで、参加とメッセージが停止されています`
+      : "アカウントの利用が停止されています";
+  return (
+    <div className="restricted-banner" role="status">
+      <Icon name="shield" size={20} />
+      {text}
     </div>
   );
 }

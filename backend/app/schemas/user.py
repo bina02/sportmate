@@ -163,6 +163,7 @@ class MyProfile(PublicProfile):
     phone_verification_required: bool = Field(
         description="Must verify a phone number before joining or hosting a game"
     )
+    is_admin: bool = Field(False, description="May review reports (docs/reports.md)")
 
     @classmethod
     def from_user(cls, user: User) -> "MyProfile":
@@ -175,6 +176,7 @@ class MyProfile(PublicProfile):
             phone_verification_required=(
                 get_settings().phone_verification_enabled and not verified
             ),
+            is_admin=user.is_admin,
         )
 
 

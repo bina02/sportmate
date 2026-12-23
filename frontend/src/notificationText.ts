@@ -104,6 +104,21 @@ export function describeNotification(n: AppNotification): { text: string; to: st
       return { text: `${who}からフレンド申請が届きました。`, to: "/friends" };
     case "FRIEND_ACCEPTED":
       return { text: `${who}とフレンドになりました。`, to: "/friends" };
+    case "ACCOUNT_SANCTIONED": {
+      const note = typeof n.data.note === "string" && n.data.note ? `「${n.data.note}」` : "";
+      switch (n.data.kind) {
+        case "HOLD":
+          return { text: "複数の通報があったため、運営が確認するまで参加とメッセージを制限しています。", to: "/profile" };
+        case "WARNING":
+          return { text: `通報をもとに、運営から警告がありました。${note}`, to: "/profile" };
+        case "SUSPENSION": {
+          const until = typeof n.data.ends_at === "string" ? `${formatDayTime(n.data.ends_at)}まで` : "";
+          return { text: `通報をもとに、${until}アカウントの利用を停止しました。${note}`, to: "/profile" };
+        }
+        default:
+          return { text: `通報をもとに、アカウントの利用を停止しました。${note}`, to: "/profile" };
+      }
+    }
     case "LOGIN_METHOD_ADDED": {
       const provider = n.data.provider === "line" ? "LINE" : "Google";
       return {

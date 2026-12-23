@@ -186,6 +186,9 @@ class NotificationKind(StrEnum):
     # A LINE or Google account was added to this account by someone who verified its
     # phone number by SMS (docs/phone-verification.md). `data.provider` says which.
     LOGIN_METHOD_ADDED = "LOGIN_METHOD_ADDED"
+    # An admin looked at reports about this player and decided (docs/reports.md).
+    # `data.kind` is the SanctionKind, `data.ends_at` the end of a suspension.
+    ACCOUNT_SANCTIONED = "ACCOUNT_SANCTIONED"
 
 
 class FriendshipState(StrEnum):
@@ -211,3 +214,39 @@ class AccountKeyKind(StrEnum):
     PHONE = "PHONE"
     # A LINE account. LINE itself only registers accounts with a phone number.
     LINE = "LINE"
+
+
+class ReportReason(StrEnum):
+    """Why a player reported another (docs/reports.md). No-shows are not on the list:
+    the attendance record already counts them."""
+
+    HARASSMENT = "HARASSMENT"
+    SEXUAL = "SEXUAL"
+    DANGEROUS_PLAY = "DANGEROUS_PLAY"
+    SPAM = "SPAM"
+    INAPPROPRIATE_PROFILE = "INAPPROPRIATE_PROFILE"
+    OTHER = "OTHER"
+
+
+class ReportStatus(StrEnum):
+    OPEN = "OPEN"
+    # An admin decided on the reported player; `reports.sanction_id` says how.
+    ACTIONED = "ACTIONED"
+    DISMISSED = "DISMISSED"
+
+
+class SanctionKind(StrEnum):
+    """What happens to a reported player.
+
+    Every kind but WARNING keeps them from joining, hosting, chatting and sending
+    friend requests while it is in force.
+    """
+
+    # Automatic: enough unrelated players reported them. Lasts until an admin decides.
+    HOLD = "HOLD"
+    WARNING = "WARNING"
+    SUSPENSION = "SUSPENSION"
+    BAN = "BAN"
+
+
+RESTRICTING_SANCTIONS = frozenset({SanctionKind.HOLD, SanctionKind.SUSPENSION, SanctionKind.BAN})
