@@ -17,11 +17,13 @@ type Props = {
   onReduceGuests: (guests: number) => void;
   /** The most guests one player may bring to this game. */
   maxGuests: number;
+  /** Open on the question whether to leave. */
+  asking?: boolean;
 };
 
 /** The viewer's own entry: an invitation to answer, a held seat to accept, and leaving. */
-export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, onReduceGuests, maxGuests }: Props) {
-  const [confirming, setConfirming] = useState(false);
+export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, onReduceGuests, maxGuests, asking = false }: Props) {
+  const [confirming, setConfirming] = useState(asking);
   const [reducing, setReducing] = useState(false);
   const others = group.filter((m) => m.id !== me.id);
   const invited = !!me.confirm_by;

@@ -25,7 +25,7 @@ export function PracticeMinePage() {
     <Screen title="試合詳細" back="/" footer={footer}>
       <PracticeGameView
         game={game}
-        seated
+        mine
         top={
           <>
             <div className="card published">
@@ -63,10 +63,14 @@ export function PracticeJoinPage() {
 
   return (
     <Screen title="試合詳細" back="/" footer={footer}>
-      <CoachNote>
-        ステップ2:気になる試合を見つけたら、日時・場所・参加費を確かめて「参加申し込み」を押します。押してみましょう👇
-      </CoachNote>
-      <PracticeGameView game={game} />
+      <PracticeGameView
+        game={game}
+        top={
+          <CoachNote>
+            ステップ2:気になる試合を見つけたら、日時・場所・参加費を確かめて「参加申し込み」を押します。押してみましょう👇
+          </CoachNote>
+        }
+      />
 
       {joining && (
         <Sheet title="参加を申し込む" onClose={() => setJoining(false)}>
