@@ -5,7 +5,7 @@ import { finishPractice, practiceAutoStart, practiceAutoStarted, practiceGame } 
 import { Icon } from "../ui/Icon";
 import { Sheet } from "../ui/Sheet";
 
-const STEPS = ["試合を作ってみる", "コーチの試合に参加する", "チャットであいさつ"];
+const STEPS = ["試合を作ってみる", "試合を選んで参加する", "チャットであいさつ"];
 
 /**
  * The practice at the top of home for a new player: post a game, then join the coach's
@@ -17,7 +17,7 @@ export function PracticeSpot({ onSkip }: { onSkip: () => void }) {
   const [explaining, setExplaining] = useState(practiceAutoStart);
   // Step 1 done: carry on from joining.
   const created = practiceGame() !== null;
-  const start = () => navigate(created ? "/practice/join" : "/practice/create");
+  const start = () => navigate(created ? "/practice/pick" : "/practice/create");
 
   // Only the first visit to home opens it; closing it leaves the card to tap later.
   useEffect(() => {
@@ -56,7 +56,7 @@ export function PracticeSpot({ onSkip }: { onSkip: () => void }) {
       {/* One card only: what was a second チュートリアル card is a line under it. */}
       <div className="practice-note">
         <p className="muted small grow">
-          {created ? "次はコーチの試合に参加しよう。" : "本番と同じ画面で練習できます。"}誰にも公開・通知されません。
+          {created ? "次は試合を選んで参加しよう。" : "本番と同じ画面で練習できます。"}誰にも公開・通知されません。
         </p>
         <button
           className="text-btn muted small"

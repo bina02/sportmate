@@ -31,6 +31,7 @@ const OAuthCallbackPage = page(() => import("./pages/OAuthCallbackPage"), "OAuth
 const PracticePage = page(() => import("./pages/PracticePage"), "PracticePage");
 const PracticeCreatePage = page(() => import("./pages/PracticeCreatePage"), "PracticeCreatePage");
 const PracticeMinePage = page(() => import("./pages/PracticeGamePages"), "PracticeMinePage");
+const PracticePickPage = page(() => import("./pages/PracticeGamePages"), "PracticePickPage");
 const PracticeJoinPage = page(() => import("./pages/PracticeGamePages"), "PracticeJoinPage");
 const NotificationsPage = page(() => import("./pages/NotificationsPage"), "NotificationsPage");
 const ProfileEditPage = page(() => import("./pages/ProfileEditPage"), "ProfileEditPage");
@@ -67,10 +68,13 @@ export function App() {
             <Route path="welcome/sports" element={signedIn(<WelcomeSportsPage />)} />
             <Route path="welcome/profile" element={signedIn(<WelcomeProfilePage />)} />
             <Route path="verify-phone" element={signedIn(<PhoneVerifyPage />)} />
-            {/* The practice: post a game, see it, join the coach's game, then its chat */}
+            {/* The practice: post a game, see it, pick one of the coach's games and join it, then its chat */}
             <Route path="practice/create" element={signedIn(<PracticeCreatePage />)} />
             <Route path="practice/mine" element={signedIn(<PracticeMinePage />)} />
-            <Route path="practice/join" element={signedIn(<PracticeJoinPage />)} />
+            <Route path="practice/pick" element={signedIn(<PracticePickPage />)} />
+            <Route path="practice/join/:pick" element={signedIn(<PracticeJoinPage />)} />
+            {/* Links from before the pick step: the list comes first now. */}
+            <Route path="practice/join" element={<Navigate to="/practice/pick" replace />} />
             <Route path="practice" element={signedIn(<PracticePage />)} />
             <Route path="games/:id" element={<GameDetailPage />} />
             <Route path="games/new" element={signedIn(<GameCreatePage />)} />
