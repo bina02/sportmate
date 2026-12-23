@@ -1,3 +1,4 @@
+import type { Standing } from "./myStanding";
 import { bookingDeadline, formatDayTime, minPlayersDeadline } from "./time";
 import type { GameDetail } from "./types/api";
 
@@ -13,15 +14,34 @@ export type Progress = {
 
 const LABELS = ["募集", "参加確定", "会場予約", "試合当日"] as const;
 
+/** What the progress needs of a game; the tutorial's practice games have only this. */
+export type ProgressGame = Pick<GameDetail, "status" | "starts_at" | "join_policy" | "booking_status" | "min_players" | "current_count" | "remaining" | "place_name">;
+
+/** What stands between the viewer and a seat; `standing` is null before they apply. */
+function seatNote(game: ProgressGame, standing: Standing | null): { title: string; sub: string } {
+  const title = game.remaining > 0 ? `残り${game.remaining}枠` : "定員に達しました";
+  const inLine = "空きが出たら、キャンセル待ちの順にお知らせします";
+  switch (standing?.kind) {
+    case "offer":
+      return { title: "空きが出ました", sub: "期限までに承諾すると参加確定です" };
+    case "answer":
+      return { title, sub: "まずは「参加する」か「断る」で回答してください" };
+    case "pending":
+      return { title, sub: "ホストが承認すると参加確定です" };
+    case "waitlisted":
+      return { title, sub: inLine };
+    default:
+      if (game.remaining === 0) return { title, sub: inLine };
+      return { title, sub: game.join_policy === "APPROVAL" ? "申し込み後、ホストが承認すると参加確定です" : "申し込むと参加確定です" };
+  }
+}
+
 /**
  * Where a game stands on its way to kickoff, as the viewer sees it: recruiting, the
  * viewer's own seat, the venue booking, the day itself. Null once the game has
  * started or is no longer on.
  */
-/** What the progress needs of a game; the tutorial's practice games have only this. */
-export type ProgressGame = Pick<GameDetail, "status" | "starts_at" | "booking_status" | "min_players" | "current_count" | "remaining" | "place_name">;
-
-export function gameProgress(game: ProgressGame, seated: boolean, now = Date.now()): Progress | null {
+export function gameProgress(game: ProgressGame, seated: boolean, standing: Standing | null = null, now = Date.now()): Progress | null {
   const starts = new Date(game.starts_at).getTime();
   if ((game.status !== "OPEN" && game.status !== "CONFIRMED") || starts <= now) return null;
   const booked = game.booking_status !== "PENDING";
@@ -52,8 +72,7 @@ export function gameProgress(game: ProgressGame, seated: boolean, now = Date.now
       steps,
       current: 2,
       tone: "info",
-      title: game.remaining > 0 ? `残り${game.remaining}枠` : "定員に達しました",
-      sub: game.remaining > 0 ? "申し込むと参加確定です" : "空きが出たら、キャンセル待ちの順にお知らせします",
+      ...seatNote(game, standing),
     };
   }
   if (current === 2) {

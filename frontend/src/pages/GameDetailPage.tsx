@@ -28,6 +28,7 @@ import { useAuth } from "../hooks/useAuth";
 import { useGameDetail } from "../hooks/useGameDetail";
 import { useParticipation } from "../hooks/useParticipation";
 import { BOOKING_STATUS_LABELS, CANCEL_REASON_MESSAGES, GAME_LEVEL_LABELS, JOIN_POLICY_LABELS } from "../labels";
+import { standingOf } from "../myStanding";
 import { usePhoneGate } from "../phone/PhoneVerification";
 import { checkInWindow, formatDate, formatGameTime, formatTimeRange } from "../time";
 import type { GameDetail } from "../types/api";
@@ -80,7 +81,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
   // Simply seated: the details of the seat move into the 参加管理 sheet.
   const settled =
     !!me && !!user && !isHost && game.status !== "CANCELLED" && me.status === "JOINED" && !me.confirm_by && !me.offer_expires_at;
-  const progress = gameProgress(game, seated);
+  const progress = gameProgress(game, seated, me && standingOf(me));
 
   let footer = null;
   if (seated && game.status !== "CANCELLED") {
