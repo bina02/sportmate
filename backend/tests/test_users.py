@@ -1,5 +1,8 @@
 import pytest
+from sqlalchemy import update
 
+from app.core.database import SessionLocal
+from app.models import User
 from tests.conftest import bearer
 
 
@@ -182,3 +185,29 @@ async def test_change_handle(client, signup):
 
     r = await client.patch("/api/v1/users/me", headers=headers, json={"handle": "No Good!"})
     assert r.status_code == 422
+
+
+async def test_reserved_handles(client, signup):
+    a, b = await signup(), await signup()
+    r = await client.patch(
+        "/api/v1/users/me", headers=bearer(a["access_token"]), json={"handle": "Admin"}
+    )
+    assert (r.status_code, r.json()["detail"]) == (422, "this handle is reserved")
+
+    # An account given a reserved handle by hand (the admin's) keeps saving its profile:
+    # the app sends the unchanged handle with every save.
+    async with SessionLocal() as session:
+        await session.execute(
+            update(User).where(User.id == b["user"]["id"]).values(handle="administrator")
+        )
+        await session.commit()
+    r = await client.patch(
+        "/api/v1/users/me",
+        headers=bearer(b["access_token"]),
+        json={"handle": "administrator", "bio": "運営です"},
+    )
+    assert (r.status_code, r.json()["handle"], r.json()["bio"]) == (
+        200,
+        "administrator",
+        "運営です",
+    )

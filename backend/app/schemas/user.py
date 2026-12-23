@@ -27,8 +27,19 @@ def _normalize_handle(value: object) -> object:
     return normalize_handle(value) if isinstance(value, str) else value
 
 
+def _check_handle_format(value: str) -> str:
+    if not is_valid_handle(value):
+        raise ValueError("handle must be 3-20 characters of a-z, 0-9 and _")
+    return value
+
+
 # Stored lowercase without the leading @, whichever way it was typed.
 Handle = Annotated[str, BeforeValidator(_normalize_handle), AfterValidator(_check_handle)]
+# For a profile change: reserved handles are checked by the service, because an account
+# that an admin gave one (docs/reports.md) must still be able to save its profile.
+HandleChange = Annotated[
+    str, BeforeValidator(_normalize_handle), AfterValidator(_check_handle_format)
+]
 
 
 def _check_area(value: str | None) -> str | None:
@@ -67,8 +78,9 @@ class ProfileUpdate(BaseModel):
     """
 
     nickname: Nickname | None = None
-    handle: Handle | None = Field(
-        default=None, description="New ID; null leaves it as is. 409 when someone has it"
+    handle: HandleChange | None = Field(
+        default=None,
+        description="New ID; null leaves it as is. 409 when someone has it, 422 when reserved",
     )
     bio: Bio | None = None
     home_area: HomeArea = None

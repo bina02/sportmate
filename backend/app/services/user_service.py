@@ -23,6 +23,10 @@ class HandleTakenError(Exception):
     """Another account has this handle."""
 
 
+class ReservedHandleError(Exception):
+    """A handle kept for the service itself, which players cannot take."""
+
+
 class UnknownSportError(Exception):
     def __init__(self, codes: list[str]) -> None:
         super().__init__(codes)
@@ -104,8 +108,12 @@ class UserService:
         if "nickname" in fields:
             fields["nickname"] = fields["nickname"].strip()
         # handle is set for every live account; null for it means "leave as is" too.
-        if fields.get("handle") is None:
+        if fields.get("handle") is None or fields["handle"] == user.handle:
+            # Unchanged (the app sends the ID with every save): keep it, even a reserved
+            # one an admin set by hand.
             fields.pop("handle", None)
+        elif fields["handle"] in RESERVED_HANDLES:
+            raise ReservedHandleError(fields["handle"])
         for name, value in fields.items():
             setattr(user, name, value)
         try:
