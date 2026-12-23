@@ -2,8 +2,13 @@
 // colored cover drawn from the sport's name (custom sports have no photo).
 // Photo credits: assets/sports/CREDITS.md
 
+// Each sport has PHOTOS_PER_SPORT preset photos: `<name>.jpg`, then `<name>-2.jpg` … `<name>-10.jpg`.
+// A game without its own photo gets one of them at random, fixed by its id (see sportCover).
+const PHOTOS_PER_SPORT = 10;
+
 const PHOTOS: Record<string, string> = {
   soccer: "soccer",
+  free: "free",
   futsal: "futsal",
   basketball: "basketball",
   basketball_3x3: "basketball",
@@ -62,6 +67,14 @@ const GRADIENTS: [string, string][] = [
   ["#f5b82e", "#b8650a"],
 ];
 
+/** Which of a sport's photos a game shows (0 = the first): its id scrambled, so games posted one
+ * after another don't step through the photos in order. */
+function pickPhoto(seed: number) {
+  let x = Math.imul(seed ^ 0x5bd1e995, 0x2c1b3c6d);
+  x = Math.imul(x ^ (x >>> 15), 0x297a2d39);
+  return ((x ^ (x >>> 15)) >>> 0) % PHOTOS_PER_SPORT;
+}
+
 /** The emoji shown for a sport on buttons and drawn covers. */
 export const sportEmoji = (code: string) => EMOJI[code] ?? "✨";
 
@@ -74,9 +87,16 @@ function hash(s: string) {
 /** photo: the name of a bundled picture (ui/sportPhotos.ts); gradient: two colours, top-left to bottom-right. */
 export type Cover = { photo: string | null; gradient: [string, string]; emoji: string; label: string };
 
-/** `name` is what the game shows as its sport: for その他 it is the host's own name for it. */
-export function sportCover(code: string, name: string): Cover {
-  const file = PHOTOS[code];
+/**
+ * `name` is what the game shows as its sport: for その他 it is the host's own name for it.
+ * `seed` is the game's id: it picks one of the sport's photos at random, and the same game always
+ * gets the same one on every screen. Without one (the sport picker, a game not posted yet) a sport
+ * shows its first photo.
+ */
+export function sportCover(code: string, name: string, seed?: number): Cover {
+  const base = PHOTOS[code];
+  const n = seed === undefined ? 0 : pickPhoto(seed);
+  const file = base && (n === 0 ? base : `${base}-${n + 1}`);
   // The same sport name always gets the same color.
   const [a, b] = GRADIENTS[hash(name) % GRADIENTS.length];
   return {

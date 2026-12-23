@@ -96,7 +96,7 @@ export function ChatView({ conversationId, gameId }: { conversationId?: number; 
     </Link>
   ) : game ? (
     <View style={s.titleRow}>
-      <SportCover sport={game.sport} photo={game.cover_url} variant="thumb" style={s.titleThumb} />
+      <SportCover sport={game.sport} seed={game.id} photo={game.cover_url} variant="thumb" style={s.titleThumb} />
       <Text style={s.titleText} numberOfLines={1}>
         {c?.title ?? game.title}
       </Text>
