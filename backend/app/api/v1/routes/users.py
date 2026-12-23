@@ -39,7 +39,12 @@ from app.services.profile_photo_service import (
     PhotoNotFoundError,
     TooManyPhotosError,
 )
-from app.services.user_service import HandleTakenError, UnknownSportError, UserNotFoundError
+from app.services.user_service import (
+    HandleTakenError,
+    ReservedHandleError,
+    UnknownSportError,
+    UserNotFoundError,
+)
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -89,6 +94,8 @@ async def update_me(
         return MyProfile.from_user(await service.update_profile(user, body))
     except HandleTakenError:
         raise HTTPException(status.HTTP_409_CONFLICT, HANDLE_TAKEN) from None
+    except ReservedHandleError:
+        raise HTTPException(422, "this handle is reserved") from None
 
 
 @router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
