@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { PARTICIPATION_STATUS_LABELS } from "../../labels";
+import { standingOf } from "../../myStanding";
 import { formatTime } from "../../time";
 import type { Participation } from "../../types/api";
+import { StandingHeader } from "./StandingHeader";
 
 type Props = {
   me: Participation;
@@ -28,14 +30,17 @@ export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, 
   const guestChoices = Array.from({ length: (canAskMore ? maxGuests : me.guest_count - 1) + 1 }, (_, n) => n).filter(
     (n) => n !== me.guest_count,
   );
-  const tone = invited || me.offer_expires_at ? "warn" : me.status === "JOINED" ? "accent" : "soft";
+  const standing = standingOf(me);
+  // Coloured by where the player stands: the same colour as its label and steps.
+  const cardClass = standing ? `card mine-status st-${standing.kind}` : "card soft";
 
   if (invited) {
     // Brought along by a friend (or listed by the host): nothing is final until they say yes.
     const by = others.length > 0 ? `${others.map((m) => m.user.nickname).join("、")}さん` : "ホスト";
     return (
-      <div className={`card ${tone}`}>
-        <div className="card-title">参加の確認・{formatTime(me.confirm_by!)}までに回答</div>
+      <div className={cardClass}>
+        {standing && <StandingHeader standing={standing} />}
+        <div className="strong">{formatTime(me.confirm_by!)}までに回答</div>
         <p className="muted">
           {by}があなたを一緒に申し込みました。参加するなら確認してください。回答がないと枠は自動で解放されます。断っても記録は残りません。
         </p>
@@ -60,10 +65,11 @@ export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, 
   }
 
   return (
-    <div className={`card ${tone}`}>
+    <div className={cardClass}>
+      {standing && <StandingHeader standing={standing} />}
       {me.offer_expires_at ? (
         <>
-          <div className="card-title">空きが出ました・{formatTime(me.offer_expires_at)}までに承諾</div>
+          <div className="strong">{formatTime(me.offer_expires_at)}までに承諾</div>
           <p className="muted">時間を過ぎると次の方に案内されます。見送っても記録は残りません。</p>
           <button className="btn warn" disabled={busy} onClick={onAccept}>
             承諾して参加確定
@@ -71,10 +77,7 @@ export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, 
         </>
       ) : (
         <>
-          <div className="card-title">
-            {me.status === "JOINED" ? "参加が確定しています" : PARTICIPATION_STATUS_LABELS[me.status]}
-            {me.status === "WAITLISTED" && me.waitlist_position && `・${me.waitlist_position}番目`}
-          </div>
+          {!standing && <div className="card-title">{PARTICIPATION_STATUS_LABELS[me.status]}</div>}
           {me.status === "PENDING" && (
             <p className="muted">
               まだ参加は確定していません。ホストが承認すると確定し、通知でお知らせします。

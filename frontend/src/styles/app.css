@@ -1170,6 +1170,29 @@ label.btn2 { cursor: pointer; }
 /* The viewer's own seat, and the host */
 .card.my-seat, .card.host-card { display: flex; flex-direction: row; align-items: center; gap: 12px; text-align: left; color: inherit; text-decoration: none; width: 100%; font: inherit; }
 .card.my-seat > svg, .card.host-card > svg { color: var(--color-faint, #6b7280); }
-.my-seat-check { width: 22px; height: 22px; border-radius: 50%; background: var(--color-primary); color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.card.my-seat { border-color: color-mix(in srgb, var(--color-success) 35%, transparent); }
+.my-seat-check { width: 22px; height: 22px; border-radius: 50%; background: var(--color-success); color: var(--color-bg); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .card.host-card.disabled { pointer-events: none; }
 .footer .btn2.footer-side { flex: 0 0 auto; padding: 0 18px; }
+
+/* ---------- The viewer's own standing in a game ---------- */
+/* One colour per state, on the game page. */
+.st-joined { --st: var(--color-success); --st-soft: var(--color-success-soft); }
+.st-pending { --st: var(--color-warn); --st-soft: var(--color-warn-soft); }
+.st-waitlisted { --st: #a78bfa; --st-soft: #1e1833; }
+.st-answer, .st-offer { --st: #ff7a45; --st-soft: #2e170c; }
+.card.mine-status { border-color: color-mix(in srgb, var(--st) 45%, transparent); background: linear-gradient(135deg, var(--st-soft), var(--color-surface) 70%); }
+.card.mine-status .btn.warn { background: var(--st); }
+.standing-head { display: flex; flex-direction: column; gap: 12px; margin-bottom: 4px; }
+.standing-icon { width: 42px; height: 42px; border-radius: 13px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--st); background: color-mix(in srgb, var(--st) 14%, transparent); border: 1px solid color-mix(in srgb, var(--st) 45%, transparent); }
+.standing-label { font-size: 19px; font-weight: 900; color: var(--st); line-height: 1.3; }
+.standing-steps { position: relative; display: flex; justify-content: space-between; list-style: none; margin: 0; padding: 0; }
+.standing-steps::before, .standing-steps::after { content: ""; position: absolute; left: 40px; top: 9px; height: 2px; }
+.standing-steps::before { right: 40px; background: var(--color-line); }
+.standing-steps::after { width: calc((100% - 80px) / 2); background: var(--st); }
+.standing-steps li { z-index: 1; width: 80px; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; font-weight: 800; color: var(--color-faint); white-space: nowrap; }
+.standing-steps .dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--color-line); background: var(--color-bg); display: flex; align-items: center; justify-content: center; color: var(--color-bg); }
+.standing-steps .done { color: var(--color-text-2); }
+.standing-steps .done .dot { background: var(--st); border-color: var(--st); }
+.standing-steps .now { color: var(--st); }
+.standing-steps .now .dot { border: 3px solid var(--st); box-shadow: 0 0 0 5px color-mix(in srgb, var(--st) 18%, transparent); }
