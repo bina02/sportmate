@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { PARTICIPATION_STATUS_LABELS } from "../../lib/labels";
+import { standingOf } from "../../lib/myStanding";
 import { formatTime } from "../../lib/time";
 import type { Participation } from "../../types/api";
 import { Btn2, Button, Card, Row, T, TextBtn } from "../../ui/kit";
+import { STANDING_COLORS, StandingHeader } from "./StandingHeader";
 
 type Props = {
   me: Participation;
@@ -29,13 +31,18 @@ export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, 
   const guestChoices = Array.from({ length: (canAskMore ? maxGuests : me.guest_count - 1) + 1 }, (_, n) => n).filter(
     (n) => n !== me.guest_count,
   );
-  const tone = invited || me.offer_expires_at ? "warn" : me.status === "JOINED" ? "accent" : "soft";
+  const standing = standingOf(me);
+  // Coloured by where the player stands: the same colour as its label and steps.
+  const colors = standing && STANDING_COLORS[standing.kind];
+  const cardStyle = colors && { backgroundColor: colors.bg, borderColor: colors.line };
 
   if (invited) {
     // Brought along by a friend (or listed by the host): nothing is final until they say yes.
     const by = others.length > 0 ? `${others.map((m) => m.user.nickname).join("、")}さん` : "ホスト";
     return (
-      <Card tone={tone} title={`参加の確認・${formatTime(me.confirm_by!)}までに回答`}>
+      <Card tone="soft" style={cardStyle}>
+        {standing && <StandingHeader standing={standing} />}
+        <T strong>{formatTime(me.confirm_by!)}までに回答</T>
         <T muted>{by}があなたを一緒に申し込みました。参加するなら確認してください。回答がないと枠は自動で解放されます。断っても記録は残りません。</T>
         {me.status !== "JOINED" && (
           <T muted>
@@ -54,21 +61,17 @@ export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, 
   }
 
   return (
-    <Card tone={tone}>
+    <Card tone="soft" style={cardStyle}>
+      {standing && <StandingHeader standing={standing} />}
       {me.offer_expires_at ? (
         <>
-          <T strong style={{ color: "#ffb020" }}>
-            空きが出ました・{formatTime(me.offer_expires_at)}までに承諾
-          </T>
+          <T strong>{formatTime(me.offer_expires_at)}までに承諾</T>
           <T muted>時間を過ぎると次の方に案内されます。見送っても記録は残りません。</T>
-          <Button variant="warn" title="承諾して参加確定" disabled={busy} onPress={onAccept} />
+          <Button variant="warn" title="承諾して参加確定" style={!busy && colors && { backgroundColor: colors.fg }} disabled={busy} onPress={onAccept} />
         </>
       ) : (
         <>
-          <T strong style={tone === "accent" ? { color: "#8fb0ff" } : undefined}>
-            {me.status === "JOINED" ? "参加が確定しています" : PARTICIPATION_STATUS_LABELS[me.status]}
-            {me.status === "WAITLISTED" && me.waitlist_position ? `・${me.waitlist_position}番目` : ""}
-          </T>
+          {!standing && <T strong>{PARTICIPATION_STATUS_LABELS[me.status]}</T>}
           {me.status === "PENDING" && (
             <T muted>
               まだ参加は確定していません。ホストが承認すると確定し、通知でお知らせします。

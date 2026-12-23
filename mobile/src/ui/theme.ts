@@ -26,6 +26,10 @@ export const C = {
   dangerSoft: "#3a1515",
   success: "#14c38e",
   successSoft: "#0f2a22",
+  wait: "#a78bfa",
+  waitSoft: "#1e1833",
+  action: "#ff7a45",
+  actionSoft: "#2e170c",
   badge: "#ff4d4f",
   line_green: "#06c755",
 } as const;

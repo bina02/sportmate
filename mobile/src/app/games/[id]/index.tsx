@@ -161,9 +161,9 @@ function GameDetailView({ game, refreshing, onRefresh }: { game: GameDetail; ref
       {roster && <UrgentCall game={game} isHost={isHost} seated={seated} />}
       {me?.status === "JOINED" && !me.confirm_by && game.status !== "CANCELLED" && <CheckInEntry game={game} substitute={me.is_substitute} />}
       {settled && me && (
-        <Card onPress={() => setManaging(true)} style={s.rowCard}>
+        <Card onPress={() => setManaging(true)} style={[s.rowCard, s.seatCard]}>
           <View style={s.check}>
-            <Icon name="check" size={13} color="#fff" strokeWidth={3} />
+            <Icon name="check" size={13} color={C.bg} strokeWidth={3} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <T strong>参加確定・あなた{me.guest_count > 0 ? `＋同行者${me.guest_count}人` : ""}</T>
@@ -404,7 +404,8 @@ function PublishedCard({ game }: { game: GameDetail }) {
 const s = StyleSheet.create({
   chip: { flex: 1, minWidth: 0, paddingVertical: 11, paddingHorizontal: 10 },
   rowCard: { flexDirection: "row", alignItems: "center", gap: 12 },
-  check: { width: 22, height: 22, borderRadius: 11, backgroundColor: C.primary, alignItems: "center", justifyContent: "center" },
+  seatCard: { borderColor: `${C.success}5a` },
+  check: { width: 22, height: 22, borderRadius: 11, backgroundColor: C.success, alignItems: "center", justifyContent: "center" },
   heroText: { position: "absolute", left: PAD, right: PAD, bottom: 14, gap: 8 },
   heroTitle: { fontSize: 25, lineHeight: 33, fontWeight: "900", color: "#fff" },
   publishedIcon: { width: 36, height: 36, borderRadius: 11, backgroundColor: C.successSoft, alignItems: "center", justifyContent: "center" },
