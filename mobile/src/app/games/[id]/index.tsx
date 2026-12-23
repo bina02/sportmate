@@ -217,6 +217,8 @@ function GameDetailView({ game, refreshing, onRefresh }: { game: GameDetail; ref
             onReduceGuests={(n) => p.reduceGuests(n)}
             maxGuests={game.max_group_size - 1}
             asking={managing === "leave"}
+            game={game}
+            mapUrl={mapUrl}
           />
           {p.error && <Alert>{participationErrorMessage(p.error)}</Alert>}
         </Sheet>

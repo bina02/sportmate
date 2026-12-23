@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { PARTICIPATION_STATUS_LABELS } from "../../labels";
 import { standingOf } from "../../myStanding";
-import { formatTime } from "../../time";
-import type { Participation } from "../../types/api";
+import { sportCover } from "../../sportCover";
+import { checkInWindow, formatDate, formatTime, formatTimeRange } from "../../time";
+import type { GameDetail, Participation } from "../../types/api";
+import { Icon } from "../ui/Icon";
 import { StandingHeader } from "./StandingHeader";
 
 type Props = {
@@ -19,10 +21,13 @@ type Props = {
   maxGuests: number;
   /** Open on the question whether to leave. */
   asking?: boolean;
+  /** With the game, a seated player gets its photo, a big check and the facts for the day. */
+  game?: GameDetail;
+  mapUrl?: string | null;
 };
 
 /** The viewer's own entry: an invitation to answer, a held seat to accept, and leaving. */
-export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, onReduceGuests, maxGuests, asking = false }: Props) {
+export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, onReduceGuests, maxGuests, asking = false, game, mapUrl }: Props) {
   const [confirming, setConfirming] = useState(asking);
   const [reducing, setReducing] = useState(false);
   const others = group.filter((m) => m.id !== me.id);
@@ -66,9 +71,11 @@ export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, 
     );
   }
 
+  // A seat that is theirs: celebrated, with what they need for the day; the rest stays below.
+  const seatedLook = standing?.kind === "joined" && game;
   return (
-    <div className={cardClass}>
-      {standing && <StandingHeader standing={standing} />}
+    <div className={seatedLook ? "seated-panel" : cardClass}>
+      {seatedLook ? <SeatedHero game={game} mapUrl={mapUrl} /> : standing && <StandingHeader standing={standing} />}
       {me.offer_expires_at ? (
         <>
           <div className="strong">{formatTime(me.offer_expires_at)}までに承諾</div>
@@ -153,10 +160,69 @@ export function MyStatus({ me, group, open, busy, onLeave, onAccept, onConfirm, 
             </button>
           </div>
         ) : (
-          <button className="text-btn muted self-start" onClick={() => setConfirming(true)}>
+          <button
+            className={me.status === "JOINED" ? `text-btn danger ${seatedLook ? "self-center" : "self-start"}` : "text-btn muted self-start"}
+            onClick={() => setConfirming(true)}
+          >
             {me.status === "JOINED" ? "参加をキャンセル" : me.offer_expires_at ? "今回は見送る" : "申し込みを取り消す"}
           </button>
         ))}
     </div>
+  );
+}
+
+/** The top of a seated player's sheet: the game's photo, a big check, then when, where and check-in. */
+function SeatedHero({ game, mapUrl }: { game: GameDetail; mapUrl?: string | null }) {
+  const cover = sportCover(game.sport.code, game.sport.name, game.id);
+  const photo = game.cover_url ?? cover.photo;
+  const checkIn = checkInWindow(game.starts_at);
+  const place = game.venue?.name ?? game.place_name;
+  return (
+    <>
+      <div className="seated-hero" style={{ backgroundImage: photo ? `url(${photo})` : cover.gradient }}>
+        <span className="seated-check">
+          <Icon name="check" size={38} />
+        </span>
+        <span className="seated-sub">あなたの席は確保されています</span>
+        <span className="seated-title">参加確定</span>
+      </div>
+      <div className="seated-tiles">
+        <div className="seated-tile">
+          <span className="seated-tile-label">
+            <Icon name="calendar" size={15} />
+            日時
+          </span>
+          <span className="seated-tile-value">{formatDate(game.starts_at)}</span>
+          <span className="muted small">{formatTimeRange(game.starts_at, game.ends_at)}</span>
+        </div>
+        {mapUrl ? (
+          <a className="seated-tile" href={mapUrl} target="_blank" rel="noreferrer">
+            <span className="seated-tile-label">
+              <Icon name="pin" size={15} />
+              会場
+            </span>
+            <span className="seated-tile-value clamp">{place}</span>
+            <span className="small seated-link">地図を開く</span>
+          </a>
+        ) : (
+          <div className="seated-tile">
+            <span className="seated-tile-label">
+              <Icon name="pin" size={15} />
+              会場
+            </span>
+            <span className="seated-tile-value clamp">{place}</span>
+          </div>
+        )}
+      </div>
+      <div className="seated-tile row">
+        <span className="seated-qr">
+          <Icon name="qr" size={20} />
+        </span>
+        <span className="grow">
+          <span className="strong block">チェックイン {formatTimeRange(new Date(checkIn.opens).toISOString(), new Date(checkIn.closes).toISOString())}</span>
+          <span className="muted small block">当日、会場で</span>
+        </span>
+      </div>
+    </>
   );
 }
