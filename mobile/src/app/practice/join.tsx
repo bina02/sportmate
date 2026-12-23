@@ -14,10 +14,14 @@ export default signedIn(function PracticeJoinScreen() {
 
   return (
     <Screen title="試合詳細" back="/" footer={<Button title={`参加申し込み・残り${game.remaining}枠`} onPress={() => setJoining(true)} />}>
-      <CoachNote>
-        ステップ2:気になる試合を見つけたら、日時・場所・参加費を確かめて「参加申し込み」を押します。押してみましょう👇
-      </CoachNote>
-      <PracticeGameView game={game} />
+      <PracticeGameView
+        game={game}
+        top={
+          <CoachNote>
+            ステップ2:気になる試合を見つけたら、日時・場所・参加費を確かめて「参加申し込み」を押します。押してみましょう👇
+          </CoachNote>
+        }
+      />
 
       {joining && (
         <Sheet title="参加を申し込む" onClose={() => setJoining(false)}>

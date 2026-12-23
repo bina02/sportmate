@@ -1,15 +1,15 @@
 import { useState } from "react";
 import { participationErrorMessage } from "../api/errors";
 import { Link, Navigate, useLocation, useParams } from "react-router";
-import { GameTags, SeatBar, seatSummary } from "../components/GameCard";
-import { SportCover } from "../components/ui/SportCover";
-import { GameProgress } from "../components/game/GameProgress";
 import { Sheet } from "../components/ui/Sheet";
-import { gameProgress } from "../gameProgress";
-import { BookingNotice } from "../components/game/BookingNotice";
+import { viewerStatus } from "../gameStatus";
+import { BookingAction } from "../components/game/BookingAction";
 import { CancelGame } from "../components/game/CancelGame";
 import { EditGame } from "../components/game/EditGame";
 import { CoverEditor } from "../components/game/CoverEditor";
+import { GameDetailsSheet } from "../components/game/GameDetailsSheet";
+import { GameHero } from "../components/game/GameHero";
+import { GameInfoCard } from "../components/game/GameInfoCard";
 import { HostRequests } from "../components/game/HostRequests";
 import { JoinSheet } from "../components/game/JoinSheet";
 import { VenueMap } from "../components/place/PlacePicker";
@@ -23,14 +23,13 @@ import { HostTransferPanel } from "../components/HostTransferPanel";
 import { Loading, Screen } from "../components/layout/Screen";
 import { Avatar } from "../components/ui/Avatar";
 import { Icon } from "../components/ui/Icon";
-import { InfoRow } from "../components/game/InfoRow";
 import { useAuth } from "../hooks/useAuth";
 import { useGameDetail } from "../hooks/useGameDetail";
 import { useParticipation } from "../hooks/useParticipation";
-import { BOOKING_STATUS_LABELS, CANCEL_REASON_MESSAGES, GAME_LEVEL_LABELS, JOIN_POLICY_LABELS } from "../labels";
+import { CANCEL_REASON_MESSAGES } from "../labels";
 import { standingOf } from "../myStanding";
 import { usePhoneGate } from "../phone/PhoneVerification";
-import { checkInWindow, formatDate, formatGameTime, formatTimeRange } from "../time";
+import { checkInWindow, formatGameTime, formatTimeRange } from "../time";
 import type { GameDetail } from "../types/api";
 
 export function GameDetailPage() {
@@ -66,7 +65,9 @@ function GameDetailView({ game }: { game: GameDetail }) {
   const [joining, setJoining] = useState(false);
   const { requireVerifiedPhone } = usePhoneGate();
   const [showMembers, setShowMembers] = useState(false);
-  const [managing, setManaging] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+  // The viewer's own entry in a sheet; "leave" opens it on the question whether to leave.
+  const [managing, setManaging] = useState<"view" | "leave" | null>(null);
 
   const roster = p.roster.data;
   const isHost = user?.id === game.host.id;
@@ -74,21 +75,28 @@ function GameDetailView({ game }: { game: GameDetail }) {
   const me = roster?.me ?? null;
   // A friend who was brought along is not in yet: no chat or check-in until they say yes.
   const seated = (me?.status === "JOINED" && !me.confirm_by) || isHost;
-  const seats = seatSummary(game);
   const coords = game.venue?.lat && game.venue.lng ? game.venue : game.location;
   const mapUrl = coords ? `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}` : null;
 
-  // Simply seated: the details of the seat move into the 参加管理 sheet.
-  const settled =
-    !!me && !!user && !isHost && game.status !== "CANCELLED" && me.status === "JOINED" && !me.confirm_by && !me.offer_expires_at;
-  const progress = gameProgress(game, seated, me && standingOf(me));
+  const mine = !!me && !!user && !isHost && game.status !== "CANCELLED";
+  const standing = mine ? standingOf(me) : null;
+  // Until the roster is here, a signed-in viewer may turn out to be in the game.
+  const status =
+    user && !roster
+      ? null
+      : viewerStatus(game, { me, isHost, lineGoesFirst: roster?.line_goes_first, pendingCount: roster?.pending_count });
+
+  const seatsNote = roster && [
+    roster.waitlist_count > 0 && `キャンセル待ち${roster.waitlist_count}人`,
+    roster.pending_count > 0 && `承認待ち${roster.pending_count}人`,
+  ].filter(Boolean).join("・");
 
   let footer = null;
   if (seated && game.status !== "CANCELLED") {
     footer = (
       <div className="row">
-        {settled && open && (
-          <button className="btn2 footer-side" onClick={() => setManaging(true)}>
+        {standing && open && (
+          <button className="btn2 footer-side" onClick={() => setManaging("view")}>
             参加管理
           </button>
         )}
@@ -98,6 +106,31 @@ function GameDetailView({ game }: { game: GameDetail }) {
         </Link>
       </div>
     );
+  } else if (standing && open) {
+    footer =
+      standing.kind === "answer" ? (
+        <div className="row">
+          <button className="btn2 footer-side" disabled={p.busy} onClick={() => p.leave()}>
+            断る
+          </button>
+          <button className="btn grow" disabled={p.busy} onClick={() => requireVerifiedPhone(p.confirm)}>
+            参加する
+          </button>
+        </div>
+      ) : standing.kind === "offer" ? (
+        <div className="row">
+          <button className="btn2 footer-side" disabled={p.busy} onClick={() => setManaging("leave")}>
+            見送る
+          </button>
+          <button className="btn grow offer" disabled={p.busy} onClick={p.acceptOffer}>
+            承諾して参加確定
+          </button>
+        </div>
+      ) : (
+        <button className="btn2 footer-wide" disabled={p.busy} onClick={() => setManaging("leave")}>
+          申し込みを取り消す
+        </button>
+      );
   } else if (!user && open) {
     footer = (
       <Link to="/login" state={{ from: location.pathname }} className="btn">
@@ -113,11 +146,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
   }
 
   return (
-    <Screen
-      title="試合詳細"
-      back
-      footer={footer}
-    >
+    <Screen title="試合詳細" back footer={footer}>
       {coverFailed && !game.cover_url && (
         <p className="alert error">カバー写真をアップロードできませんでした。写真右上の「カバーを変更」からもう一度お試しください。</p>
       )}
@@ -130,101 +159,34 @@ function GameDetailView({ game }: { game: GameDetail }) {
       )}
       {game.blocked_user_joined && <p className="alert error">ブロックしたユーザーが参加中です。</p>}
 
-      <SportCover sport={game.sport} photo={game.cover_url} variant="hero">
+      <GameHero game={game}>
         {isHost && (game.status === "OPEN" || game.status === "CONFIRMED") && <CoverEditor game={game} />}
-        <div className="hero-text">
-          <GameTags game={game} />
-          <h2 className="hero-title">{game.title}</h2>
-          {game.tagline && <p className="hero-tagline">{game.tagline}</p>}
-        </div>
-      </SportCover>
+      </GameHero>
 
       {created && <PublishedCard game={game} />}
-
-      <div className="fact-chips">
-        <div className="card fact-chip">
-          <Icon name="calendar" size={16} />
-          <span className="strong">{formatDate(game.starts_at)}</span>
-          <span className="muted small">{formatTimeRange(game.starts_at, game.ends_at)}</span>
-        </div>
-        <a className="card fact-chip" href={mapUrl ?? undefined} target="_blank" rel="noreferrer">
-          <Icon name="pin" size={16} />
-          <span className="strong clamp1">{game.area ?? game.place_name}</span>
-          <span className="muted small clamp1">{game.venue?.name ?? game.place_name}</span>
-        </a>
-        <div className="card fact-chip">
-          <Icon name="users" size={16} />
-          <span className="strong">
-            {game.current_count} / {game.capacity}人
-          </span>
-          {seats.left ? <span className={seats.full ? "muted small seats full" : "muted small"}>{seats.left}</span> : <SeatBar game={game} />}
-        </div>
-      </div>
-
-      {progress ? (
-        <GameProgress progress={progress}>
-          {game.booking_status === "PENDING" && <BookingNotice game={game} isHost={isHost} actionOnly />}
-        </GameProgress>
-      ) : (
-        game.booking_status === "PENDING" &&
-        (game.status === "OPEN" || game.status === "CONFIRMED") && <BookingNotice game={game} isHost={isHost} />
-      )}
-
 
       {roster && <UrgentCall game={game} isHost={isHost} seated={seated} />}
       {me?.status === "JOINED" && !me.confirm_by && game.status !== "CANCELLED" && (
         <CheckInEntry game={game} substitute={me.is_substitute} />
       )}
-      {settled && me && (
-        <button className="card my-seat" onClick={() => setManaging(true)}>
-          <span className="my-seat-check">
-            <Icon name="check" size={13} />
-          </span>
-          <span className="grow">
-            <span className="strong block">
-              参加確定・あなた{me.guest_count > 0 ? `＋同行者${me.guest_count}人` : ""}
-            </span>
-            <span className="muted small block">
-              {me.requested_guest_count != null
-                ? `同行者を+${me.requested_guest_count}人に増やす申請中(ホストの承認待ち)`
-                : me.guest_count > 0
-                  ? "来られない同行者はあなたの無断欠席になります"
-                  : "キャンセルや同行者の変更は「参加管理」から"}
-            </span>
-          </span>
-          <Icon name="forward" size={16} />
-        </button>
-      )}
-      {managing && me && (
-        <Sheet title="参加管理" onClose={() => setManaging(false)}>
-          <MyStatus
-            me={me}
-            group={roster?.my_group ?? []}
-            open={open}
-            busy={p.busy}
-            onLeave={() => p.leave(() => setManaging(false))}
-            onAccept={p.acceptOffer}
-            onConfirm={() => requireVerifiedPhone(p.confirm)}
-            onReduceGuests={(n) => p.reduceGuests(n)}
-            maxGuests={game.max_group_size - 1}
-          />
-          {p.error && <p className="alert error">{participationErrorMessage(p.error)}</p>}
-        </Sheet>
-      )}
-      {!settled && me && user && !isHost && game.status !== "CANCELLED" && (
-        <MyStatus
-          me={me}
-          group={roster?.my_group ?? []}
-          open={open}
-          busy={p.busy}
-          onLeave={() => p.leave()}
-          onAccept={p.acceptOffer}
-          onConfirm={() => requireVerifiedPhone(p.confirm)}
-          onReduceGuests={(n) => p.reduceGuests(n)}
-          maxGuests={game.max_group_size - 1}
-        />
-      )}
-      {isHost && game.status !== "CANCELLED" && <p className="alert info">あなたはこの試合のホストです。</p>}
+
+      <GameInfoCard
+        game={{ ...game, place_name: game.venue?.name ?? game.place_name }}
+        status={status}
+        onStatus={standing ? () => setManaging("view") : undefined}
+        mapUrl={mapUrl}
+        onMembers={roster ? () => setShowMembers(true) : undefined}
+        seatsNote={seatsNote}
+        host={game.host.nickname}
+        hostTo={user ? `/users/${game.host.id}` : undefined}
+        onDetails={() => setShowDetails(true)}
+        detailsNote={game.notes ? "持ち物・ルール・参加条件" : "参加条件・最少人数・会場"}
+      />
+
+      {!joining && !managing && p.error && <p className="alert error">{participationErrorMessage(p.error)}</p>}
+
+      {isHost && <HostRequests game={game} p={p} open={open} />}
+      {isHost && open && game.booking_status === "PENDING" && <BookingAction game={game} />}
       {isHost && open && <EditGame game={game} />}
       {isHost && roster && game.status !== "CANCELLED" && (
         <HostGuests
@@ -235,124 +197,74 @@ function GameDetailView({ game }: { game: GameDetail }) {
           onChange={(n) => p.setGuests(n)}
         />
       )}
-      <Link to={`/users/${game.host.id}`} className={user ? "card host-card" : "card host-card disabled"} onClick={(e) => !user && e.preventDefault()}>
-        <Avatar person={game.host} />
-        <span className="grow">
-          <span className="strong block">
-            {game.host.nickname} <span className="muted small">ホスト</span>
-          </span>
-          <span className="muted small block">出席率とノーショー記録はプロフィールで確認できます</span>
-        </span>
-        {user && <Icon name="forward" size={16} />}
-      </Link>
+      {roster && <HostTransferPanel game={game} joined={roster.joined} open={open} />}
+      {isHost && open && <CancelGame game={game} />}
 
-      {!joining && !managing && p.error && <p className="alert error">{participationErrorMessage(p.error)}</p>}
-
-      <div className="card info-rows">
-        <InfoRow
-          icon="pin"
-          title={game.venue?.name ?? game.place_name}
-          sub={[game.area, game.venue?.address].filter(Boolean).join("・") || undefined}
-          action={mapUrl ? <a href={mapUrl} target="_blank" rel="noreferrer" className="text-btn small">地図</a> : undefined}
-        />
-        <InfoRow icon="yen" title={game.fee_note ?? "参加費の記載なし"} />
-        <InfoRow icon="star" title={GAME_LEVEL_LABELS[game.skill_level]} />
-        <InfoRow
-          icon="users"
-          title={JOIN_POLICY_LABELS[game.join_policy]}
-          sub={
-            game.max_group_size > 1
-              ? `同行者(未登録の友達)は1人につき${game.max_group_size - 1}人まで${game.guests_need_approval && game.join_policy === "FREE" ? "・同行者つきは承認制" : ""}`
-              : "同行者なし・1人ずつの申し込みのみ"
-          }
-        />
-      </div>
-      {coords && <VenueMap at={{ lat: Number(coords.lat), lng: Number(coords.lng) }} name={game.venue?.name ?? game.place_name} />}
-
-      <dl className="card facts">
-        {game.min_players && (
-          <div>
-            <dt>最少人数</dt>
-            <dd>{game.min_players}人(24時間前に判定)</dd>
-          </div>
-        )}
-        <div>
-          <dt>会場予約</dt>
-          <dd>
-            {game.booking_status === "PENDING" ? `未予約(${BOOKING_STATUS_LABELS.PENDING})` : BOOKING_STATUS_LABELS[game.booking_status]}
-            {game.court_no && `・コート ${game.court_no}`}
-            {game.venue?.booking_url && (
-              <a href={game.venue.booking_url} target="_blank" rel="noreferrer">
-                施設の予約ページ
-              </a>
-            )}
-          </dd>
-        </div>
-      </dl>
-
-      {game.notes && (
-        <div className="card">
-          <div className="card-title">持ち物・ルール</div>
-          <p className="pre">{game.notes}</p>
-        </div>
+      {joining && <JoinSheet game={game} p={p} onClose={() => setJoining(false)} />}
+      {managing && standing && me && (
+        <Sheet title={standing.kind === "joined" ? "参加管理" : "申し込みの管理"} onClose={() => setManaging(null)}>
+          <MyStatus
+            me={me}
+            group={roster?.my_group ?? []}
+            open={open}
+            busy={p.busy}
+            onLeave={() => p.leave(() => setManaging(null))}
+            onAccept={p.acceptOffer}
+            onConfirm={() => {
+              setManaging(null);
+              requireVerifiedPhone(p.confirm);
+            }}
+            onReduceGuests={(n) => p.reduceGuests(n)}
+            maxGuests={game.max_group_size - 1}
+            asking={managing === "leave"}
+          />
+          {p.error && <p className="alert error">{participationErrorMessage(p.error)}</p>}
+        </Sheet>
       )}
-
-      {roster && (
-        <section className="stack">
-          <button className="row plain-button" onClick={() => setShowMembers((v) => !v)} aria-expanded={showMembers}>
-            <span className="avatar-stack">
-              {roster.joined.slice(0, 5).map((x) => (
-                <Avatar key={x.id} person={x.user} size="sm" />
-              ))}
-            </span>
-            <span className="muted">
-              参加者{roster.joined.reduce((sum, x) => sum + 1 + x.guest_count, 0)}人を{showMembers ? "閉じる" : "見る"}
-              {roster.waitlist_count > 0 && `・キャンセル待ち${roster.waitlist_count}人`}
-              {roster.pending_count > 0 && `・承認待ち${roster.pending_count}人`}
-            </span>
-          </button>
-          {showMembers && (
-            <ul className="list">
-              {roster.joined.map((x) => (
-                <li key={x.id}>
-                  {user ? (
-                    <div className="member-row">
-                      <Link to={`/users/${x.user.id}`} className="list-row grow">
-                        <Avatar person={x.user} />
-                        <span className="grow">
-                          {x.user.nickname}
-                          {x.guest_count > 0 && <span className="muted"> +{x.guest_count}</span>}
-                        </span>
-                        {x.user.id === game.host.id && <span className="tag">ホスト</span>}
-                        {x.is_substitute && <span className="tag warn">急募</span>}
-                        {x.confirm_by && <span className="tag gray">確認待ち</span>}
-                      </Link>
-                      {isHost && open && x.user.id !== game.host.id && (
-                        <RemovePlayer nickname={x.user.nickname} busy={p.busy} onRemove={() => p.remove(x.id)} />
-                      )}
-                    </div>
-                  ) : (
-                    <div className="list-row">
+      {showMembers && roster && (
+        <Sheet
+          title={`参加者 ${roster.joined.reduce((sum, x) => sum + 1 + x.guest_count, 0)}人`}
+          onClose={() => setShowMembers(false)}
+        >
+          <ul className="list">
+            {roster.joined.map((x) => (
+              <li key={x.id}>
+                {user ? (
+                  <div className="member-row">
+                    <Link to={`/users/${x.user.id}`} className="list-row grow">
                       <Avatar person={x.user} />
                       <span className="grow">
                         {x.user.nickname}
                         {x.guest_count > 0 && <span className="muted"> +{x.guest_count}</span>}
                       </span>
                       {x.user.id === game.host.id && <span className="tag">ホスト</span>}
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+                      {x.is_substitute && <span className="tag warn">急募</span>}
+                      {x.confirm_by && <span className="tag gray">確認待ち</span>}
+                    </Link>
+                    {isHost && open && x.user.id !== game.host.id && (
+                      <RemovePlayer nickname={x.user.nickname} busy={p.busy} onRemove={() => p.remove(x.id)} />
+                    )}
+                  </div>
+                ) : (
+                  <div className="list-row">
+                    <Avatar person={x.user} />
+                    <span className="grow">
+                      {x.user.nickname}
+                      {x.guest_count > 0 && <span className="muted"> +{x.guest_count}</span>}
+                    </span>
+                    {x.user.id === game.host.id && <span className="tag">ホスト</span>}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Sheet>
       )}
-
-      {isHost && <HostRequests game={game} p={p} open={open} />}
-      {roster && <HostTransferPanel game={game} joined={roster.joined} open={open} />}
-      {isHost && open && <CancelGame game={game} />}
-
-      {joining && <JoinSheet game={game} p={p} onClose={() => setJoining(false)} />}
+      {showDetails && (
+        <GameDetailsSheet game={game} onClose={() => setShowDetails(false)}>
+          {coords && <VenueMap at={{ lat: Number(coords.lat), lng: Number(coords.lng) }} name={game.venue?.name ?? game.place_name} />}
+        </GameDetailsSheet>
+      )}
     </Screen>
   );
 }
