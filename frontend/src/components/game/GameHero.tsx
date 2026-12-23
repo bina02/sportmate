@@ -6,7 +6,7 @@ import { SportCover } from "../ui/SportCover";
 /** The top of a game's page: its picture with the title, and what kind of game it is in one line. */
 export function GameHero({ game, badge, children }: { game: GameSummary; badge?: ReactNode; children?: ReactNode }) {
   return (
-    <SportCover sport={game.sport} photo={game.cover_url} variant="hero">
+    <SportCover sport={game.sport} seed={game.id} photo={game.cover_url} variant="hero">
       {children}
       <div className="hero-text">
         {badge && <div className="row">{badge}</div>}

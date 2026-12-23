@@ -105,7 +105,7 @@ export function GameRowText({ game, children }: { game: GameSummary; children?: 
 export function GameCard({ game, tags, children }: { game: GameSummary; tags?: ReactNode; children?: ReactNode }) {
   const body = (
     <View style={{ flexDirection: "row", gap: 12 }}>
-      <SportCover sport={game.sport} photo={game.cover_url} variant="thumb" />
+      <SportCover sport={game.sport} seed={game.id} photo={game.cover_url} variant="thumb" />
       <GameRowText game={game}>
         {tags ?? <ListTags game={game} />}
         {!children && <View style={{ marginTop: 6 }}><SeatBar game={game} /></View>}
@@ -128,7 +128,7 @@ export function FeaturedGameCard({ game, width }: { game: GameSummary; width: nu
   const seats = seatSummary(game);
   return (
     <Pressable onPress={() => go(`/games/${game.id}`)} style={{ width, height: 300 }}>
-      <SportCover sport={game.sport} photo={game.cover_url} variant="card">
+      <SportCover sport={game.sport} seed={game.id} photo={game.cover_url} variant="card">
         <View style={s.featuredText}>
           <Row wrap gap={6}>
             <Tag tone="primary">{game.sport.name}</Tag>

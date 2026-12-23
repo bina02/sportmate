@@ -55,7 +55,7 @@ export function NextGameCard() {
         <Text style={[s.until, live && { backgroundColor: C.successSoft, color: C.success }]}>{untilGame(game.starts_at, game.ends_at, now)}</Text>
       </Row>
       <Pressable onPress={() => go(`/games/${game.id}`)} style={{ flexDirection: "row", gap: 12 }}>
-        <SportCover sport={game.sport} photo={game.cover_url} variant="thumb" />
+        <SportCover sport={game.sport} seed={game.id} photo={game.cover_url} variant="thumb" />
         <GameRowText game={{ ...game, tagline: null, distance_m: null }}>
           {next.is_host && (
             <Tag small style={{ marginTop: 2 }}>
