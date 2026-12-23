@@ -28,15 +28,13 @@ export function PracticeMinePage() {
         mine
         top={
           <>
-            <div className="card published">
-              <div className="row published-head">
-                <span className="published-icon">
-                  <Icon name="check" size={18} />
-                </span>
-                <div className="grow">
-                  <div className="card-title">試合を作りました(練習)</div>
-                  <div className="muted small">本番ではここからLINEやXで共有して、参加者を集めます。</div>
-                </div>
+            <div className="published-note">
+              <span className="published-icon">
+                <Icon name="check" size={16} />
+              </span>
+              <div className="grow">
+                <div className="strong">試合を作りました(練習)</div>
+                <div className="small">本番では右上の共有ボタンからLINEやXで参加者を集めます。</div>
               </div>
             </div>
             <CoachNote>

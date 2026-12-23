@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { participationErrorMessage } from "../api/errors";
 import { Link, Navigate, useLocation, useParams } from "react-router";
 import { Sheet } from "../components/ui/Sheet";
@@ -13,8 +13,7 @@ import { GameInfoCard } from "../components/game/GameInfoCard";
 import { HostRequests } from "../components/game/HostRequests";
 import { JoinSheet } from "../components/game/JoinSheet";
 import { VenueMap } from "../components/place/PlacePicker";
-import { LineMark } from "../components/ui/LineMark";
-import { XMark } from "../components/ui/XMark";
+import { ShareSheet } from "../components/game/ShareSheet";
 import { HostGuests } from "../components/game/HostGuests";
 import { MyStatus } from "../components/game/MyStatus";
 import { RemovePlayer } from "../components/game/RemovePlayer";
@@ -29,7 +28,7 @@ import { useParticipation } from "../hooks/useParticipation";
 import { CANCEL_REASON_MESSAGES } from "../labels";
 import { standingOf } from "../myStanding";
 import { usePhoneGate } from "../phone/PhoneVerification";
-import { checkInWindow, formatGameTime, formatTimeRange } from "../time";
+import { checkInWindow, formatTimeRange } from "../time";
 import type { GameDetail } from "../types/api";
 
 export function GameDetailPage() {
@@ -66,6 +65,15 @@ function GameDetailView({ game }: { game: GameDetail }) {
   const { requireVerifiedPhone } = usePhoneGate();
   const [showMembers, setShowMembers] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [hostMenu, setHostMenu] = useState(false);
+  // Right after posting, a one-time pointer to where sharing moved.
+  const [shareHint, setShareHint] = useState(!!created);
+  useEffect(() => {
+    if (!shareHint) return;
+    const timer = setTimeout(() => setShareHint(false), 6000);
+    return () => clearTimeout(timer);
+  }, [shareHint]);
   // The viewer's own entry in a sheet; "leave" opens it on the question whether to leave.
   const [managing, setManaging] = useState<"view" | "leave" | null>(null);
 
@@ -145,8 +153,42 @@ function GameDetailView({ game }: { game: GameDetail }) {
     );
   }
 
+  const shareable = game.status === "OPEN" || game.status === "CONFIRMED";
+  const hostTools = isHost && open;
+  const actions = (shareable || hostTools) && (
+    <>
+      {shareable && (
+        <span className="share-anchor">
+          <button
+            className="icon-btn"
+            aria-label="共有"
+            onClick={() => {
+              setShareHint(false);
+              setSharing(true);
+            }}
+          >
+            <Icon name="share" />
+          </button>
+          {shareHint && (
+            <button className="share-hint" onClick={() => setShareHint(false)}>
+              LINE・X・リンクはここから
+            </button>
+          )}
+        </span>
+      )}
+      {hostTools && (
+        <button className="icon-btn" aria-label="ホスト管理" onClick={() => {
+            setShareHint(false);
+            setHostMenu(true);
+          }}>
+          <Icon name="more" />
+        </button>
+      )}
+    </>
+  );
+
   return (
-    <Screen title="試合詳細" back footer={footer}>
+    <Screen title="試合詳細" back actions={actions} footer={footer}>
       {coverFailed && !game.cover_url && (
         <p className="alert error">カバー写真をアップロードできませんでした。写真右上の「カバーを変更」からもう一度お試しください。</p>
       )}
@@ -163,7 +205,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
         {isHost && (game.status === "OPEN" || game.status === "CONFIRMED") && <CoverEditor game={game} />}
       </GameHero>
 
-      {created && <PublishedCard game={game} />}
+      {created && <PublishedNote game={game} />}
 
       {roster && <UrgentCall game={game} isHost={isHost} seated={seated} />}
       {me?.status === "JOINED" && !me.confirm_by && game.status !== "CANCELLED" && (
@@ -187,18 +229,26 @@ function GameDetailView({ game }: { game: GameDetail }) {
 
       {isHost && <HostRequests game={game} p={p} open={open} />}
       {isHost && open && game.booking_status === "PENDING" && <BookingAction game={game} />}
-      {isHost && open && <EditGame game={game} />}
-      {isHost && roster && game.status !== "CANCELLED" && (
-        <HostGuests
-          guests={me?.guest_count ?? 0}
-          seatsLeft={game.capacity - game.current_count}
-          open={open}
-          busy={p.busy}
-          onChange={(n) => p.setGuests(n)}
-        />
+      {/* A player asked to take over the game answers here; the host's own side is in the menu. */}
+      {roster && !isHost && <HostTransferPanel game={game} joined={roster.joined} open={open} />}
+
+      {sharing && <ShareSheet game={game} onClose={() => setSharing(false)} />}
+      {hostMenu && hostTools && (
+        <Sheet title="ホスト管理" onClose={() => setHostMenu(false)}>
+          <EditGame game={game} />
+          {roster && (
+            <HostGuests
+              guests={me?.guest_count ?? 0}
+              seatsLeft={game.capacity - game.current_count}
+              open={open}
+              busy={p.busy}
+              onChange={(n) => p.setGuests(n)}
+            />
+          )}
+          {roster && <HostTransferPanel game={game} joined={roster.joined} open={open} />}
+          <CancelGame game={game} />
+        </Sheet>
       )}
-      {roster && <HostTransferPanel game={game} joined={roster.joined} open={open} />}
-      {isHost && open && <CancelGame game={game} />}
 
       {joining && <JoinSheet game={game} p={p} onClose={() => setJoining(false)} />}
       {managing && standing && me && (
@@ -298,54 +348,20 @@ function CheckInEntry({ game, substitute }: { game: GameDetail; substitute: bool
   );
 }
 
-/** Right after posting: share the game on LINE or copy its link. */
-function PublishedCard({ game }: { game: GameDetail }) {
-  const [copied, setCopied] = useState(false);
-  const url = `${window.location.origin}/games/${game.id}`;
-  const when = `${formatGameTime(game.starts_at, game.ends_at)}・${game.place_name}`;
-  const text = `${game.title}\n${when}\n${url}`;
-  // X reaches people the host doesn't know yet, so the post carries a hashtag
-  // like 「#フットサル募集」 that players search for.
-  const hashtag = `#${game.sport.name.replace(/[\s\p{P}\p{S}]/gu, "")}募集`;
-  const post = `${game.title}\n${when}\n${hashtag}`;
+/** Right after posting: one line saying the game is up, and who still has to say yes. */
+function PublishedNote({ game }: { game: GameDetail }) {
   return (
-    <div className="card published">
-      <div className="row published-head">
-        <span className="published-icon">
-          <Icon name="check" size={18} />
-        </span>
-        <div className="grow">
-          <div className="card-title">試合を公開しました</div>
-          <div className="muted small">
-            {game.current_count > 1
-              ? `一緒に行く${game.current_count - 1}人に参加確認の通知を送りました。30分以内に確認されると確定します。`
-              : "SNSで共有して参加者を集めましょう"}
-          </div>
+    <div className="published-note" role="status">
+      <span className="published-icon">
+        <Icon name="check" size={16} />
+      </span>
+      <div className="grow">
+        <div className="strong">試合を公開しました</div>
+        <div className="small">
+          {game.current_count > 1
+            ? `一緒に行く${game.current_count - 1}人の参加確認待ち(30分以内)`
+            : "右上の共有から参加者を集めましょう"}
         </div>
-      </div>
-      <div className="stack">
-        <div className="row">
-          <a className="btn2 grow line-share" href={`https://line.me/R/share?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
-            <LineMark />
-            LINEで共有
-          </a>
-          <a
-            className="btn2 grow x-share"
-            href={`https://x.com/intent/post?text=${encodeURIComponent(post)}&url=${encodeURIComponent(url)}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <XMark />
-            Xで共有
-          </a>
-        </div>
-        <button
-          className="btn2 block"
-          onClick={() => navigator.clipboard?.writeText(url).then(() => setCopied(true))}
-        >
-          <Icon name="share" size={16} />
-          {copied ? "コピーしました" : "リンクをコピー"}
-        </button>
       </div>
     </div>
   );
