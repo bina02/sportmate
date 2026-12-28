@@ -83,7 +83,7 @@ function CheckInRow({ mine, now, opens, closes }: { mine: MyGame; now: number; o
   }
   if (now >= opens && now <= closes) {
     return (
-      <Link to={to} className="btn block next-game-checkin">
+      <Link to={to} className="btn next-game-checkin">
         <Icon name="location" size={18} />
         チェックイン
         <span className="next-game-sub">{formatTime(new Date(closes).toISOString())}まで</span>
