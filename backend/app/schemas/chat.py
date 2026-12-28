@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from app.domain.chat import MAX_MESSAGE_LENGTH
 from app.domain.enums import AgeGroup, ConversationType, GameStatus
 from app.domain.school import age_group
+from app.schemas.game import SportSummary
 from app.schemas.participation import Member
 from app.services.chat_service import ConversationView, MessageView
 
@@ -68,6 +69,10 @@ class ConversationRead(BaseModel):
     other: DmPartner | None = Field(description="DM only")
     game_id: int | None = Field(description="Game chat only")
     game_status: GameStatus | None = Field(description="Game chat only")
+    sport: SportSummary | None = Field(description="Game chat only: picks the list thumbnail")
+    cover_url: str | None = Field(
+        description="Game chat only: the host's photo. None: show the sport's preset picture"
+    )
     last_message: LastMessage | None
     unread_count: int
     can_send: bool = Field(
@@ -94,6 +99,10 @@ class ConversationRead(BaseModel):
             ),
             game_id=view.conversation.game_id,
             game_status=game.status if game else None,
+            sport=SportSummary(code=game.sport.code, name=game.sport_name or game.sport.name)
+            if game
+            else None,
+            cover_url=game.cover_url if game else None,
             last_message=None
             if last is None
             else LastMessage(

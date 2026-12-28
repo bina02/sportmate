@@ -236,6 +236,10 @@ export type Conversation = {
   other: (Member & { age_group: AgeGroup }) | null;
   game_id: number | null;
   game_status: GameStatus | null;
+  /** Game chat only: picks the list thumbnail */
+  sport: { code: string; name: string } | null;
+  /** Game chat only: the host's photo. null: show the sport's preset picture */
+  cover_url: string | null;
   last_message: { id: number; sender_id: number; body: string; created_at: string } | null;
   unread_count: number;
   can_send: boolean;
