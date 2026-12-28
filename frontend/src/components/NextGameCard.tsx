@@ -51,11 +51,11 @@ export function NextGameCard() {
               {game.current_count}/{game.capacity}人
             </span>
           </div>
-          {next.is_host && (
-            <div className="row">
-              <span className="tag">ホスト</span>
-            </div>
-          )}
+          {/* The sport by name: the photo alone can mislead, and the place may be named after another sport. */}
+          <div className="row">
+            <span className="tag">{game.sport.name}</span>
+            {next.is_host && <span className="tag">ホスト</span>}
+          </div>
         </div>
       </Link>
       <CheckInRow mine={next} now={now} opens={opens} closes={closes} />
