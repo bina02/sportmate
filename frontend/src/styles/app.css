@@ -889,6 +889,8 @@ label.btn2 { cursor: pointer; }
 .chat-last.unread { color: var(--color-text); font-weight: 600; }
 .chat-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: 11px; color: var(--color-faint); flex: none; }
 .unread-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--color-primary); color: #fff; font-size: 11px; font-weight: 900; line-height: 20px; text-align: center; }
+.cover-thumb.chat-cover { width: 54px; height: 54px; border-radius: 16px; flex: none; align-self: center; }
+.chat-cover .cover-emoji { font-size: 30px; }
 .cover-thumb.title-thumb { width: 32px; height: 32px; border-radius: 8px; flex: none; align-self: center; }
 .title-thumb .cover-emoji { font-size: 20px; }
 .avatar-gap { width: 28px; flex: none; }

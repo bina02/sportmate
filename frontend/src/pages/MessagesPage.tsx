@@ -4,6 +4,7 @@ import { LeaveChatSheet } from "../components/chat/LeaveChat";
 import { Loading, Screen } from "../components/layout/Screen";
 import { Avatar } from "../components/ui/Avatar";
 import { Icon } from "../components/ui/Icon";
+import { SportCover } from "../components/ui/SportCover";
 import { useConversations } from "../hooks/useChat";
 import { formatTime } from "../time";
 import type { Conversation } from "../types/api";
@@ -55,6 +56,8 @@ export function MessagesPage() {
             <Link to={c.type === "GAME" ? `/games/${c.game_id}/chat` : `/messages/${c.id}`} className="chat-row">
               {c.other ? (
                 <Avatar person={c.other} />
+              ) : c.sport && c.game_id ? (
+                <SportCover sport={c.sport} seed={c.game_id} photo={c.cover_url} variant="thumb" className="chat-cover" />
               ) : (
                 <span className="chat-thumb" aria-hidden="true">
                   <Icon name="users" size={22} />

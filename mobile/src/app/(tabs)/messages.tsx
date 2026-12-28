@@ -8,6 +8,7 @@ import { go } from "../../lib/nav";
 import { formatTime } from "../../lib/time";
 import type { Conversation } from "../../types/api";
 import { Icon } from "../../ui/Icon";
+import { SportCover } from "../../ui/SportCover";
 import { Avatar, Btn2, Chip, Chips, Empty, IconButton, Loading, Row, Tag } from "../../ui/kit";
 import { Screen } from "../../ui/Screen";
 import { C, PAD } from "../../ui/theme";
@@ -53,6 +54,8 @@ export default signedIn(function MessagesScreen() {
               <Pressable style={({ pressed }) => [s.row, pressed && { backgroundColor: C.surfaceSoft }]}>
                 {c.other ? (
                   <Avatar person={c.other} size="chat" />
+                ) : c.sport && c.game_id ? (
+                  <SportCover sport={c.sport} seed={c.game_id} photo={c.cover_url} variant="chat" />
                 ) : (
                   <View style={s.thumb}>
                     <Icon name="users" size={22} color={C.primaryStrong} />

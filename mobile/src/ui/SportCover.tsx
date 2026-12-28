@@ -14,8 +14,8 @@ type Props = {
   seed?: number;
   /** The host's own photo, shown in place of the sport's preset picture. */
   photo?: string | null;
-  /** thumb: a small square; card: a big card; hero: the top of the game page; title: the chat title */
-  variant: "thumb" | "card" | "hero" | "title" | "fill";
+  /** thumb: a small square; chat: the chat list row; card: a big card; hero: the top of the game page; title: the chat title */
+  variant: "thumb" | "chat" | "card" | "hero" | "title" | "fill";
   /** Darken the bottom so white text on it reads (cards and the hero). */
   shade?: boolean;
   children?: ReactNode;
@@ -24,6 +24,7 @@ type Props = {
 
 const SIZES: Record<Props["variant"], ViewStyle> = {
   thumb: { width: 84, height: 84, borderRadius: 14 },
+  chat: { width: 54, height: 54, borderRadius: 16 },
   title: { width: 32, height: 32, borderRadius: 8 },
   card: { width: "100%", height: "100%", borderRadius: 22 },
   hero: { height: 190 },
@@ -37,8 +38,8 @@ const SIZES: Record<Props["variant"], ViewStyle> = {
 export function SportCover({ sport, seed, photo, variant, shade, children, style }: Props) {
   const c = sportCover(sport.code, sport.name, seed);
   const source = photo ? { uri: mediaUrl(photo)! } : c.photo && SPORT_PHOTOS[c.photo] ? SPORT_PHOTOS[c.photo] : null;
-  const small = variant === "thumb" || variant === "title";
-  const emojiSize = variant === "title" ? 20 : variant === "thumb" ? 46 : 120;
+  const small = variant === "thumb" || variant === "chat" || variant === "title";
+  const emojiSize = variant === "title" ? 20 : variant === "chat" ? 30 : variant === "thumb" ? 46 : 120;
   const shadeOn = shade ?? (variant === "card" || variant === "hero");
   return (
     <View style={[s.cover, SIZES[variant], style]}>

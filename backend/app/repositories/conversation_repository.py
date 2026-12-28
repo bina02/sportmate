@@ -211,6 +211,8 @@ class ConversationRepository:
         games = (
             select(Conversation, Game, last_id, unread)
             .join(Game, Game.id == Conversation.game_id)
+            # The list shows the game's picture, which needs its sport.
+            .options(joinedload(Game.sport))
             .join(
                 Participation,
                 and_(

@@ -96,6 +96,7 @@ async def test_friends_exchange_direct_messages(client, signup):
     (listed,) = await conversations(client, a)
     assert (listed["type"], listed["title"], listed["can_send"]) == ("DM", "ぶん", True)
     assert listed["other"]["age_group"] == "ADULT"
+    assert (listed["sport"], listed["cover_url"]) == (None, None)
     assert listed["last_message"]["body"] == "あいてるよ"
     assert listed["unread_count"] == 1
     # Replying marks what came before as read.
@@ -231,7 +232,11 @@ async def test_game_chat_is_for_seated_players(client, signup, host):
     assert (await send(client, host, cid, "ビブス持っていきます")).status_code == 201
     assert (await send(client, seated, cid, "ありがとうございます")).status_code == 201
     assert len((await messages(client, seated, cid)).json()) == 2
-    assert [c["id"] for c in await conversations(client, seated)] == [cid]
+    [listed] = await conversations(client, seated)
+    assert listed["id"] == cid
+    # The list shows the game's picture: the host's photo, else the sport's preset one.
+    assert listed["sport"] == game["sport"]
+    assert listed["cover_url"] is None
 
     for other in (waiting, outsider):
         assert (await game_chat(client, other, game)).status_code == 403
