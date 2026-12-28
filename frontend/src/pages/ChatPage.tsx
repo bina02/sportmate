@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Mous
 import { Link, useNavigate, useParams } from "react-router";
 import { isMinorStudent } from "../components/AttendanceCard";
 import { LeaveChatSheet } from "../components/chat/LeaveChat";
-import { GameTabs } from "../components/game/GameTabs";
 import { Loading, Screen } from "../components/layout/Screen";
 import { Avatar } from "../components/ui/Avatar";
 import { isAccountRestricted } from "../api/errors";
@@ -70,11 +69,9 @@ export function ChatPage() {
 
   const c = chat.conversation;
   const other = c?.other;
-  const tabs = gameId !== undefined ? <GameTabs gameId={gameId} active="chat" /> : undefined;
-
   if (chat.notAllowed) {
     return (
-      <Screen title={gameId !== undefined ? "試合チャット" : "メッセージ"} back below={tabs}>
+      <Screen title={gameId !== undefined ? "試合チャット" : "メッセージ"} back>
         <p className="empty">
           {chat.left
             ? "このチャットからは退出済みです。"
@@ -124,10 +121,11 @@ export function ChatPage() {
       <span className="ellipsis">{other.nickname}</span>
     </Link>
   ) : game ? (
-    <span className="row">
+    // The game's picture and name lead back to its page.
+    <Link to={`/games/${game.id}`} className="plain-link row">
       <SportCover sport={game.sport} seed={game.id} photo={game.cover_url} variant="thumb" className="title-thumb" />
       <span className="ellipsis">{c?.title ?? game.title}</span>
-    </span>
+    </Link>
   ) : (
     (c?.title ?? "チャット")
   );
@@ -143,7 +141,6 @@ export function ChatPage() {
           </button>
         )
       }
-      below={tabs}
       footer={footer}
       bodyClassName="chat-body"
     >
