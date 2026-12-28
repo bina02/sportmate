@@ -48,7 +48,7 @@ function HostCall({ game, u, error }: { game: GameDetail; u: Call; error: React.
           </span>
         </div>
         <p className="muted">
-          キャンセル待ちの方と、近くの{game.sport.name}プレイヤーに通知しました。先着順で決まり、{formatTime(state.call.closes_at)}
+          キャンセル待ちの方と、近くのプレイヤー（{game.sport.name}をする人を優先）に通知し、「さがす」にも載せました。先着順で決まり、{formatTime(state.call.closes_at)}
           に締め切ります。来た人は会場でチェックインします。
         </p>
         {error}
@@ -72,8 +72,8 @@ function HostCall({ game, u, error }: { game: GameDetail; u: Call; error: React.
     <div className="card warn urgent-call">
       <div className="card-title">欠員が{state.vacancies}人います</div>
       <p className="muted">
-        来ていない人・途中で帰った人の代わりを、今から募集できます。キャンセル待ちの方と近くの{game.sport.name}
-        プレイヤーに通知が届き、先着順で決まります。
+        来ていない人・途中で帰った人の代わりを、今から募集できます。キャンセル待ちの方と近くのプレイヤー（{game.sport.name}
+        をする人を優先）に通知が届き、「さがす」にも載ります。先着順で決まります。
       </p>
       {most > 1 && (
         <div className="row">

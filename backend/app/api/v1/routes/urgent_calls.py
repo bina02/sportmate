@@ -75,8 +75,9 @@ async def open_urgent_call(
 
     From the start until 15 minutes before the end, for at most as many players as the
     game is short of (seated players who have not checked in or who left, and seats
-    nobody took). Players who were waiting for this game and players of the sport in
-    the same area are notified; the first to accept get the seats.
+    nobody took). Players who were waiting for this game and players in the same area
+    (those of the game's sport first) are notified, and the game shows in the search;
+    the first to accept get the seats.
     """
     try:
         await service.open(game_id, host, body.seats)

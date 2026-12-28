@@ -129,6 +129,8 @@ export type GameSummary = {
   cover_url: string | null;
   /** Metres from the position given to the search. null without one, or when the place has no coordinates. */
   distance_m?: number | null;
+  /** Search only: the game is under way and its host is calling for this many more substitutes (急募). */
+  urgent_seats?: number | null;
 };
 
 export type GameDetail = GameSummary & {

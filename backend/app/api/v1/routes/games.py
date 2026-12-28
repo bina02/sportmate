@@ -70,6 +70,9 @@ async def search_games(
     its venue. `sort=near` and `radius_km` need them. The position is used for this
     request only and is not stored.
 
+    Games already under way whose host is calling for substitutes (急募) come first,
+    with `urgent_seats`, unless `date_from` is after today.
+
     Signed-in viewers do not get games hosted by users they have blocked.
     """
     if friends and viewer is None:
@@ -98,7 +101,7 @@ async def search_games(
         limit=limit,
         offset=offset,
     )
-    return [GameSummary.from_game(g, distance_m=d) for g, d in rows]
+    return [GameSummary.from_game(g, distance_m=d, urgent_seats=u) for g, d, u in rows]
 
 
 @router.post("", response_model=GameDetail, status_code=status.HTTP_201_CREATED)

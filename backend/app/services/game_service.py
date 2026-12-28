@@ -153,11 +153,14 @@ class GameService:
         radius_km: float | None = None,
         nearest_first: bool = False,
         exclude_own: bool = False,
-    ) -> list[tuple[Game, float | None]]:
+    ) -> list[tuple[Game, float | None, int | None]]:
         """Upcoming games that are still on, soonest (or nearest) first.
 
-        Dates are Okinawa dates. `within_hours` keeps games starting in the next few hours.
-        With `near`, each game comes with its distance in metres.
+        Games under way whose host is calling for substitutes (急募) come first, when
+        the dates asked for include today; each comes with the seats the call still
+        has (None for the other games). Dates are Okinawa dates. `within_hours` keeps
+        games starting in the next few hours. With `near`, each game comes with its
+        distance in metres.
         """
         now = datetime.now(UTC)
         starts_from = max(now, start_of_day(date_from)) if date_from else now
@@ -178,5 +181,6 @@ class GameService:
             within_m=radius_km * 1000 if radius_km is not None else None,
             order_by_distance=nearest_first,
             exclude_viewers_own=exclude_own,
+            urgent_at=now if starts_from == now else None,
         )
         return await self._games.search(filters, limit=limit, offset=offset)

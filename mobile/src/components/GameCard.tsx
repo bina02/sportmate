@@ -42,8 +42,21 @@ export function GameTags({ game, extra }: { game: GameSummary; extra?: ReactNode
   );
 }
 
-/** On a list only what is out of the ordinary: full, cancelled, needs approval, venue not booked. */
+/** On a list only what is out of the ordinary: a call for substitutes (急募), full,
+ * cancelled, needs approval, venue not booked. */
 function ListTags({ game }: { game: GameSummary }) {
+  if (game.urgent_seats != null) {
+    return (
+      <Row wrap gap={6} style={{ marginTop: 2 }}>
+        <Tag tone="warn" small>
+          急募・あと{game.urgent_seats}人
+        </Tag>
+        <Tag tone="gray" small>
+          開催中・今から参加できます
+        </Tag>
+      </Row>
+    );
+  }
   const ended = game.status === "CANCELLED" || game.status === "FINISHED";
   const unbooked = !ended && game.booking_status === "PENDING";
   if (!ended && game.remaining > 0 && game.join_policy === "FREE" && !unbooked) return null;

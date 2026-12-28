@@ -39,8 +39,23 @@ export function GameTags({ game, extra }: { game: GameSummary; extra?: ReactNode
   );
 }
 
-/** On a list only what is out of the ordinary: full, cancelled, needs approval, venue not booked. */
+/** "急募・あと1人": the game is on and its host is calling for substitutes right now. */
+export function UrgentTag({ game }: { game: GameSummary }) {
+  if (game.urgent_seats == null) return null;
+  return <span className="tag urgent">急募・あと{game.urgent_seats}人</span>;
+}
+
+/** On a list only what is out of the ordinary: a call for substitutes, full, cancelled,
+ * needs approval, venue not booked. */
 function ListTags({ game }: { game: GameSummary }) {
+  if (game.urgent_seats != null) {
+    return (
+      <div className="row wrap">
+        <UrgentTag game={game} />
+        <span className="tag gray">開催中・今から参加できます</span>
+      </div>
+    );
+  }
   const ended = game.status === "CANCELLED" || game.status === "FINISHED";
   const unbooked = !ended && game.booking_status === "PENDING";
   if (!ended && game.remaining > 0 && game.join_policy === "FREE" && !unbooked) return null;
@@ -115,6 +130,7 @@ export function FeaturedGameCard({ game }: { game: GameSummary }) {
       <SportCover sport={game.sport} seed={game.id} photo={game.cover_url} variant="card">
         <div className="featured-text">
           <div className="row wrap">
+            <UrgentTag game={game} />
             <span className="tag on-photo strong-tag">{game.sport.name}</span>
             <span className="tag on-photo">{GAME_LEVEL_LABELS[game.skill_level]}</span>
           </div>
@@ -125,7 +141,11 @@ export function FeaturedGameCard({ game }: { game: GameSummary }) {
           </div>
           <div className="row between">
             <span className="featured-seats">{seats.count}</span>
-            {seats.left && <span className="featured-left">{seats.left}</span>}
+            {game.urgent_seats != null ? (
+              <span className="featured-left">開催中・今から参加できます</span>
+            ) : (
+              seats.left && <span className="featured-left">{seats.left}</span>
+            )}
           </div>
         </div>
       </SportCover>

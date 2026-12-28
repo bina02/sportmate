@@ -89,13 +89,15 @@ class UrgentCallRepository:
         return list((await self._session.scalars(stmt)).all())
 
     async def nearby_player_ids(self, game: Game, limit: int) -> list[int]:
-        """Players of the game's sport whose home area is the game's, free at that time.
+        """Players whose home area is the game's and who are free at that time.
 
-        Nobody's position is stored, so "nearby" is the area on their profile. Left
-        out: anyone who already has a row in this game (seated, waiting, turned down
-        or taken out by the host), anyone with another live game at the same time, and anyone
-        blocked by the host or blocking them. A random pick, so that a busy area does
-        not always ring the same phones.
+        Any sport: players who list the game's sport come first, and the others fill
+        the places left under `limit`. Nobody's position is stored, so "nearby" is the
+        area on their profile. Left out: anyone who already has a row in this game
+        (seated, waiting, turned down or taken out by the host), anyone with another
+        live game at the same time, and anyone blocked by the host or blocking them.
+        Random within each group, so that a busy area does not always ring the same
+        phones.
         """
         if game.area is None:
             return []
@@ -112,9 +114,11 @@ class UrgentCallRepository:
         in_this_game = select(Participation.user_id).where(Participation.game_id == game.id)
         stmt = (
             select(User.id)
-            .join(UserSport, UserSport.user_id == User.id)
+            .outerjoin(
+                UserSport,
+                (UserSport.user_id == User.id) & (UserSport.sport_id == game.sport_id),
+            )
             .where(
-                UserSport.sport_id == game.sport_id,
                 User.home_area == game.area,
                 User.deleted_at.is_(None),
                 User.id != game.host_id,
@@ -123,7 +127,7 @@ class UrgentCallRepository:
                 User.id.not_in(blocker_ids(game.host_id)),
                 ~busy,
             )
-            .order_by(func.random())
+            .order_by(UserSport.user_id.is_(None), func.random())
             .limit(limit)
         )
         return list((await self._session.scalars(stmt)).all())

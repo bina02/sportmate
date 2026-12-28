@@ -290,7 +290,7 @@ async def test_the_waitlist_is_told_and_can_step_in(client, signup, host):
     assert (row.status, row.waitlist_no, row.is_substitute) == ("JOINED", None, True)
 
 
-async def test_players_nearby_are_picked_by_sport_area_and_schedule(client, signup, host):
+async def test_players_nearby_are_picked_by_area_and_schedule_sport_first(client, signup, host):
     game = await create_game_at(client, host, capacity=4, location=ISLAND)
 
     async def player(nickname: str, area: str = "渡名喜村", sport: str = "futsal") -> dict:
@@ -306,6 +306,7 @@ async def test_players_nearby_are_picked_by_sport_area_and_schedule(client, sign
     near = await player("ちかい")
     far = await player("とおい", area="那覇市")
     other_sport = await player("テニス", sport="tennis")
+    no_sport = await signup(nickname="未登録", home_area="渡名喜村")
     blocked = await player("ブロック")
     await block(client, host, blocked)
     seated = await player("参加中")
@@ -318,11 +319,15 @@ async def test_players_nearby_are_picked_by_sport_area_and_schedule(client, sign
     await move_start(other, hours_ahead=-20 / 60)
     async with SessionLocal() as session:
         row = await GameRepository(session).get(game["id"])
-        picked = set(await UrgentCallRepository(session).nearby_player_ids(row, 10_000))
-    assert uid(near) in picked
+        ordered = await UrgentCallRepository(session).nearby_player_ids(row, 10_000)
+    picked = set(ordered)
+    # Any sport, or none listed: the area is what counts.
+    assert {uid(near), uid(other_sport), uid(no_sport)} <= picked
+    # Players of the game's sport take the places first.
+    assert ordered.index(uid(near)) < ordered.index(uid(other_sport))
+    assert ordered.index(uid(near)) < ordered.index(uid(no_sport))
     assert not picked & {
         uid(far),
-        uid(other_sport),
         uid(blocked),
         uid(seated),
         uid(busy),
@@ -330,5 +335,45 @@ async def test_players_nearby_are_picked_by_sport_area_and_schedule(client, sign
     }
 
     assert (await call(client, game, host)).status_code == 201
-    assert len(await inbox(near, NotificationKind.URGENT_CALL, game)) == 1
+    told = await inbox(near, NotificationKind.URGENT_CALL, game)
+    assert len(told) == 1
+    assert told[0].data["sport"] == "フットサル"
+    assert len(await inbox(other_sport, NotificationKind.URGENT_CALL, game)) == 1
     assert not await inbox(far, NotificationKind.URGENT_CALL, game)
+
+
+async def test_a_game_calling_for_players_shows_in_the_search(client, signup, host):
+    game, (a, _, _) = await under_way(client, signup, host)
+    viewer = await signup(nickname="さがす人")
+
+    async def listed(**params) -> dict[int, dict]:
+        response = await client.get(
+            f"{API}/games",
+            params={"limit": 100} | params,
+            headers=bearer(viewer["access_token"]),
+        )
+        assert response.status_code == 200, response.text
+        return {g["id"]: g for g in response.json()}
+
+    # Started and full: not in the search.
+    assert game["id"] not in await listed()
+
+    await leave_early(client, game, a)
+    assert (await call(client, game, host)).status_code == 201
+    found = await listed()
+    assert found[game["id"]]["urgent_seats"] == 1
+    # Calls go first, ahead of games yet to start.
+    calling = [g["urgent_seats"] is not None for g in found.values()]
+    assert calling == sorted(calling, reverse=True)
+    assert (await listed(has_seats=True))[game["id"]]["urgent_seats"] == 1
+    assert game["id"] in await listed(within_hours=3)
+    tomorrow = (datetime.now(UTC) + timedelta(days=1)).date().isoformat()
+    assert game["id"] not in await listed(date_from=tomorrow)
+    # Games yet to start carry no call.
+    now = datetime.now(UTC)
+    upcoming = [g for g in found.values() if datetime.fromisoformat(g["starts_at"]) > now]
+    assert all(g["urgent_seats"] is None for g in upcoming)
+
+    # Once the seat is taken, or the host closes the call, it leaves the search.
+    assert (await accept(client, game, viewer)).status_code == 204
+    assert game["id"] not in await listed()

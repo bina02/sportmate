@@ -222,6 +222,8 @@ a.card:hover { border-color: var(--color-input); }
 .tag.warn { background: var(--color-warn-soft); color: var(--color-warn); }
 .tag.success { background: var(--color-success-soft); color: var(--color-success); }
 .tag.danger { background: var(--color-danger-soft); color: var(--color-danger); }
+/* 急募: a game under way calling for substitutes. Solid, so it reads on a photo too. */
+.tag.urgent { background: var(--color-warn); color: #1f1400; font-weight: 700; }
 
 .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 0 20px; flex: none; }
 .chips::-webkit-scrollbar { display: none; }
