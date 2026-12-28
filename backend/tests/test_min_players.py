@@ -149,7 +149,7 @@ async def test_game_posted_inside_24_hours_is_not_checked(client, host):
             ends_at=(starts + timedelta(hours=2)).isoformat(),
             capacity=10,
             min_players=6,
-            location={"lat": 26.316, "lng": 127.757, "note": "北谷公園", "area": "北谷町"},
+            location={"lat": 26.316, "lng": 127.757, "note": "北谷公園"},
         ),
     )
     assert response.status_code == 201, response.text

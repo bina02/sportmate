@@ -4,13 +4,14 @@ import { GOOGLE_MAPS_API_KEY, GOOGLE_MAPS_MAP_ID, isInOkinawa, NAHA, OKINAWA_BOU
 
 export type LatLng = { lat: number; lng: number };
 
-/** A spot the host picked. `name` and `area` are filled in when the map knows them. */
-export type PlacePick = LatLng & { name?: string; area?: string };
+/**
+ * A spot the host picked. `name` is filled in when the map knows it (a landmark or a
+ * search result). The area is not: the server works it out from the coordinates.
+ */
+export type PlacePick = LatLng & { name?: string };
 
 type Props = {
   value: LatLng | null;
-  /** Okinawa's municipalities; a picked place's town is matched against these. */
-  areas: string[];
   onPick: (pick: PlacePick) => void;
   /** Falls back to the device's position when the map can't be shown. */
   onUseCurrentPosition: () => void;
@@ -30,9 +31,8 @@ export function PlacePicker(props: Props) {
   );
 }
 
-function MapPicker({ value, areas, onPick, onUseCurrentPosition, locating }: Props) {
+function MapPicker({ value, onPick, onUseCurrentPosition, locating }: Props) {
   const map = useMap();
-  const geocoding = useMapsLibrary("geocoding");
   const places = useMapsLibrary("places");
   const [outside, setOutside] = useState(false);
 
@@ -50,24 +50,20 @@ function MapPicker({ value, areas, onPick, onUseCurrentPosition, locating }: Pro
     onPick(p);
   };
 
-  // A tapped landmark gives its name; elsewhere the address gives at least the town.
+  // A tapped landmark also gives its name.
   const pinAt = async (at: LatLng, placeId?: string | null) => {
     if (placeId && places) {
       const place = new places.Place({ id: placeId });
-      await place.fetchFields({ fields: ["displayName", "addressComponents"] }).catch(() => null);
-      pick({ ...at, name: place.displayName ?? undefined, area: matchArea(place.addressComponents?.map((c) => c.longText), areas) });
+      await place.fetchFields({ fields: ["displayName"] }).catch(() => null);
+      pick({ ...at, name: place.displayName ?? undefined });
       return;
     }
     pick(at);
-    if (!geocoding || !isInOkinawa(at)) return;
-    const found = await new geocoding.Geocoder().geocode({ location: at }).catch(() => null);
-    const area = matchArea(found?.results.flatMap((r) => r.address_components.map((c) => c.long_name)), areas);
-    if (area) onPick({ ...at, area });
   };
 
   return (
     <div className="place-picker">
-      <PlaceSearch areas={areas} onPick={pick} />
+      <PlaceSearch onPick={pick} />
       <div className="place-map">
         <Map
           defaultCenter={value ?? NAHA}
@@ -137,12 +133,12 @@ function VenueMarker({ at, name }: { at: LatLng; name: string }) {
 }
 
 /** Google's place search box, limited to Okinawa. */
-function PlaceSearch({ areas, onPick }: { areas: string[]; onPick: (p: PlacePick) => void }) {
+function PlaceSearch({ onPick }: { onPick: (p: PlacePick) => void }) {
   const places = useMapsLibrary("places");
   const box = useRef<HTMLDivElement>(null);
-  // The handler changes with the areas list; the element is created once.
-  const latest = useRef({ areas, onPick });
-  latest.current = { areas, onPick };
+  // The handler changes on every render; the element is created once.
+  const latest = useRef(onPick);
+  latest.current = onPick;
 
   useEffect(() => {
     if (!places || !box.current) return;
@@ -153,11 +149,10 @@ function PlaceSearch({ areas, onPick }: { areas: string[]; onPick: (p: PlacePick
     input.placeholder = "公園・ビーチ名で検索";
     const onSelect = async (event: Event) => {
       const place = (event as google.maps.places.PlacePredictionSelectEvent).placePrediction.toPlace();
-      await place.fetchFields({ fields: ["displayName", "location", "addressComponents"] });
+      await place.fetchFields({ fields: ["displayName", "location"] });
       const at = place.location?.toJSON();
       if (!at) return;
-      const { areas, onPick } = latest.current;
-      onPick({ ...at, name: place.displayName ?? undefined, area: matchArea(place.addressComponents?.map((c) => c.longText), areas) });
+      latest.current({ ...at, name: place.displayName ?? undefined });
     };
     input.addEventListener("gmp-select", onSelect);
     box.current.append(input);
@@ -180,9 +175,4 @@ function NoMapFallback({ value, onUseCurrentPosition, locating }: Props) {
       </button>
     </div>
   );
-}
-
-/** The first address part that is one of Okinawa's municipalities, e.g. 北谷町. */
-export function matchArea(parts: (string | null | undefined)[] | undefined, areas: string[]) {
-  return parts?.find((p): p is string => !!p && areas.includes(p));
 }

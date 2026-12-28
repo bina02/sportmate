@@ -8,13 +8,14 @@ import { C, R } from "../../ui/theme";
 
 export type LatLng = { lat: number; lng: number };
 
-/** A spot the host picked. `name` and `area` are filled in when the map knows them. */
-export type PlacePick = LatLng & { name?: string; area?: string };
+/**
+ * A spot the host picked. `name` is filled in when the map knows it (a landmark or a
+ * search). The area is not: the server works it out from the coordinates.
+ */
+export type PlacePick = LatLng & { name?: string };
 
 type Props = {
   value: LatLng | null;
-  /** Okinawa's municipalities; a picked place's town is matched against these. */
-  areas: string[];
   onPick: (pick: PlacePick) => void;
   onUseCurrentPosition: () => void;
   locating: boolean;
@@ -25,20 +26,11 @@ const region = (p: LatLng, zoomedIn: boolean) => ({ ...toMap(p), latitudeDelta: 
 // Google on Android (Apple Maps is the native map on iPhone).
 const provider = Platform.OS === "android" ? PROVIDER_GOOGLE : undefined;
 
-/** The municipality of a spot, from the device's reverse geocoder. */
-async function areaAt(at: LatLng, areas: string[]): Promise<string | undefined> {
-  const found = await Location.reverseGeocodeAsync({ latitude: at.lat, longitude: at.lng }).catch(() => []);
-  return matchArea(
-    found.flatMap((a) => [a.city, a.district, a.subregion, a.region]),
-    areas,
-  );
-}
-
 /**
  * Pick a free spot (a park court, a beach) by searching or tapping the map.
  * Hosts never see coordinates: the pin is the input.
  */
-export function PlacePicker({ value, areas, onPick, onUseCurrentPosition, locating }: Props) {
+export function PlacePicker({ value, onPick, onUseCurrentPosition, locating }: Props) {
   const map = useRef<MapView>(null);
   const [outside, setOutside] = useState(false);
   const [query, setQuery] = useState("");
@@ -57,8 +49,6 @@ export function PlacePicker({ value, areas, onPick, onUseCurrentPosition, locati
     }
     setOutside(false);
     onPick({ ...at, name });
-    const area = await areaAt(at, areas);
-    if (area) onPick({ ...at, name, area });
   };
 
   const search = async () => {
@@ -136,11 +126,6 @@ export function VenueMap({ at, name }: { at: LatLng; name: string }) {
       </MapView>
     </View>
   );
-}
-
-/** The first address part that is one of Okinawa's municipalities, e.g. 北谷町. */
-export function matchArea(parts: (string | null | undefined)[] | undefined, areas: string[]) {
-  return parts?.find((p): p is string => !!p && areas.includes(p));
 }
 
 

@@ -20,9 +20,12 @@ def geography_point(lng_column: str, lat_column: str) -> TextClause:
 
 
 class Geography(UserDefinedType):
-    """PostGIS `geography`, for casts in queries. No column stores one."""
+    """PostGIS `geography`: bare for casts in queries, `Geography("MultiPolygon")` for a column."""
 
     cache_ok = True
 
+    def __init__(self, shape: str | None = None) -> None:
+        self.shape = shape
+
     def get_col_spec(self, **kw: object) -> str:
-        return "geography"
+        return f"geography({self.shape},4326)" if self.shape else "geography"

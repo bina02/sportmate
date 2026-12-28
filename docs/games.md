@@ -51,14 +51,37 @@ For a spot that is not a registered venue (a park court, a beach), send `locatio
 instead of `venue_id`:
 
 ```json
-"location": { "lat": 26.316, "lng": 127.757, "note": "北谷公園 北側コート", "area": "北谷町" }
+"location": { "lat": 26.316, "lng": 127.757, "note": "北谷公園 北側コート" }
 ```
 
-The web app never asks the host for these numbers. The host searches for the place or
-taps a Google map (Maps JavaScript API with Places and Geocoding), and the pin fills in
-`lat`/`lng`, a suggested `note` (the place's name) and `area` (its municipality, when it
-is one of `GET /areas`). Coordinates outside Okinawa are refused on the map before the
-API's own range check.
+The app never asks the host for these numbers. The host searches for the place or taps
+the map (on the web, Maps JavaScript API with Places), and the pin fills in `lat`/`lng`
+and a suggested `note` (the place's name). Coordinates outside Okinawa are refused on
+the map before the API's own range check.
+
+### The area comes from the pin
+
+The host never names the area. The server finds the municipality the pin is in and
+stores that as the game's `area`, so the area filter and the urgent call (players whose
+home area is the game's) always agree with the map. An `area` sent by an older app is
+ignored.
+
+- `municipalities` holds the boundaries of Okinawa's 41 municipalities, loaded by
+  migration 0032 from `backend/data/okinawa_municipalities.geojson`: 国土数値情報
+  行政区域データ (国土交通省, via [niiyz/JapanCityGeoJson](https://github.com/niiyz/JapanCityGeoJson)),
+  each islet a polygon of its own, simplified to about 10 m (1 MB, 50,000 points).
+- The lookup is one indexed PostGIS query (`MunicipalityRepository.at`): the town whose
+  boundary is within 1 km of the pin, nearest first. Inside a town the distance is 0,
+  so it wins; the 1 km lets a pin on a beach, a pier or the shoreline the simplified
+  boundary misses still count.
+- Farther out at sea no town matches and `POST /games` answers 422
+  `No Okinawa municipality at this location`.
+- The form shows the area as soon as the pin lands, from `GET /areas/at?lat=&lng=`,
+  which applies the same rule. While it is unknown the host cannot go on.
+
+Why not the map's reverse geocoder: it needed one more paid API on the web, the phone's
+geocoder names towns its own way, and when it failed the form kept the previous pin's
+area, so a game could be listed under a town it is not in.
 
 Every other player applies for their own seat. Bringing friends along (`member_ids`) and
 applying together (`allow_companions`) were removed; the API ignores those fields if an

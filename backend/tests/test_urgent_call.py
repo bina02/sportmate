@@ -30,7 +30,7 @@ from tests.test_social import block, uid
 
 API = "/api/v1"
 # An area few other tests use, so "players nearby" stays a short list.
-ISLAND = PARK | {"area": "渡名喜村"}
+ISLAND = PARK | {"lat": 26.372, "lng": 127.142, "note": "渡名喜島の広場"}
 
 
 @pytest.fixture

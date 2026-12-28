@@ -11,7 +11,7 @@ from tests.conftest import bearer
 from tests.test_games import create_game as _create_game
 from tests.test_games import okinawa_time
 
-PARK = {"lat": 26.316, "lng": 127.757, "note": "北谷公園 北側コート", "area": "北谷町"}
+PARK = {"lat": 26.316, "lng": 127.757, "note": "北谷公園 北側コート"}
 
 
 async def create_game(client, host: dict, **overrides: object) -> dict:

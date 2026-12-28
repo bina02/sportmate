@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { createGame, uploadCover } from "../api/games";
+import { areaAt } from "../api/reference";
 import { searchVenues } from "../api/venues";
 import type { PlacePick } from "../components/place/PlacePicker";
 import { prepareImage } from "../photoUpload";
@@ -12,6 +13,9 @@ import { FREE_SPORT, OTHER_SPORT } from "./useReferenceData";
 import { myGamesKey } from "./useMyGames";
 
 export type PlaceMode = "venue" | "pin";
+
+/** Finding the town a pin is in: asked of the server each time the pin moves. */
+export type AreaLookup = "checking" | "found" | "none" | "failed";
 
 /** A cover photo chosen on the form, uploaded once the game is posted. */
 export type CoverChoice = { blob: Blob; name: string; preview: string };
@@ -81,7 +85,7 @@ function toRequest(d: GameDraft): GameCreate {
     sport_name: d.sport === OTHER_SPORT ? d.sportName.trim() : undefined,
     ...(d.placeMode === "venue"
       ? { venue_id: Number(d.venueId) }
-      : { location: { lat: Number(d.pin.lat), lng: Number(d.pin.lng), note: d.pin.note, area: d.pin.area } }),
+      : { location: { lat: Number(d.pin.lat), lng: Number(d.pin.lng), note: d.pin.note } }),
     ...toGameTimes(d.date, d.startTime, d.endTime),
     capacity: Number(d.capacity),
     min_players: d.minPlayers ? Number(d.minPlayers) : undefined,
@@ -155,14 +159,33 @@ export function useGameForm(sports: Sport[], initial?: Partial<GameDraft>) {
 
   // The place name the map last filled in, replaced by the next pick unless the host edited it.
   const pickedName = useRef("");
-  const pickPlace = ({ lat, lng, name, area }: PlacePick) => {
+  const pickPlace = ({ lat, lng, name }: PlacePick) => {
     save.reset();
     setDraft((d) => {
       const noteIsOurs = d.pin.note === "" || d.pin.note === pickedName.current;
       const note = name && noteIsOurs ? name : d.pin.note;
       if (name && noteIsOurs) pickedName.current = name;
-      return { ...d, pin: { lat: lat.toFixed(6), lng: lng.toFixed(6), note, area: area ?? d.pin.area } };
+      // The old pin's town never stays behind: it is empty until the new one is known.
+      return { ...d, pin: { lat: lat.toFixed(6), lng: lng.toFixed(6), note, area: "" } };
     });
+    void findArea(lat, lng);
+  };
+
+  // The area comes from where the pin is, the same way the server decides it when the
+  // game is posted. Only the latest pin's answer is kept.
+  const [areaLookup, setAreaLookup] = useState<AreaLookup | null>(null);
+  const lookupId = useRef(0);
+  const findArea = async (lat: number, lng: number) => {
+    const id = ++lookupId.current;
+    setAreaLookup("checking");
+    try {
+      const { area } = await areaAt(lat, lng);
+      if (id !== lookupId.current) return;
+      setDraft((d) => ({ ...d, pin: { ...d.pin, area: area ?? "" } }));
+      setAreaLookup(area ? "found" : "none");
+    } catch {
+      if (id === lookupId.current) setAreaLookup("failed");
+    }
   };
 
   // Pin the spot where the host is standing.
@@ -188,6 +211,8 @@ export function useGameForm(sports: Sport[], initial?: Partial<GameDraft>) {
     sportMinimum,
     pickPlace,
     pinCurrentPosition,
+    areaLookup,
+    retryArea: () => void findArea(Number(draft.pin.lat), Number(draft.pin.lng)),
     locating,
     cover,
     chooseCover: (file: File) => coverPicking.mutate(file),
