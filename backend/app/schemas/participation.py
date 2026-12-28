@@ -65,6 +65,9 @@ class ParticipationRead(BaseModel):
     is_substitute: bool = Field(
         default=False, description="Joined during the game from the host's call for players"
     )
+    left_early: bool = Field(
+        default=False, description="Checked in, then left while the game was being played"
+    )
     joined_at: datetime
 
     @classmethod
@@ -80,6 +83,7 @@ class ParticipationRead(BaseModel):
             offer_expires_at=roster.offers.get(row.id),
             confirm_by=row.confirm_by,
             is_substitute=row.is_substitute,
+            left_early=row.left_early_at is not None,
             joined_at=row.joined_at,
         )
 
@@ -140,6 +144,9 @@ class MyGameRead(BaseModel):
     )
     checked_in: bool
     attendance: Attendance | None = Field(description="Final attendance once decided")
+    left_early: bool = Field(
+        default=False, description="The player checked in, then left during the game"
+    )
     pending_count: int = Field(
         description="Requests waiting for the host's answer; 0 unless the player hosts"
     )
@@ -157,6 +164,7 @@ class MyGameRead(BaseModel):
             confirm_by=row.confirm_by,
             checked_in=row.checked_in_at is not None,
             attendance=row.attendance,
+            left_early=row.left_early_at is not None,
             pending_count=entry.pending_count,
         )
 

@@ -41,7 +41,8 @@ export function NextGameCard() {
   const { items } = useMyGames("joined");
   const now = useNow();
   // Seated players only: a friend who was brought along has not said yes yet.
-  const next = items.find((g) => !g.confirm_by && new Date(g.game.ends_at).getTime() >= now);
+  // A game they left partway through is over for them.
+  const next = items.find((g) => !g.confirm_by && !g.left_early && new Date(g.game.ends_at).getTime() >= now);
   if (!next) return null;
 
   const { game } = next;

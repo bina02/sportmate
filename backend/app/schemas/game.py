@@ -233,6 +233,11 @@ class GameDetail(GameSummary):
         )
 
 
+def shown_count(game: Game) -> int:
+    """The players a game has as people see it, its host included."""
+    return max(0, game.current_count + game.seat_change_on_the_day)
+
+
 def _summary_fields(game: Game) -> dict[str, object]:
     return {
         "id": game.id,
@@ -244,8 +249,10 @@ def _summary_fields(game: Game) -> dict[str, object]:
         "starts_at": game.starts_at,
         "ends_at": game.ends_at,
         "capacity": game.capacity,
-        "current_count": game.current_count,
-        "remaining": game.remaining,
+        # Who is there now: during the game, players who left are not counted and
+        # substitutes are (`seat_change_on_the_day`).
+        "current_count": (count := shown_count(game)),
+        "remaining": max(0, game.capacity - count),
         "status": game.status,
         "cancel_reason": game.cancel_reason,
         "cancel_note": game.cancel_note,

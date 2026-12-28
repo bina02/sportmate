@@ -320,6 +320,8 @@ export type Participation = {
   confirm_by: string | null;
   /** Joined during the game from the host's call for players (急募) */
   is_substitute: boolean;
+  /** Checked in, then left while the game was being played (途中離脱) */
+  left_early: boolean;
   joined_at: string;
 };
 
@@ -384,6 +386,8 @@ export type MyGame = {
   confirm_by: string | null;
   checked_in: boolean;
   attendance: Attendance | null;
+  /** The player checked in, then left during the game */
+  left_early: boolean;
   /** Requests waiting for the host's answer; 0 unless the player hosts */
   pending_count: number;
 };
