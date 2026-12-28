@@ -19,7 +19,6 @@ import { useToast } from "../../ui/Toast";
 import { SportCover } from "../../ui/SportCover";
 import { C, PAD } from "../../ui/theme";
 import { isMinorStudent } from "../AttendanceCard";
-import { GameTabs } from "../game/GameTabs";
 import { MenuDivider, MenuRow, REPORTED, ReportSheet } from "../report/ReportSheet";
 import { LeaveChatSheet } from "./LeaveChat";
 
@@ -42,11 +41,9 @@ export function ChatView({ conversationId, gameId }: { conversationId?: number; 
 
   const c = chat.conversation;
   const other = c?.other;
-  const tabs = gameId !== undefined ? <GameTabs gameId={gameId} active="chat" /> : undefined;
-
   if (chat.notAllowed) {
     return (
-      <Screen title={gameId !== undefined ? "試合チャット" : "メッセージ"} back below={tabs}>
+      <Screen title={gameId !== undefined ? "試合チャット" : "メッセージ"} back>
         <Empty>
           {chat.left
             ? "このチャットからは退出済みです。"
@@ -104,12 +101,15 @@ export function ChatView({ conversationId, gameId }: { conversationId?: number; 
       </Pressable>
     </Link>
   ) : game ? (
-    <View style={s.titleRow}>
-      <SportCover sport={game.sport} seed={game.id} photo={game.cover_url} variant="thumb" style={s.titleThumb} />
-      <Text style={s.titleText} numberOfLines={1}>
-        {c?.title ?? game.title}
-      </Text>
-    </View>
+    // The game's picture and name lead back to its page.
+    <Link href={`/games/${game.id}`} asChild>
+      <Pressable style={s.titleRow} accessibilityRole="link">
+        <SportCover sport={game.sport} seed={game.id} photo={game.cover_url} variant="thumb" style={s.titleThumb} />
+        <Text style={s.titleText} numberOfLines={1}>
+          {c?.title ?? game.title}
+        </Text>
+      </Pressable>
+    </Link>
   ) : (
     (c?.title ?? "チャット")
   );
@@ -119,7 +119,6 @@ export function ChatView({ conversationId, gameId }: { conversationId?: number; 
       title={title}
       back
       actions={c?.can_leave && <TextBtn danger small title="退出する" onPress={() => setLeaving(true)} />}
-      below={tabs}
       scroll={false}
     >
       <ScrollView

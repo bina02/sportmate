@@ -107,8 +107,8 @@ The client may send the text frame `ping`; the server answers `pong`.
 ## Web app
 
 The メッセージ tab (`/messages`) splits conversations into 試合チャット and 友達DM, with
-an unread count on each. A game's chat opens at `/games/:id/chat`; seated players
-switch between it and the game page with the 情報 / チャット tabs at the top. A DM opens
+an unread count on each. A game's chat opens at `/games/:id/chat`; the game's picture
+and name at the top lead back to the game page. A DM opens
 at `/messages/:id`, and when the other person is a junior high or high school student
 the screen says so above the messages. When sending is closed (the game has ended, or
 the two are no longer friends) the input is replaced by a short note. A chat opens on the newest 50 messages; 以前のメッセージを表示 at the top loads

@@ -4,7 +4,7 @@ import { BOOKING_STATUS_LABELS, GAME_LEVEL_LABELS, JOIN_POLICY_LABELS } from "..
 import type { GameDetail, GameSummary } from "../../types/api";
 import { Card, T, TextBtn } from "../../ui/kit";
 import { Sheet } from "../../ui/Sheet";
-import { InfoRow } from "./GameTabs";
+import { InfoRow } from "./InfoRow";
 
 type Props = {
   game: GameSummary & Pick<GameDetail, "min_players" | "notes"> & Partial<Omit<GameDetail, "host">>;
