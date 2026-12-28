@@ -605,6 +605,11 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; }
 .place-picker-foot { align-items: center; gap: 8px; }
 .place-status { flex: 1; font-size: 12px; color: var(--color-muted); }
 .place-status.set { color: var(--color-primary-strong); }
+/* The pin's town: shown, never picked. Looks like a field, but has no border to type in. */
+.place-area { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--color-surface-soft); }
+.place-area-label { font-size: 12px; color: var(--color-muted); }
+.place-area strong { flex: 1; font-size: 16px; }
+.place-area-problem { flex: 1; font-size: 13px; color: var(--color-danger); }
 
 /* Sport search behind その他 (game create) */
 .sport-search { display: flex; flex-direction: column; gap: 8px; padding: 12px; }

@@ -12,6 +12,7 @@ from app.models.messaging import (
     Message,
 )
 from app.models.moderation import Report, Sanction
+from app.models.municipality import Municipality
 from app.models.notification import NotificationOutbox
 from app.models.participation import (
     AttendanceConfirmation,
@@ -38,6 +39,7 @@ __all__ = [
     "Game",
     "HostTransfer",
     "Message",
+    "Municipality",
     "NotificationOutbox",
     "Participation",
     "PushSubscription",

@@ -9,7 +9,7 @@ import { SportPicker } from "../components/game/SportPicker";
 import { CoachNote } from "../components/practice/PracticeGameView";
 import { PlacePicker, VenueMap } from "../components/place/PlacePicker";
 import { basicsProblem, rosterProblem, showField, timeFieldsProblem, type FormProblem } from "../gameFormCheck";
-import { TAGLINE_MAX, useGameForm, type GameDraft } from "../hooks/useGameForm";
+import { TAGLINE_MAX, useGameForm, type AreaLookup, type GameDraft } from "../hooks/useGameForm";
 import { OTHER_SPORT, useReferenceData } from "../hooks/useReferenceData";
 import { BOOKING_STATUS_LABELS, GAME_LEVEL_LABELS, JOIN_POLICY_LABELS } from "../labels";
 import { usePhoneGate } from "../phone/PhoneVerification";
@@ -37,7 +37,7 @@ const COACH: Record<Step, string> = {
  */
 export function GameCreatePage({ practice = false }: { practice?: boolean } = {}) {
   const navigate = useNavigate();
-  const { sports, areas } = useReferenceData();
+  const { sports } = useReferenceData();
   const form = useGameForm(sports, practice ? { date: okinawaDate(1) } : undefined);
   const { requireVerifiedPhone } = usePhoneGate();
   const { draft } = form;
@@ -80,7 +80,7 @@ export function GameCreatePage({ practice = false }: { practice?: boolean } = {}
       setTimeError(problem);
       return;
     }
-    const missing = stepProblem(step, draft);
+    const missing = stepProblem(step, draft, form.areaLookup);
     if (missing) {
       setFormError(missing.message);
       showField(missing);
@@ -336,7 +336,6 @@ export function GameCreatePage({ practice = false }: { practice?: boolean } = {}
             <div className="stack" id="game-pin" tabIndex={-1}>
               <PlacePicker
                 value={draft.pin.lat ? { lat: Number(draft.pin.lat), lng: Number(draft.pin.lng) } : null}
-                areas={areas}
                 onPick={form.pickPlace}
                 onUseCurrentPosition={form.pinCurrentPosition}
                 locating={form.locating}
@@ -350,20 +349,9 @@ export function GameCreatePage({ practice = false }: { practice?: boolean } = {}
                 value={draft.pin.note}
                 onChange={(e) => update({ pin: { ...draft.pin, note: e.target.value } })}
               />
-              <select
-                id="game-area"
-                className="select"
-                aria-label="エリア"
-                value={draft.pin.area}
-                onChange={(e) => update({ pin: { ...draft.pin, area: e.target.value } })}
-              >
-                <option value="">エリアを選択</option>
-                {areas.map((a) => (
-                  <option key={a}>{a}</option>
-                ))}
-              </select>
+              {draft.pin.lat && <PinArea area={draft.pin.area} lookup={form.areaLookup} onRetry={form.retryArea} />}
               {GOOGLE_MAPS_API_KEY && (
-                <span className="hint">場所の説明とエリアは、地図で選んだ場所から自動で入ります。必要なら書き換えてください。</span>
+                <span className="hint">場所の説明は、地図で選んだ場所から自動で入ります。必要なら書き換えてください。</span>
               )}
             </div>
           )}
@@ -618,7 +606,7 @@ const gameTimes = (d: GameDraft): [string, string] => {
 };
 
 /** What is missing or out of range on a step, or null when the host can go on. */
-function stepProblem(step: Step, d: GameDraft): FormProblem | null {
+function stepProblem(step: Step, d: GameDraft, areaLookup: AreaLookup | null): FormProblem | null {
   if (step === 1) return basicsProblem(d);
   if (step === 2) {
     const time = timeFieldsProblem(d);
@@ -626,7 +614,8 @@ function stepProblem(step: Step, d: GameDraft): FormProblem | null {
     if (d.placeMode === "venue") return d.venueId ? null : { field: "game-venue", message: "会場を選んでください。" };
     if (!d.pin.lat) return { field: "game-pin", message: "地図で場所を選ぶか、「現在地を使う」を押してください。" };
     if (!d.pin.note.trim()) return { field: "game-place-note", message: "場所の説明を入力してください。" };
-    return d.pin.area ? null : { field: "game-area", message: "エリアを選んでください。" };
+    if (d.pin.area) return null;
+    return { field: "game-area", message: areaLookup === "checking" ? "エリアを確認しています。少し待ってから進んでください。" : AREA_PROBLEM[areaLookup === "none" ? "none" : "failed"] };
   }
   return step === 3 ? rosterProblem(d) : null;
 }
@@ -647,6 +636,32 @@ async function overlappingGame(d: GameDraft, setChecking: (checking: boolean) =>
   } finally {
     setChecking(false);
   }
+}
+
+const AREA_PROBLEM = {
+  none: "この場所の市町村がわかりません。陸の上にピンを置き直してください。",
+  failed: "エリアを確認できませんでした。通信状況を確かめて、もう一度お試しください。",
+} as const;
+
+/** The town the pin is in, decided by where it is. The host never picks it. */
+function PinArea({ area, lookup, onRetry }: { area: string; lookup: AreaLookup | null; onRetry: () => void }) {
+  return (
+    <div id="game-area" className="place-area" tabIndex={-1} aria-live="polite">
+      <span className="place-area-label">エリア</span>
+      {area ? (
+        <strong>{area}</strong>
+      ) : lookup === "checking" ? (
+        <span className="muted">確認中…</span>
+      ) : (
+        <span className="place-area-problem">{AREA_PROBLEM[lookup === "none" ? "none" : "failed"]}</span>
+      )}
+      {lookup === "failed" && (
+        <button type="button" className="btn2 small" onClick={onRetry}>
+          再試行
+        </button>
+      )}
+    </div>
+  );
 }
 
 function StepError({ message }: { message: string | null }) {

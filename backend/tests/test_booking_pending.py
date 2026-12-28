@@ -66,7 +66,7 @@ async def test_pending_needs_a_start_more_than_a_day_away(client, host):
             starts_at=starts.isoformat(),
             ends_at=(starts + timedelta(hours=2)).isoformat(),
             booking_status="PENDING",
-            location={"lat": 26.316, "lng": 127.757, "note": "北谷公園", "area": "北谷町"},
+            location={"lat": 26.316, "lng": 127.757, "note": "北谷公園"},
         ),
     )
     assert response.status_code == 422

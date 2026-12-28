@@ -22,6 +22,7 @@ from app.repositories.friendship_repository import FriendshipRepository
 from app.repositories.game_repository import GameRepository
 from app.repositories.host_transfer_repository import HostTransferRepository
 from app.repositories.identity_repository import IdentityRepository
+from app.repositories.municipality_repository import MunicipalityRepository
 from app.repositories.notification_repository import NotificationRepository
 from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.push_subscription_repository import PushSubscriptionRepository
@@ -148,6 +149,7 @@ def get_game_service(session: SessionDep) -> GameService:
         VenueRepository(session),
         ScheduleRepository(session),
         BlockRepository(session),
+        MunicipalityRepository(session),
     )
 
 

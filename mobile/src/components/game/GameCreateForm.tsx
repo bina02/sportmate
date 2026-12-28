@@ -7,7 +7,7 @@ import { SportPicker } from "../../components/game/SportPicker";
 import { PlacePicker, VenueMap } from "../../components/place/PlacePicker";
 import { CoachNote } from "../../components/practice/PracticeSpot";
 import { Steps } from "../../components/welcome/StepsBar";
-import { TAGLINE_MAX, useGameForm, type GameDraft } from "../../hooks/useGameForm";
+import { TAGLINE_MAX, useGameForm, type AreaLookup, type GameDraft } from "../../hooks/useGameForm";
 import { OTHER_SPORT, useReferenceData } from "../../hooks/useReferenceData";
 import { basicsProblem, fieldRef, rosterProblem, showField, timeFieldsProblem, type FormProblem } from "../../lib/gameFormCheck";
 import { BOOKING_STATUS_LABELS, GAME_LEVEL_LABELS, JOIN_POLICY_LABELS } from "../../lib/labels";
@@ -19,7 +19,7 @@ import { DateTimeField } from "../../ui/DateTimeField";
 import { Alert, Btn2, Button, Card, Check, Chip, Facts, Field, Input, Radio, Row, Segmented, Select, T, Tag, TextBtn } from "../../ui/kit";
 import { Screen } from "../../ui/Screen";
 import { SportCover } from "../../ui/SportCover";
-import { C } from "../../ui/theme";
+import { C, R } from "../../ui/theme";
 
 // Three steps to fill in, then one to read it all back before it goes public.
 const STEPS = 4;
@@ -41,7 +41,7 @@ const COACH: Record<Step, string> = {
  * step, nothing is sent, and the game is kept on this device to show it back.
  */
 export function GameCreateForm({ practice = false }: { practice?: boolean }) {
-  const { sports, areas } = useReferenceData();
+  const { sports } = useReferenceData();
   const form = useGameForm(sports, practice ? { date: okinawaDate(1) } : undefined);
   const { requireVerifiedPhone } = usePhoneGate();
   const { draft } = form;
@@ -79,7 +79,7 @@ export function GameCreateForm({ practice = false }: { practice?: boolean }) {
       setTimeError(problem);
       return;
     }
-    const missing = stepProblem(step, draft);
+    const missing = stepProblem(step, draft, form.areaLookup);
     if (missing) {
       setFormError(missing.message);
       showField(missing);
@@ -292,7 +292,6 @@ export function GameCreateForm({ practice = false }: { practice?: boolean }) {
               <View style={{ gap: 8 }}>
                 <PlacePicker
                   value={draft.pin.lat ? { lat: Number(draft.pin.lat), lng: Number(draft.pin.lng) } : null}
-                  areas={areas}
                   onPick={form.pickPlace}
                   onUseCurrentPosition={form.pinCurrentPosition}
                   locating={form.locating}
@@ -305,15 +304,9 @@ export function GameCreateForm({ practice = false }: { practice?: boolean }) {
                   value={draft.pin.note}
                   onChangeText={(note) => update({ pin: { ...draft.pin, note } })}
                 />
-                <Select
-                  title="エリア"
-                  placeholder="エリアを選択"
-                  value={draft.pin.area}
-                  options={areas.map((a) => ({ value: a, label: a }))}
-                  onChange={(area) => update({ pin: { ...draft.pin, area } })}
-                />
+                {!!draft.pin.lat && <PinArea area={draft.pin.area} lookup={form.areaLookup} onRetry={form.retryArea} />}
                 <T muted small>
-                  場所の説明とエリアは、地図で選んだ場所から自動で入ります。必要なら書き換えてください。
+                  場所の説明は、地図で選んだ場所から自動で入ります。必要なら書き換えてください。
                 </T>
               </View>
             )}
@@ -492,7 +485,7 @@ const gameTimes = (d: GameDraft): [string, string] => {
 };
 
 /** What is missing or out of range on a step, or null when the host can go on. */
-function stepProblem(step: Step, d: GameDraft): FormProblem | null {
+function stepProblem(step: Step, d: GameDraft, areaLookup: AreaLookup | null): FormProblem | null {
   if (step === 1) return basicsProblem(d);
   if (step === 2) {
     const time = timeFieldsProblem(d);
@@ -500,9 +493,40 @@ function stepProblem(step: Step, d: GameDraft): FormProblem | null {
     if (d.placeMode === "venue") return d.venueId ? null : { field: "game-venue", message: "会場を選んでください。" };
     if (!d.pin.lat) return { field: "game-pin", message: "地図で場所を選ぶか、「現在地」を押してください。" };
     if (!d.pin.note.trim()) return { field: "game-place-note", message: "場所の説明を入力してください。" };
-    return d.pin.area ? null : { field: "game-area", message: "エリアを選んでください。" };
+    if (d.pin.area) return null;
+    return { field: "game-pin", message: areaLookup === "checking" ? "エリアを確認しています。少し待ってから進んでください。" : AREA_PROBLEM[areaLookup === "none" ? "none" : "failed"] };
   }
   return step === 3 ? rosterProblem(d) : null;
+}
+
+const AREA_PROBLEM = {
+  none: "この場所の市町村がわかりません。陸の上にピンを置き直してください。",
+  failed: "エリアを確認できませんでした。通信状況を確かめて、もう一度お試しください。",
+} as const;
+
+/** The town the pin is in, decided by where it is. The host never picks it. */
+function PinArea({ area, lookup, onRetry }: { area: string; lookup: AreaLookup | null; onRetry: () => void }) {
+  return (
+    <Row style={{ minHeight: 44, paddingHorizontal: 12, borderRadius: R.control, backgroundColor: C.surfaceSoft }}>
+      <T muted small>
+        エリア
+      </T>
+      {area ? (
+        <T strong style={{ flex: 1 }}>
+          {area}
+        </T>
+      ) : lookup === "checking" ? (
+        <T muted style={{ flex: 1 }}>
+          確認中…
+        </T>
+      ) : (
+        <T small color={C.danger} style={{ flex: 1 }}>
+          {AREA_PROBLEM[lookup === "none" ? "none" : "failed"]}
+        </T>
+      )}
+      {lookup === "failed" && <Btn2 small title="再試行" onPress={onRetry} />}
+    </Row>
+  );
 }
 
 /**

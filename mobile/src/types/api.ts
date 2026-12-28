@@ -150,7 +150,8 @@ export type GameDetail = GameSummary & {
   guests_need_approval: boolean;
 };
 
-export type PinnedLocation = { lat: number; lng: number; note: string; area: string };
+/** A spot that is not a registered venue. The server works out its area from lat/lng. */
+export type PinnedLocation = { lat: number; lng: number; note: string };
 
 export type GameCreate = {
   title: string;

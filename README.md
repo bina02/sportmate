@@ -101,10 +101,11 @@ position as the only way to pin a spot.
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create a project
    and attach a billing account (the monthly free usage covers local development).
-2. Enable **Maps JavaScript API**, **Places API (New)** and **Geocoding API**.
+2. Enable **Maps JavaScript API** and **Places API (New)**. (A pin's area comes from
+   the API's own municipality boundaries, not from Google's geocoder.)
 3. Under *APIs & Services > Credentials*, create an API key. Restrict it to
    *Websites* `http://localhost:5173/*` and `http://localhost:4173/*` (add your deployed
-   origin later) and to the three APIs above. The key ships in the browser bundle,
+   origin later) and to the two APIs above. The key ships in the browser bundle,
    so these restrictions are what protect it.
 4. Create `frontend/.env.local` (git-ignored; see `frontend/.env.example`), set
    `VITE_GOOGLE_MAPS_API_KEY`, and restart `npm run dev`.

@@ -134,7 +134,8 @@ async def test_create_game_at_pinned_location(client, host):
             "lat": "26.316",
             "lng": "127.757",
             "note": "北谷公園 北側コート",
-            "area": "北谷町",
+            # An older client still sends the town it guessed. The pin decides.
+            "area": "那覇市",
         },
     )
     assert game["venue"] is None
@@ -144,7 +145,7 @@ async def test_create_game_at_pinned_location(client, host):
         "note": "北谷公園 北側コート",
     }
     assert game["place_name"] == "北谷公園 北側コート"
-    assert game["area"] == "北谷町"
+    assert game["area"] == "北谷町"  # from where the pin is, not from the request
     assert game["join_policy"] == "APPROVAL"
     assert game["min_players"] == 6  # basketball default fits within capacity
 
@@ -163,18 +164,17 @@ async def test_create_game_requires_sign_in(client, venue):
     "overrides",
     [
         pytest.param(
-            {"venue_id": 1, "location": {"lat": 26.2, "lng": 127.7, "note": "x", "area": "那覇市"}},
+            {"venue_id": 1, "location": {"lat": 26.2, "lng": 127.7, "note": "x"}},
             id="venue and pin",
         ),
         pytest.param(
-            {"location": {"lat": 35.68, "lng": 139.76, "note": "東京", "area": "那覇市"}},
+            {"location": {"lat": 35.68, "lng": 139.76, "note": "東京"}},
             id="pin outside Okinawa",
         ),
         pytest.param(
-            {"location": {"lat": 26.2, "lng": 127.7, "note": "x", "area": "大阪市"}},
-            id="unknown area",
+            {"location": {"lat": 25.5, "lng": 126.0, "note": "海の上"}},
+            id="pin out at sea, in no municipality",
         ),
-        pytest.param({"location": {"lat": 26.2, "lng": 127.7, "note": "x"}}, id="pin without area"),
         pytest.param({"title": "   "}, id="blank title"),
         pytest.param({"tagline": "あ" * 31}, id="tagline too long"),
         pytest.param({"capacity": 1}, id="capacity too small"),
@@ -285,7 +285,7 @@ async def test_search_filters(client, host, venue):
         client,
         host,
         sport="basketball",
-        location={"lat": 26.316, "lng": 127.757, "note": "公園コート", "area": "北谷町"},
+        location={"lat": 26.316, "lng": 127.757, "note": "公園コート"},
         starts_at=okinawa_time(30, 10).isoformat(),
         ends_at=okinawa_time(30, 12).isoformat(),
     )
@@ -367,7 +367,7 @@ async def test_search_rejects_reversed_dates(client):
 
 # --- Friends already coming with the host -------------------------------------------
 
-PARK = {"lat": 26.316, "lng": 127.757, "note": "北谷公園 北側コート", "area": "北谷町"}
+PARK = {"lat": 26.316, "lng": 127.757, "note": "北谷公園 北側コート"}
 
 
 async def befriend(a: dict, *others: dict) -> None:
@@ -402,14 +402,14 @@ async def test_search_nearest_first_with_distance(client, host, venue):
     nago = await create_game(  # about 60 km north, but the soonest
         client,
         host,
-        location={"lat": 26.5917, "lng": 127.9775, "note": "名護の公園", "area": "名護市"},
+        location={"lat": 26.5917, "lng": 127.9775, "note": "名護の公園"},
         starts_at=okinawa_time(50, 10).isoformat(),
         ends_at=okinawa_time(50, 12).isoformat(),
     )
     chatan = await create_game(  # about 13 km north
         client,
         host,
-        location={"lat": 26.316, "lng": 127.757, "note": "公園コート", "area": "北谷町"},
+        location={"lat": 26.316, "lng": 127.757, "note": "公園コート"},
         starts_at=okinawa_time(51, 10).isoformat(),
         ends_at=okinawa_time(51, 12).isoformat(),
     )
@@ -494,7 +494,7 @@ async def test_search_within_hours(client, host, venue):
     in_five = await create_game(
         client,
         host,
-        location={"lat": 26.316, "lng": 127.757, "note": "公園コート", "area": "北谷町"},
+        location={"lat": 26.316, "lng": 127.757, "note": "公園コート"},
         starts_at=later.isoformat(),
         ends_at=(later + timedelta(hours=1)).isoformat(),
     )

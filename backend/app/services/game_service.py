@@ -10,11 +10,14 @@ from app.models import Game, Participation, User
 from app.repositories.block_repository import BlockRepository
 from app.repositories.conversation_repository import ConversationRepository
 from app.repositories.game_repository import GameFilters, GameRepository, GeoPoint
+from app.repositories.municipality_repository import MunicipalityRepository
 from app.repositories.participation_repository import ParticipationRepository
 from app.repositories.schedule_repository import ScheduleRepository
 from app.repositories.sport_repository import SportRepository
 from app.repositories.venue_repository import VenueRepository
 from app.schemas.game import GameCreate
+
+NO_MUNICIPALITY = "No Okinawa municipality at this location"
 
 
 class InvalidGameError(Exception):
@@ -32,6 +35,7 @@ class GameService:
         venues: VenueRepository,
         schedules: ScheduleRepository,
         blocks: BlockRepository,
+        municipalities: MunicipalityRepository,
     ) -> None:
         self._session = session
         self._games = games
@@ -41,6 +45,7 @@ class GameService:
         self._venues = venues
         self._schedules = schedules
         self._blocks = blocks
+        self._municipalities = municipalities
 
     async def create(self, host: User, data: GameCreate) -> Game:
         """Post a game. The host takes the first seat; everyone else applies for one."""
@@ -81,7 +86,11 @@ class GameService:
         else:
             assert data.location is not None  # GameCreate requires one of the two
             loc = data.location
-            game.pin(loc.lat, loc.lng, loc.note, loc.area)
+            # The pin decides the area; the host never names it.
+            area = await self._municipalities.at(loc.lat, loc.lng)
+            if area is None:
+                raise InvalidGameError(NO_MUNICIPALITY)
+            game.pin(loc.lat, loc.lng, loc.note, area)
 
         # The host plays too, so they cannot host two games at the same time or host
         # one while signed up for another.

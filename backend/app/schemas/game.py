@@ -10,7 +10,6 @@ from app.domain.enums import BookingStatus, CancelReason, GameLevel, GameStatus,
 from app.domain.schedule import BOOKING_DEADLINE_BEFORE
 from app.domain.sports import OTHER_SPORT
 from app.models import Game
-from app.schemas.user import HomeArea
 
 MAX_DURATION = timedelta(hours=12)
 MAX_LEAD_TIME = timedelta(days=90)
@@ -28,13 +27,8 @@ class PinnedLocation(BaseModel):
     lat: Annotated[Decimal, Field(ge=OKINAWA_LAT_RANGE[0], le=OKINAWA_LAT_RANGE[1])]
     lng: Annotated[Decimal, Field(ge=OKINAWA_LNG_RANGE[0], le=OKINAWA_LNG_RANGE[1])]
     note: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-    area: HomeArea = Field(description="Municipality from GET /areas, used by the area filter")
-
-    @model_validator(mode="after")
-    def _area_required(self) -> Self:
-        if self.area is None:
-            raise ValueError("area is required for a pinned location")
-        return self
+    # No area: the server works it out from lat/lng (GET /areas/at shows it beforehand).
+    # An `area` sent by an older client is ignored.
 
 
 class GameCreate(BaseModel):
