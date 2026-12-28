@@ -57,11 +57,11 @@ export function NextGameCard() {
       <Pressable onPress={() => go(`/games/${game.id}`)} style={{ flexDirection: "row", gap: 12 }}>
         <SportCover sport={game.sport} seed={game.id} photo={game.cover_url} variant="thumb" />
         <GameRowText game={{ ...game, tagline: null, distance_m: null }}>
-          {next.is_host && (
-            <Tag small style={{ marginTop: 2 }}>
-              ホスト
-            </Tag>
-          )}
+          {/* The sport by name: the photo alone can mislead, and the place may be named after another sport. */}
+          <Row gap={6} style={{ marginTop: 2 }}>
+            <Tag small>{game.sport.name}</Tag>
+            {next.is_host && <Tag small>ホスト</Tag>}
+          </Row>
         </GameRowText>
       </Pressable>
       <CheckInRow mine={next} now={now} opens={opens} closes={closes} />
