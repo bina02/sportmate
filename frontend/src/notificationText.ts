@@ -88,7 +88,8 @@ export function describeNotification(n: AppNotification): { text: string; to: st
     case "URGENT_CALL": {
       const until = typeof n.data.ends_at === "string" ? `${formatTime(n.data.ends_at)}まで・` : "";
       const seats = typeof n.data.seats === "number" ? `あと${n.data.seats}人・` : "";
-      return { text: `【急募】${game}が開催中で、欠員が出ました。${until}${seats}先着順で今すぐ参加できます。`, to: gamePage };
+      const sport = typeof n.data.sport === "string" ? n.data.sport : "";
+      return { text: `【急募】${sport}${game}が開催中で、欠員が出ました。${until}${seats}先着順で今すぐ参加できます。`, to: gamePage };
     }
     case "URGENT_CALL_ACCEPTED":
       return { text: `${who}が急募に応えて${game}に向かっています。`, to: gamePage };

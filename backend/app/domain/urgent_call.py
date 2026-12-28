@@ -2,8 +2,9 @@
 
 Joining normally stops when a game starts. When a player does not turn up or has to
 leave, the host can ask for as many substitutes as the game is short of. The call goes
-to the players who were waiting for this game and to players of the sport in the same
-area; whoever accepts first gets the seat and checks in on arrival.
+to the players who were waiting for this game and to players in the same area (those
+who list the game's sport first, then anyone else); whoever accepts first gets the
+seat and checks in on arrival. While a call is open the game also shows in the search.
 """
 
 from collections.abc import Iterable

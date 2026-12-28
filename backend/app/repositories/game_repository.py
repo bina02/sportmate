@@ -2,7 +2,19 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, Row, Select, case, cast, func, literal, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    Row,
+    Select,
+    case,
+    cast,
+    func,
+    literal,
+    null,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
@@ -12,8 +24,9 @@ from app.domain.enums import (
     GameStatus,
     JoinPolicy,
     ParticipationStatus,
+    UrgentCallStatus,
 )
-from app.models import Game, Participation, Sport, Venue
+from app.models import Game, Participation, Sport, UrgentCall, Venue
 from app.models._types import Geography
 from app.models.game import LIVE_GAME_STATUSES
 from app.models.participation import ACTIVE_STATUSES
@@ -52,6 +65,9 @@ class GameFilters:
     within_m: float | None = None
     # Nearest first instead of soonest first. Needs `near`.
     order_by_distance: bool = False
+    # Also games already under way whose host is calling for substitutes (急募) at
+    # this moment, whatever `starts_from` and `only_with_seats` say. They come first.
+    urgent_at: datetime | None = None
 
 
 def _point(lng: ColumnElement, lat: ColumnElement) -> ColumnElement:
@@ -210,14 +226,31 @@ class GameRepository:
 
     async def search(
         self, filters: GameFilters, *, limit: int, offset: int
-    ) -> list[tuple[Game, float | None]]:
-        """Matching games with their distance in metres from `filters.near` (else None)."""
+    ) -> list[tuple[Game, float | None, int | None]]:
+        """Matching games with their distance in metres from `filters.near` (else None)
+        and, with `filters.urgent_at`, the seats an open call for substitutes still
+        has (else None)."""
         distance: ColumnElement | None = None
         if filters.near is not None:
             here = _point(literal(filters.near.lng), literal(filters.near.lat))
             distance = func.ST_Distance(_game_point(), here)
-        stmt = select(Game, distance if distance is not None else literal(None)).where(
-            Game.starts_at >= filters.starts_from, Game.status.in_(filters.statuses)
+        urgent: ColumnElement = null()
+        upcoming: ColumnElement = Game.starts_at >= filters.starts_from
+        if filters.urgent_at is not None:
+            # A game has one open call at most (uq_urgent_calls_open_game).
+            urgent = (
+                select(UrgentCall.seats - UrgentCall.filled)
+                .where(
+                    UrgentCall.game_id == Game.id,
+                    UrgentCall.status == UrgentCallStatus.OPEN,
+                    UrgentCall.closes_at > filters.urgent_at,
+                    UrgentCall.filled < UrgentCall.seats,
+                )
+                .scalar_subquery()
+            )
+            upcoming = or_(upcoming, urgent.is_not(None))
+        stmt = select(Game, distance if distance is not None else literal(None), urgent).where(
+            upcoming, Game.status.in_(filters.statuses)
         )
         if filters.starts_before is not None:
             stmt = stmt.where(Game.starts_at < filters.starts_before)
@@ -229,7 +262,10 @@ class GameRepository:
         if filters.area:
             stmt = stmt.where(Game.area == filters.area)
         if filters.only_with_seats:
-            stmt = stmt.where(Game.current_count < Game.capacity)
+            seats: ColumnElement = Game.current_count < Game.capacity
+            if filters.urgent_at is not None:
+                seats = or_(seats, urgent.is_not(None))
+            stmt = stmt.where(seats)
         if filters.viewer_id is not None:
             stmt = stmt.where(Game.host_id.not_in(blocked_ids(filters.viewer_id)))
             if filters.only_with_friends:
@@ -259,6 +295,9 @@ class GameRepository:
         if filters.near is not None and filters.within_m is not None:
             here = _point(literal(filters.near.lng), literal(filters.near.lat))
             stmt = stmt.where(func.ST_DWithin(_game_point(), here, filters.within_m))
+        if filters.urgent_at is not None:
+            # Calls for substitutes last minutes: they go before everything else.
+            stmt = stmt.order_by(urgent.is_(None))
         if filters.order_by_distance and distance is not None:
             # Games with no coordinates at all go last.
             stmt = stmt.order_by(distance.asc().nulls_last(), Game.starts_at, Game.id)
@@ -266,7 +305,10 @@ class GameRepository:
             stmt = stmt.order_by(Game.starts_at, Game.id)
         stmt = _with_relations(stmt.limit(limit).offset(offset))
         rows = (await self._session.execute(stmt)).unique().all()
-        return [(game, None if d is None else float(d)) for game, d in rows]
+        return [
+            (game, None if d is None else float(d), None if u is None else int(u))
+            for game, d, u in rows
+        ]
 
     async def refresh_venue_points(self) -> None:
         """Copy each venue's coordinates onto the games held there (`Game.point_*`).

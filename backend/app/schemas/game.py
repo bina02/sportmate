@@ -161,12 +161,20 @@ class GameSummary(BaseModel):
         description="Metres from the lat/lng given to the search. None without them, "
         "or when the place has no coordinates",
     )
+    urgent_seats: int | None = Field(
+        None,
+        description="The game is under way and its host is calling for this many more "
+        "substitutes (急募). Only in the search; None otherwise",
+    )
 
     @classmethod
-    def from_game(cls, game: Game, *, distance_m: float | None = None) -> Self:
+    def from_game(
+        cls, game: Game, *, distance_m: float | None = None, urgent_seats: int | None = None
+    ) -> Self:
         return cls(
             **_summary_fields(game),
             distance_m=None if distance_m is None else round(distance_m),
+            urgent_seats=urgent_seats,
         )
 
 

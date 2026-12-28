@@ -301,6 +301,8 @@ class UrgentCallService:
         user_ids = await self._calls.waiting_user_ids(game.id)
         user_ids += await self._calls.nearby_player_ids(game, MAX_NEARBY_RECIPIENTS)
         data = {
+            # Not everyone told plays this sport: the message names it.
+            "sport": game.sport.name,
             "seats": call.seats,
             "expires_at": call.closes_at.isoformat(),
             "ends_at": game.ends_at.isoformat(),
