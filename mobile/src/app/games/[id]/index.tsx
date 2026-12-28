@@ -225,7 +225,7 @@ function GameDetailView({ game, refreshing, onRefresh }: { game: GameDetail; ref
       )}
       {showMembers && roster && (
         <Sheet
-          title={`参加者 ${roster.joined.reduce((sum, x) => sum + 1 + x.guest_count, 0)}人`}
+          title={`参加者 ${roster.joined.reduce((sum, x) => sum + (x.left_early ? 0 : 1 + x.guest_count), 0)}人`}
           onClose={() => setShowMembers(false)}
         >
           <List>
@@ -239,6 +239,7 @@ function GameDetailView({ game, refreshing, onRefresh }: { game: GameDetail; ref
                   </T>
                   {x.user.id === game.host.id && <Tag>ホスト</Tag>}
                   {user && x.is_substitute && <Tag tone="warn">急募</Tag>}
+                  {x.left_early && <Tag tone="gray">途中離脱</Tag>}
                   {user && x.confirm_by && <Tag tone="gray">確認待ち</Tag>}
                 </ListRow>
                 {isHost && open && x.user.id !== game.host.id && <RemovePlayer nickname={x.user.nickname} busy={p.busy} onRemove={() => p.remove(x.id)} />}

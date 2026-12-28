@@ -275,7 +275,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
       )}
       {showMembers && roster && (
         <Sheet
-          title={`参加者 ${roster.joined.reduce((sum, x) => sum + 1 + x.guest_count, 0)}人`}
+          title={`参加者 ${roster.joined.reduce((sum, x) => sum + (x.left_early ? 0 : 1 + x.guest_count), 0)}人`}
           onClose={() => setShowMembers(false)}
         >
           <ul className="list">
@@ -291,6 +291,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
                       </span>
                       {x.user.id === game.host.id && <span className="tag">ホスト</span>}
                       {x.is_substitute && <span className="tag warn">急募</span>}
+                      {x.left_early && <span className="tag gray">途中離脱</span>}
                       {x.confirm_by && <span className="tag gray">確認待ち</span>}
                     </Link>
                     {isHost && open && x.user.id !== game.host.id && (
@@ -305,6 +306,7 @@ function GameDetailView({ game }: { game: GameDetail }) {
                       {x.guest_count > 0 && <span className="muted"> +{x.guest_count}</span>}
                     </span>
                     {x.user.id === game.host.id && <span className="tag">ホスト</span>}
+                    {x.left_early && <span className="tag gray">途中離脱</span>}
                   </div>
                 )}
               </li>

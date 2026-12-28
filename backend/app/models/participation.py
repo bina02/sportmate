@@ -12,10 +12,12 @@ from sqlalchemy import (
     Sequence,
     SmallInteger,
     UniqueConstraint,
+    case,
     func,
+    select,
     text,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.domain.enums import (
     EXCUSED_LEAVE_REASONS,
@@ -28,6 +30,7 @@ from app.domain.enums import (
 )
 from app.models._types import pg_enum
 from app.models.base import Base, TimestampMixin
+from app.models.game import Game
 from app.models.user import User
 
 # Waitlist numbers come from one sequence shared by all games: they only need to order
@@ -216,3 +219,39 @@ class AttendanceConfirmation(TimestampMixin, Base):
     confirmer_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     target_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     attended: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+
+
+# How the seats taken stand apart from `games.current_count` once the game is being
+# played, so the count people see matches who is really there: a player who left no
+# longer fills their seat, and a substitute who came in from a call (not counted in
+# `current_count`) fills one until they leave. Zero before the start. Shown only:
+# taking and freeing seats still goes by `current_count`.
+_seats = 1 + Participation.guest_count
+Game.seat_change_on_the_day = column_property(
+    select(
+        func.coalesce(
+            func.sum(
+                case(
+                    (
+                        Participation.urgent_call_id.is_(None)
+                        & Participation.left_early_at.is_not(None),
+                        -_seats,
+                    ),
+                    (
+                        Participation.urgent_call_id.is_not(None)
+                        & Participation.left_early_at.is_(None),
+                        _seats,
+                    ),
+                    else_=0,
+                )
+            ),
+            0,
+        )
+    )
+    .where(
+        Participation.game_id == Game.id,
+        Participation.status == ParticipationStatus.JOINED,
+    )
+    .correlate_except(Participation)
+    .scalar_subquery()
+)
